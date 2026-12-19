@@ -9,7 +9,8 @@
 //
 // 不再依赖本机的 Node.js / mermaid-cli / Chromium：没有外部安装步骤，
 // 也没有常驻进程。动态库缺失时 canRender() 为 false，界面只做提示。
-namespace mermaid {
+namespace mermaid
+{
 
 bool isMermaidPath(const QString &path);
 

@@ -10,13 +10,15 @@ class QTimer;
 class QToolButton;
 class QWidget;
 
-namespace ai {
+namespace ai
+{
 class Session;
 }
 
 // 浮层卡尺寸偏好（「设置 → 外观与窗口 → AI 结果浮层」里可调）。
 // 高度是画布可用区域的百分比：太矮看不全长段落，太高会挡住图。
-namespace aicard {
+namespace aicard
+{
 
 constexpr int kWidthMin = 320;
 constexpr int kWidthMax = 720;
@@ -47,8 +49,8 @@ class AiResultCard : public QFrame
 public:
     explicit AiResultCard(ai::Session *session, QWidget *parent = nullptr);
 
-    void present();   // 贴到右下角并显示
-    void dismiss();   // 隐藏（不销毁）
+    void present(); // 贴到右下角并显示
+    void dismiss(); // 隐藏（不销毁）
     bool isOpen() const;
 
     // 设置页改了宽度 / 高度占比后调用：重新量一次尺寸，立刻生效

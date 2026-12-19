@@ -2,7 +2,8 @@
 
 #include <QString>
 
-namespace style {
+namespace style
+{
 
 struct Tokens;
 

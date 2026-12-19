@@ -26,16 +26,34 @@ public:
 
     bool setFile(const QString &path); // false = 打不开
     void clearFile();
-    qint64 fileSize() const { return m_size; }
-    qint64 cursor() const { return m_cursor; }
-    qint64 selectionStart() const { return m_selStart; }
-    qint64 selectionLen() const { return m_selLen; }
+    qint64 fileSize() const
+    {
+        return m_size;
+    }
+    qint64 cursor() const
+    {
+        return m_cursor;
+    }
+    qint64 selectionStart() const
+    {
+        return m_selStart;
+    }
+    qint64 selectionLen() const
+    {
+        return m_selLen;
+    }
 
     void setHighlights(const QVector<Range> &ranges);
-    const QVector<Range> &highlights() const { return m_ranges; }
+    const QVector<Range> &highlights() const
+    {
+        return m_ranges;
+    }
     // 高亮级别过滤：bit0=A bit1=B bit2=C；0 = 全部隐藏
     void setClassFilter(int mask);
-    int classFilter() const { return m_filter; }
+    int classFilter() const
+    {
+        return m_filter;
+    }
     void setSelection(qint64 start, qint64 len);
     void gotoOffset(qint64 offset);
     void findNext(const QByteArray &pattern); // 从光标向后找，到尾回卷

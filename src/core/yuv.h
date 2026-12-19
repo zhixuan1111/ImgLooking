@@ -7,12 +7,30 @@
 #include <QStringList>
 #include <QVector>
 
-namespace yuv {
+namespace yuv
+{
 
-enum class Layout { Planar, Semi, Packed, Grey };
-enum class Order { YUV, YVU, UV, VU, YUYV, UYVY, YVYU, Y };
+enum class Layout
+{
+    Planar,
+    Semi,
+    Packed,
+    Grey
+};
+enum class Order
+{
+    YUV,
+    YVU,
+    UV,
+    VU,
+    YUYV,
+    UYVY,
+    YVYU,
+    Y
+};
 
-struct Format {
+struct Format
+{
     QString key;
     QString label;
     QString note;
@@ -25,7 +43,8 @@ struct Format {
 const QVector<Format> &formats();
 
 // RGB(A) 打包格式：裸像素数据（无文件头），显示器/采集卡/帧缓冲常见
-struct RgbFormat {
+struct RgbFormat
+{
     QString key;
     QString label;
     int bytesPerPixel;
@@ -44,12 +63,16 @@ const Format &format(const QString &key);
 const QStringList &formatKeys();
 int frameSize(int width, int height, const Format &f);
 
-struct ColorMatrix {
+struct ColorMatrix
+{
     QString key;
     QString label;
     double kr;
     double kb;
-    double kg() const { return 1.0 - kr - kb; }
+    double kg() const
+    {
+        return 1.0 - kr - kb;
+    }
 };
 
 const QVector<ColorMatrix> &matrices();
@@ -60,7 +83,8 @@ bool isYuvPath(const QString &path);
 qint64 fileByteSize(const QString &path);
 
 // 裸 RGB / RAW 像素流也需要宽高；isRgb 区分 YUV 与 RGB 两套参数
-struct RawSpec {
+struct RawSpec
+{
     int width = 0;
     int height = 0;
     QString fmt = QStringLiteral("RGB888");
@@ -68,7 +92,8 @@ struct RawSpec {
     int frame = 0;
 };
 
-struct Frame {
+struct Frame
+{
     QByteArray data;
     int width = 0;
     int height = 0;
@@ -80,7 +105,8 @@ struct Frame {
     QImage toImage() const;
 };
 
-struct Y4mHeader {
+struct Y4mHeader
+{
     int width = 0;
     int height = 0;
     int fpsNum = 25;
@@ -92,10 +118,10 @@ struct Y4mHeader {
 bool parseY4mHeader(const QString &path, Y4mHeader *out);
 QString y4mFormatKey(const Y4mHeader &hdr);
 
-Frame readFrame(const QString &path, int width, int height, const QString &fmtKey,
-                int index, const QString &matrix, bool fullRange);
-Frame readY4mFrame(const QString &path, const Y4mHeader &hdr, int index,
-                   const QString &matrix, bool fullRange);
+Frame readFrame(const QString &path, int width, int height, const QString &fmtKey, int index,
+                const QString &matrix, bool fullRange);
+Frame readY4mFrame(const QString &path, const Y4mHeader &hdr, int index, const QString &matrix,
+                   bool fullRange);
 
 // 根据文件大小反推可能的 (宽, 高, 帧数)
 QVector<QPair<QPair<int, int>, int>> guessSizes(qint64 fileSize, const Format &f, int limit = 6);

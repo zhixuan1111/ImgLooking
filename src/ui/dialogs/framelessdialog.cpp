@@ -19,13 +19,13 @@
 #include <windowsx.h>
 #endif
 
-namespace {
+namespace
+{
 constexpr int kShadowMargin = 14;
 constexpr int kTitleHeight = 34;
 }
 
-FramelessDialog::FramelessDialog(QWidget *parent)
-    : QDialog(parent)
+FramelessDialog::FramelessDialog(QWidget *parent) : QDialog(parent)
 {
     setObjectName(QStringLiteral("framelessDialog"));
     setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);
@@ -103,11 +103,15 @@ void FramelessDialog::setTitleText(const QString &text)
 
 bool FramelessDialog::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == m_titleBar) {
-        switch (event->type()) {
-        case QEvent::MouseButtonPress: {
+    if (watched == m_titleBar)
+    {
+        switch (event->type())
+        {
+        case QEvent::MouseButtonPress:
+        {
             auto *me = static_cast<QMouseEvent *>(event);
-            if (me->button() == Qt::LeftButton) {
+            if (me->button() == Qt::LeftButton)
+            {
                 if (windowHandle() && windowHandle()->startSystemMove())
                     return true;
                 m_dragging = true;
@@ -117,7 +121,8 @@ bool FramelessDialog::eventFilter(QObject *watched, QEvent *event)
             break;
         }
         case QEvent::MouseMove:
-            if (m_dragging) {
+            if (m_dragging)
+            {
                 move(static_cast<QMouseEvent *>(event)->globalPos() - m_dragOffset);
                 return true;
             }
@@ -138,13 +143,15 @@ bool FramelessDialog::eventFilter(QObject *watched, QEvent *event)
 // 子控件贴边的位置也能拉伸；光标与拖拽行为都由系统接管，与主窗口一致。
 bool FramelessDialog::nativeEvent(const QByteArray &eventType, void *message, long *result)
 {
-    if (eventType == "windows_generic_MSG") {
+    if (eventType == "windows_generic_MSG")
+    {
         MSG *msg = static_cast<MSG *>(message);
-        if (msg->message == WM_NCHITTEST && !isMaximized() && !isFullScreen()) {
-            const POINT pt = { GET_X_LPARAM(msg->lParam), GET_Y_LPARAM(msg->lParam) };
+        if (msg->message == WM_NCHITTEST && !isMaximized() && !isFullScreen())
+        {
+            const POINT pt = {GET_X_LPARAM(msg->lParam), GET_Y_LPARAM(msg->lParam)};
             const QPoint local = mapFromGlobal(QPoint(pt.x, pt.y));
-            const QRect f = rect().adjusted(kShadowMargin, kShadowMargin,
-                                            -kShadowMargin, -kShadowMargin);
+            const QRect f =
+                rect().adjusted(kShadowMargin, kShadowMargin, -kShadowMargin, -kShadowMargin);
             const int band = 6;
             const bool left = local.x() < f.left() + band;
             const bool right = local.x() > f.right() - band;
@@ -167,7 +174,8 @@ bool FramelessDialog::nativeEvent(const QByteArray &eventType, void *message, lo
                 hit = HTTOP;
             else if (bottom)
                 hit = HTBOTTOM;
-            if (hit != HTCLIENT) {
+            if (hit != HTCLIENT)
+            {
                 *result = hit;
                 return true;
             }
@@ -181,13 +189,14 @@ bool FramelessDialog::nativeEvent(const QByteArray &eventType, void *message, lo
 // 消息框
 // ---------------------------------------------------------------------------
 
-namespace {
+namespace
+{
 
 class MessageDialog : public FramelessDialog
 {
 public:
-    MessageDialog(QWidget *parent, const QString &title, const QString &text,
-                  bool withCancel, bool danger)
+    MessageDialog(QWidget *parent, const QString &title, const QString &text, bool withCancel,
+                  bool danger)
         : FramelessDialog(parent)
     {
         setTitleText(title);
@@ -201,7 +210,8 @@ public:
 
         auto *row = new QHBoxLayout();
         row->addStretch(1);
-        if (withCancel) {
+        if (withCancel)
+        {
             auto *cancel = new QPushButton(QStringLiteral("取消"), this);
             row->addWidget(cancel);
             connect(cancel, &QPushButton::clicked, this, &QDialog::reject);

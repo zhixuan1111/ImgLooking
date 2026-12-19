@@ -12,8 +12,10 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 
-namespace mermaid {
-namespace {
+namespace mermaid
+{
+namespace
+{
 
 // 排障用：IMGLOOKING_MERMAID_DEBUG=1 时把渲染细节写到临时目录的日志
 // （GUI 程序没有控制台，stderr 看不到，所以落文件）
@@ -23,7 +25,8 @@ void debugLog(const QString &msg)
         return;
     const QString path = QDir::tempPath() + QStringLiteral("/imglooking-mermaid.log");
     QFile f(path);
-    if (f.open(QIODevice::Append | QIODevice::Text)) {
+    if (f.open(QIODevice::Append | QIODevice::Text))
+    {
         f.write(QDateTime::currentDateTime().toString(Qt::ISODate).toUtf8());
         f.write("  ");
         f.write(msg.toUtf8());
@@ -76,16 +79,16 @@ QString cacheFilePath(const QString &src, const QString &suffix)
 
 bool cacheFresh(const QString &cacheFile, const QString &src)
 {
-    return QFileInfo::exists(cacheFile)
-            && QFileInfo(cacheFile).lastModified() >= QFileInfo(src).lastModified();
+    return QFileInfo::exists(cacheFile) &&
+           QFileInfo(cacheFile).lastModified() >= QFileInfo(src).lastModified();
 }
 
 // 用内置 merman 渲染并写入缓存
-bool renderToCache(const QString &src, const QString &suffix, QString *outPath,
-                   QString *error)
+bool renderToCache(const QString &src, const QString &suffix, QString *outPath, QString *error)
 {
     QFile in(src);
-    if (!in.open(QIODevice::ReadOnly)) {
+    if (!in.open(QIODevice::ReadOnly))
+    {
         if (error)
             *error = QStringLiteral("无法读取 Mermaid 源文件");
         return false;
@@ -100,31 +103,30 @@ bool renderToCache(const QString &src, const QString &suffix, QString *outPath,
     timer.start();
     QByteArray bytes;
     QString detail;
-    const bool ok = suffix == QLatin1String("png")
-            ? native::renderPng(source, 2, &bytes, &detail)
-            : native::renderSvg(source, &bytes, &detail);
-    if (!ok || bytes.isEmpty()) {
+    const bool ok = suffix == QLatin1String("png") ? native::renderPng(source, 2, &bytes, &detail)
+                                                   : native::renderSvg(source, &bytes, &detail);
+    if (!ok || bytes.isEmpty())
+    {
         debugLog(QStringLiteral("merman %1 FAILED: %2").arg(suffix, detail));
-        if (error) {
-            *error = detail.isEmpty()
-                    ? QStringLiteral("内置 Mermaid 渲染库未能生成图形")
-                    : detail;
+        if (error)
+        {
+            *error = detail.isEmpty() ? QStringLiteral("内置 Mermaid 渲染库未能生成图形") : detail;
         }
         return false;
     }
 
     const QString out = cacheFilePath(src, suffix);
     QSaveFile file(out);
-    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()
-        || !file.commit()) {
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
+    {
         if (error)
             *error = QStringLiteral("写入渲染缓存失败：%1").arg(out);
         return false;
     }
     debugLog(QStringLiteral("merman %1 in %2 ms (%3 bytes)")
-                     .arg(suffix)
-                     .arg(timer.elapsed())
-                     .arg(bytes.size()));
+                 .arg(suffix)
+                 .arg(timer.elapsed())
+                 .arg(bytes.size()));
     if (outPath)
         *outPath = out;
     return true;
@@ -154,7 +156,8 @@ bool canRender()
 bool renderForDisplay(const QString &src, QString *pngPath, QString *error)
 {
     const QString png = cacheFilePath(src, QStringLiteral("png"));
-    if (cacheFresh(png, src)) {
+    if (cacheFresh(png, src))
+    {
         debugLog(QStringLiteral("cache hit png: %1").arg(png));
         if (pngPath)
             *pngPath = png;
@@ -166,7 +169,8 @@ bool renderForDisplay(const QString &src, QString *pngPath, QString *error)
 bool renderVector(const QString &src, QString *svgPath, QString *error)
 {
     const QString svg = cacheFilePath(src, QStringLiteral("svg"));
-    if (cacheFresh(svg, src)) {
+    if (cacheFresh(svg, src))
+    {
         if (svgPath)
             *svgPath = svg;
         return true;

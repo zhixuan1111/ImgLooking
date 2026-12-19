@@ -21,7 +21,8 @@ int main(int argc, char **argv)
     theme::apply(app, qEnvironmentVariable("IMGLOOK_THEME", theme::defaultId()));
 
     const QStringList args = app.arguments();
-    if (args.size() < 2) {
+    if (args.size() < 2)
+    {
         out << "usage: convertcheck <image> [shotdir]\n";
         return 1;
     }
@@ -37,11 +38,13 @@ int main(int argc, char **argv)
     out.flush();
 
     auto *fmt = dlg.findChild<QComboBox *>();
-    if (!fmt) {
+    if (!fmt)
+    {
         out << "找不到格式下拉框\n";
         return 2;
     }
-    for (int i = 0; i < fmt->count(); ++i) {
+    for (int i = 0; i < fmt->count(); ++i)
+    {
         fmt->setCurrentIndex(i);
         app.processEvents();
         out << "  [" << i << "] " << fmt->currentText() << "  ok\n";
@@ -49,7 +52,8 @@ int main(int argc, char **argv)
     }
 
     // 缩放尺寸也走一遍（会触发预览重算）
-    if (auto *scale = dlg.findChild<QSpinBox *>()) {
+    if (auto *scale = dlg.findChild<QSpinBox *>())
+    {
         scale->setValue(50);
         app.processEvents();
     }
@@ -57,11 +61,13 @@ int main(int argc, char **argv)
     dlg.show();
     app.processEvents();
 
-    if (!shotDir.isEmpty()) {
+    if (!shotDir.isEmpty())
+    {
         dlg.grab().save(QDir(shotDir).filePath(QStringLiteral("dialog_convert.png")));
         // YUV 参数区单独来一张
         const int yuvIndex = fmt->findData(QStringLiteral("yuv"));
-        if (yuvIndex >= 0) {
+        if (yuvIndex >= 0)
+        {
             fmt->setCurrentIndex(yuvIndex);
             app.processEvents();
             dlg.adjustSize();
@@ -73,13 +79,18 @@ int main(int argc, char **argv)
     }
 
     // 消息框：用定时器在嵌套事件循环里截图后关掉
-    if (!shotDir.isEmpty()) {
-        QTimer::singleShot(200, [&]() {
-            if (QWidget *w = QApplication::activeModalWidget()) {
-                w->grab().save(QDir(shotDir).filePath(QStringLiteral("dialog_msg.png")));
-                w->close();
-            }
-        });
+    if (!shotDir.isEmpty())
+    {
+        QTimer::singleShot(200,
+                           [&]()
+                           {
+                               if (QWidget *w = QApplication::activeModalWidget())
+                               {
+                                   w->grab().save(
+                                       QDir(shotDir).filePath(QStringLiteral("dialog_msg.png")));
+                                   w->close();
+                               }
+                           });
         msgbox::confirm(nullptr, QStringLiteral("文件已存在"),
                         QStringLiteral("有 3 个目标文件已存在，是否继续？<br>"
                                        "（勾选“覆盖同名文件”可直接覆盖）"));

@@ -3,7 +3,8 @@
 #include "binparse.h"
 
 // parser_*.cpp 的内部声明；不要被 UI / 业务代码包含
-namespace binview {
+namespace binview
+{
 
 bool parsePng(Reader &r, const Params &p, Result *out);
 bool parseJpeg(Reader &r, const Params &p, Result *out);

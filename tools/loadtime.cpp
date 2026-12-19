@@ -20,7 +20,8 @@ int main(int argc, char **argv)
     theme::apply(app, qEnvironmentVariable("IMGLOOK_THEME", theme::defaultId()));
 
     const QStringList args = app.arguments();
-    if (args.size() < 2) {
+    if (args.size() < 2)
+    {
         out << "usage: loadtime <image> [repeat]\n";
         return 1;
     }
@@ -28,7 +29,8 @@ int main(int argc, char **argv)
     const int repeat = args.size() > 2 ? args.at(2).toInt() : 1;
 
     // 压力模式：快速连续切换，验证异步加载的过期结果不会串图、不崩溃
-    if (args.contains(QStringLiteral("--stress"))) {
+    if (args.contains(QStringLiteral("--stress")))
+    {
         MainWindow sw;
         sw.resize(1400, 900);
         sw.show();
@@ -53,7 +55,8 @@ int main(int argc, char **argv)
     w.show();
     app.processEvents();
 
-    for (int i = 0; i < repeat; ++i) {
+    for (int i = 0; i < repeat; ++i)
+    {
         QElapsedTimer block;
         block.start();
         w.openPath(path);
@@ -61,11 +64,13 @@ int main(int argc, char **argv)
 
         qint64 maxGap = 0;
         qint64 totalNs = blockNs;
-        if (w.isLoading()) {
+        if (w.isLoading())
+        {
             QElapsedTimer clock;
             clock.start();
             qint64 last = 0;
-            while (w.isLoading() && clock.elapsed() < 30000) {
+            while (w.isLoading() && clock.elapsed() < 30000)
+            {
                 QCoreApplication::processEvents(QEventLoop::AllEvents, 4);
                 const qint64 now = clock.nsecsElapsed();
                 maxGap = qMax(maxGap, now - last);
@@ -86,14 +91,14 @@ int main(int argc, char **argv)
     t2.start();
     qint64 last = 0;
     qint64 maxGap = 0;
-    while (t2.elapsed() < 1500) {
+    while (t2.elapsed() < 1500)
+    {
         app.processEvents();
         const qint64 now = t2.nsecsElapsed();
         maxGap = qMax(maxGap, now - last);
         last = now;
     }
-    out << QStringLiteral("缩略图阶段最大卡顿 %1 ms\n")
-               .arg(double(maxGap) / 1e6, 0, 'f', 1);
+    out << QStringLiteral("缩略图阶段最大卡顿 %1 ms\n").arg(double(maxGap) / 1e6, 0, 'f', 1);
     out.flush();
     return 0;
 }

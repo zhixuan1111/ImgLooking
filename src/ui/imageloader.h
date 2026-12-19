@@ -14,7 +14,10 @@ class LoadWorker : public QObject
     Q_OBJECT
 
 public:
-    void setLatest(quint64 id) { m_latest.storeRelease(id); }
+    void setLatest(quint64 id)
+    {
+        m_latest.storeRelease(id);
+    }
 
 public slots:
     void load(quint64 id, const QString &path, const YuvSpec &spec, bool hasSpec);

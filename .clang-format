@@ -1,0 +1,51 @@
+# ImgLooking C++ 代码风格：Allman（大括号换行）
+# 基于 LLVM 默认规则，仅调整与现有工程习惯相关的选项，尽量减小无关 diff。
+---
+Language: Cpp
+BasedOnStyle: LLVM
+Standard: c++17
+
+# —— Allman 大括号 ——
+BreakBeforeBraces: Allman
+BraceWrapping:
+  AfterCaseLabel: true
+  AfterClass: true
+  AfterControlStatement: Always
+  AfterEnum: true
+  AfterExternBlock: true
+  AfterFunction: true
+  AfterNamespace: true
+  AfterStruct: true
+  AfterUnion: true
+  BeforeCatch: true
+  BeforeElse: true
+  IndentBraces: false
+  SplitEmptyFunction: false
+  SplitEmptyRecord: false
+  SplitEmptyNamespace: false
+
+# —— 缩进与换行：贴近工程现状 ——
+ColumnLimit: 100
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+NamespaceIndentation: None
+AccessModifierOffset: -4
+IndentCaseLabels: false
+AlignAfterOpenBracket: Align
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+
+# —— 细节：保持现有写法，不重排 include / 长字符串 / 注释 ——
+SortIncludes: false
+IncludeBlocks: Preserve
+BreakStringLiterals: false
+ReflowComments: false
+FixNamespaceComments: false
+DerivePointerAlignment: false
+PointerAlignment: Right
+SpaceAfterCStyleCast: false
+...

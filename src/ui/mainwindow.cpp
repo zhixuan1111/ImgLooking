@@ -68,30 +68,41 @@
 #include <QStandardPaths>
 
 #ifdef Q_OS_WIN
-#  define WIN32_LEAN_AND_MEAN
-#  ifndef NOMINMAX
-#    define NOMINMAX
-#  endif
-#  include <windows.h>
-#  include <string>
+#define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <string>
 #endif
 
-namespace {
+namespace
+{
 
 #ifdef Q_OS_WIN
 // 边缘命中 → Qt 边（供光标与拖拽共用）
 static Qt::Edges resizeEdgesFromHit(int hit)
 {
-    switch (hit) {
-    case HTLEFT: return Qt::LeftEdge;
-    case HTRIGHT: return Qt::RightEdge;
-    case HTTOP: return Qt::TopEdge;
-    case HTBOTTOM: return Qt::BottomEdge;
-    case HTTOPLEFT: return Qt::TopEdge | Qt::LeftEdge;
-    case HTTOPRIGHT: return Qt::TopEdge | Qt::RightEdge;
-    case HTBOTTOMLEFT: return Qt::BottomEdge | Qt::LeftEdge;
-    case HTBOTTOMRIGHT: return Qt::BottomEdge | Qt::RightEdge;
-    default: return {};
+    switch (hit)
+    {
+    case HTLEFT:
+        return Qt::LeftEdge;
+    case HTRIGHT:
+        return Qt::RightEdge;
+    case HTTOP:
+        return Qt::TopEdge;
+    case HTBOTTOM:
+        return Qt::BottomEdge;
+    case HTTOPLEFT:
+        return Qt::TopEdge | Qt::LeftEdge;
+    case HTTOPRIGHT:
+        return Qt::TopEdge | Qt::RightEdge;
+    case HTBOTTOMLEFT:
+        return Qt::BottomEdge | Qt::LeftEdge;
+    case HTBOTTOMRIGHT:
+        return Qt::BottomEdge | Qt::RightEdge;
+    default:
+        return {};
     }
 }
 
@@ -127,22 +138,27 @@ QHash<HWND, MainWindow *> &mainWindowInstances()
 
 static LRESULT CALLBACK mainWindowSubProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
-    if (msg == WM_SETCURSOR) {
-        if (LPCSTR id = resizeCursorId(LOWORD(lParam))) {
+    if (msg == WM_SETCURSOR)
+    {
+        if (LPCSTR id = resizeCursorId(LOWORD(lParam)))
+        {
             ::SetCursor(::LoadCursorA(nullptr, id));
             return TRUE; // 不再交给 Qt：否则会被控件光标覆盖
         }
     }
     // WM_NCHITTEST 交还边缘命中后，按下会变成 WM_NCLBUTTONDOWN，
     // Qt 的 MouseButtonPress → startSystemResize 路径收不到；这里直接触发。
-    if (msg == WM_NCLBUTTONDOWN && resizeEdgesFromHit(static_cast<int>(wParam)) != Qt::Edges()) {
-        if (MainWindow *w = mainWindowInstances().value(hwnd)) {
+    if (msg == WM_NCLBUTTONDOWN && resizeEdgesFromHit(static_cast<int>(wParam)) != Qt::Edges())
+    {
+        if (MainWindow *w = mainWindowInstances().value(hwnd))
+        {
             w->startResizeFromNcHit(static_cast<int>(wParam));
             return 0;
         }
     }
     WNDPROC orig = mainWindowWndProcs().value(hwnd, nullptr);
-    if (msg == WM_NCDESTROY) {
+    if (msg == WM_NCDESTROY)
+    {
         if (orig)
             ::SetWindowLongPtr(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(orig));
         mainWindowWndProcs().remove(hwnd);
@@ -170,10 +186,11 @@ QString folderLabelFor(const QString &path)
     const QFileInfo fi(path);
     const QDir dir = fi.isDir() ? QDir(fi.absoluteFilePath()) : fi.dir();
     QString name = dir.dirName();
-    if (name.isEmpty()) { // 根目录（C:/ 之类）没有 dirName，退回完整路径
+    if (name.isEmpty())
+    { // 根目录（C:/ 之类）没有 dirName，退回完整路径
         name = QDir::toNativeSeparators(dir.absolutePath());
-        while (name.size() > 1
-               && (name.endsWith(QLatin1Char('/')) || name.endsWith(QLatin1Char('\\'))))
+        while (name.size() > 1 &&
+               (name.endsWith(QLatin1Char('/')) || name.endsWith(QLatin1Char('\\'))))
             name.chop(1);
     }
     return name;
@@ -199,18 +216,24 @@ YuvPixel rgbToYuv601Limited(const QColor &c)
 bool copyVectorSource(const QString &src, const QString &dst, QString *error)
 {
     QString vectorFile;
-    if (mermaid::isMermaidPath(src)) {
+    if (mermaid::isMermaidPath(src))
+    {
         if (!mermaid::renderVector(src, &vectorFile, error))
             return false;
-    } else if (QFileInfo(src).suffix().compare(QLatin1String("svg"), Qt::CaseInsensitive) == 0) {
+    }
+    else if (QFileInfo(src).suffix().compare(QLatin1String("svg"), Qt::CaseInsensitive) == 0)
+    {
         vectorFile = src;
-    } else {
+    }
+    else
+    {
         if (error)
             *error = QStringLiteral("源文件不是矢量图");
         return false;
     }
     QFile::remove(dst);
-    if (!QFile::copy(vectorFile, dst)) {
+    if (!QFile::copy(vectorFile, dst))
+    {
         if (error)
             *error = QStringLiteral("无法写入目标文件");
         return false;
@@ -221,8 +244,7 @@ bool copyVectorSource(const QString &src, const QString &dst, QString *error)
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent)
-    : QMainWindow(parent)
-    , m_settings(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"))
+    : QMainWindow(parent), m_settings(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"))
 {
     setWindowIcon(QIcon(QStringLiteral(":/app.ico")));
     setWindowTitle(QStringLiteral("ImgLooking"));
@@ -251,10 +273,12 @@ MainWindow::MainWindow(QWidget *parent)
     // 浮层卡是画布的子控件，不参与布局，出现与消失都不会改变画布几何
     m_aiSession = new ai::Session(this);
     m_aiCard = new AiResultCard(m_aiSession, m_canvas);
-    connect(m_aiCard, &AiResultCard::expandRequested, this, [this]() {
-        showAiPanel();
-        m_aiCard->dismiss();
-    });
+    connect(m_aiCard, &AiResultCard::expandRequested, this,
+            [this]()
+            {
+                showAiPanel();
+                m_aiCard->dismiss();
+            });
     connect(m_aiCard, &AiResultCard::settingsRequested, this, &MainWindow::showSettings);
     connect(m_aiSession, &ai::Session::notice, this,
             [this](const QString &text, int timeout) { showStatus(text, timeout); });
@@ -265,30 +289,31 @@ MainWindow::MainWindow(QWidget *parent)
     createToolBar();
     createDocks();
     createStatusBar();
-    setupTray(); // 托盘要在界面就绪后建，构造末尾的几何恢复才不会把它带偏
+    setupTray();     // 托盘要在界面就绪后建，构造末尾的几何恢复才不会把它带偏
     setupLanShare(); // 局域网传图：连服务信号（面板与提示条懒创建）
 
     connect(m_canvas, &Canvas::zoomChanged, this, &MainWindow::onZoomChanged);
-    connect(m_canvas, &Canvas::navRequested, this, [this](int delta) {
-        if (delta < 0)
-            prevImage();
-        else
-            nextImage();
-    });
+    connect(m_canvas, &Canvas::navRequested, this,
+            [this](int delta)
+            {
+                if (delta < 0)
+                    prevImage();
+                else
+                    nextImage();
+            });
     connect(m_canvas, &Canvas::pixelHovered, this, &MainWindow::onPixelHovered);
     connect(m_canvas, &Canvas::relativeHovered, this, &MainWindow::onRelativeHovered);
     connect(m_canvas, &Canvas::pixelPicked, this, &MainWindow::onPixelPicked);
     connect(m_film, &FilmStrip::fileActivated, this, &MainWindow::onFilmActivated);
     connect(m_canvas, &Canvas::contextMenuRequested, this, &MainWindow::showCanvasMenu);
     connect(m_film, &FilmStrip::itemContextMenuRequested, this, &MainWindow::showFilmMenu);
-    connect(theme::notifier(), &theme::Notifier::changed, m_canvas, [this]() { m_canvas->update(); });
+    connect(theme::notifier(), &theme::Notifier::changed, m_canvas,
+            [this]() { m_canvas->update(); });
     // 深色画布下 mermaid 自动改用 dark 主题（默认主题的深灰文字/连线看不清）
     mermaid::setDarkTheme(theme::mode() == theme::Mode::Dark);
-    connect(theme::notifier(), &theme::Notifier::changed, this, [this]() {
-        mermaid::setDarkTheme(theme::mode() == theme::Mode::Dark);
-    });
-    connect(ImageLoader::instance(), &ImageLoader::finished,
-            this, &MainWindow::onLoadFinished);
+    connect(theme::notifier(), &theme::Notifier::changed, this,
+            [this]() { mermaid::setDarkTheme(theme::mode() == theme::Mode::Dark); });
+    connect(ImageLoader::instance(), &ImageLoader::finished, this, &MainWindow::onLoadFinished);
 
     // 启动后台清理：只删 3 天前的粘贴残留。窗口显示 3 秒后才执行，
     // 遍历一次临时目录是毫秒级操作，启动路径上零开销
@@ -305,11 +330,14 @@ MainWindow::MainWindow(QWidget *parent)
         restoreState(state);
     // 恢复上次拖拽出的缩略图条高度（窗口布局完成后再设，QSplitter 才接受）
     const int filmH = m_settings.value(QStringLiteral("ui/filmHeight"), 112).toInt();
-    if (filmH >= 72 && filmH <= 360) {
-        QTimer::singleShot(0, this, [this, filmH] {
-            const int total = qMax(200, m_splitter->height());
-            m_splitter->setSizes({qMax(120, total - filmH), filmH});
-        });
+    if (filmH >= 72 && filmH <= 360)
+    {
+        QTimer::singleShot(0, this,
+                           [this, filmH]
+                           {
+                               const int total = qMax(200, m_splitter->height());
+                               m_splitter->setSizes({qMax(120, total - filmH), filmH});
+                           });
     }
     // restoreGeometry 会留下脏的窗口状态缓存，导致无边框窗口第一次
     // showMaximized() 无效；这里显式归零一次。Qt 5.15 实测有效。
@@ -318,30 +346,35 @@ MainWindow::MainWindow(QWidget *parent)
     // 恢复工具栏 / 缩略图条的显示状态
     m_actBar->setChecked(m_settings.value(QStringLiteral("ui/toolbar"), true).toBool());
     m_toolBar->setVisible(m_actBar->isChecked());
-    m_actFilmBar->setChecked(
-            m_settings.value(QStringLiteral("ui/filmstrip"), true).toBool());
+    m_actFilmBar->setChecked(m_settings.value(QStringLiteral("ui/filmstrip"), true).toBool());
     m_film->setVisible(m_actFilmBar->isChecked());
 
     // 恢复上次的置顶状态（窗口还没显示，原生设置不会有闪烁）
-    if (m_settings.value(QStringLiteral("ui/alwaysOnTop"), false).toBool()) {
+    if (m_settings.value(QStringLiteral("ui/alwaysOnTop"), false).toBool())
+    {
         m_alwaysOnTop = true;
         applyTopMost(true);
-        if (m_actPin) {
+        if (m_actPin)
+        {
             QSignalBlocker blocker(m_actPin);
             m_actPin->setChecked(true);
         }
-        if (m_btnPin) {
+        if (m_btnPin)
+        {
             QSignalBlocker blocker(m_btnPin);
             m_btnPin->setChecked(true);
         }
     }
 
     // 恢复上次 YUV 参数，作为下次的默认值
-    if (m_settings.contains(QStringLiteral("yuv/fmt"))) {
+    if (m_settings.contains(QStringLiteral("yuv/fmt")))
+    {
         m_yuvSpec.width = m_settings.value(QStringLiteral("yuv/w"), 1920).toInt();
         m_yuvSpec.height = m_settings.value(QStringLiteral("yuv/h"), 1080).toInt();
-        m_yuvSpec.fmt = m_settings.value(QStringLiteral("yuv/fmt"), QStringLiteral("I420")).toString();
-        m_yuvSpec.matrix = m_settings.value(QStringLiteral("yuv/matrix"), QStringLiteral("auto")).toString();
+        m_yuvSpec.fmt =
+            m_settings.value(QStringLiteral("yuv/fmt"), QStringLiteral("I420")).toString();
+        m_yuvSpec.matrix =
+            m_settings.value(QStringLiteral("yuv/matrix"), QStringLiteral("auto")).toString();
         m_yuvSpec.fullRange = m_settings.value(QStringLiteral("yuv/range"), 0).toInt() == 1;
         m_yuvSpec.isRgb = m_settings.value(QStringLiteral("yuv/isRgb"), 0).toInt() == 1;
         m_hasYuvSpec = true;
@@ -359,7 +392,8 @@ MainWindow::~MainWindow()
 void MainWindow::createActions()
 {
     auto mk = [this](const QString &text, const QString &icon, const QKeySequence &key,
-                     void (MainWindow::*slot)(), const QString &statusTip = QString()) {
+                     void (MainWindow::*slot)(), const QString &statusTip = QString())
+    {
         auto *a = new QAction(icons::get(icon), text, this);
         a->setProperty("iconName", icon);
         if (!key.isEmpty())
@@ -378,14 +412,13 @@ void MainWindow::createActions()
                   &MainWindow::fitImage);
     m_actActual = mk(QStringLiteral("实际大小"), QStringLiteral("actual"), QKeySequence(Qt::Key_1),
                      &MainWindow::actualSize);
-    m_actZoomIn = new QAction(icons::get(QStringLiteral("zoom_in")),
-                              QStringLiteral("放大"), this);
+    m_actZoomIn = new QAction(icons::get(QStringLiteral("zoom_in")), QStringLiteral("放大"), this);
     m_actZoomIn->setProperty("iconName", QStringLiteral("zoom_in"));
     m_actZoomIn->setShortcut(QKeySequence(QStringLiteral("Ctrl+=")));
     connect(m_actZoomIn, &QAction::triggered, this, [this]() { m_canvas->zoomBy(1.25); });
 
-    m_actZoomOut = new QAction(icons::get(QStringLiteral("zoom_out")),
-                               QStringLiteral("缩小"), this);
+    m_actZoomOut =
+        new QAction(icons::get(QStringLiteral("zoom_out")), QStringLiteral("缩小"), this);
     m_actZoomOut->setProperty("iconName", QStringLiteral("zoom_out"));
     m_actZoomOut->setShortcut(QKeySequence(QStringLiteral("Ctrl+-")));
     connect(m_actZoomOut, &QAction::triggered, this, [this]() { m_canvas->zoomBy(0.8); });
@@ -407,40 +440,44 @@ void MainWindow::createActions()
     m_actBar->setChecked(true);
     m_actBar->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+T")));
     m_actBar->setStatusTip(QStringLiteral("显示 / 隐藏顶部工具栏（Ctrl+Shift+T）"));
-    connect(m_actBar, &QAction::toggled, this, [this](bool on) {
-        m_toolBar->setVisible(on);
-        m_settings.setValue(QStringLiteral("ui/toolbar"), on);
-    });
+    connect(m_actBar, &QAction::toggled, this,
+            [this](bool on)
+            {
+                m_toolBar->setVisible(on);
+                m_settings.setValue(QStringLiteral("ui/toolbar"), on);
+            });
 
     m_actFilmBar = new QAction(QStringLiteral("显示缩略图条"), this);
     m_actFilmBar->setCheckable(true);
     m_actFilmBar->setChecked(true);
     m_actFilmBar->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+F")));
     m_actFilmBar->setStatusTip(QStringLiteral("显示 / 隐藏底部缩略图条（Ctrl+Shift+F）"));
-    connect(m_actFilmBar, &QAction::toggled, this, [this](bool on) {
-        m_film->setVisible(on);
-        m_settings.setValue(QStringLiteral("ui/filmstrip"), on);
-    });
+    connect(m_actFilmBar, &QAction::toggled, this,
+            [this](bool on)
+            {
+                m_film->setVisible(on);
+                m_settings.setValue(QStringLiteral("ui/filmstrip"), on);
+            });
     m_actRotL = mk(QStringLiteral("逆时针旋转"), QStringLiteral("rotate_left"),
                    QKeySequence(Qt::Key_L), &MainWindow::rotateLeft);
     m_actRotR = mk(QStringLiteral("顺时针旋转"), QStringLiteral("rotate_right"),
                    QKeySequence(Qt::Key_R), &MainWindow::rotateRight);
-    m_actFlipH = mk(QStringLiteral("水平翻转"), QStringLiteral("flip_h"),
-                    QKeySequence(Qt::Key_H), &MainWindow::flipHorizontal);
-    m_actFlipV = mk(QStringLiteral("垂直翻转"), QStringLiteral("flip_v"),
-                    QKeySequence(Qt::Key_V), &MainWindow::flipVertical);
+    m_actFlipH = mk(QStringLiteral("水平翻转"), QStringLiteral("flip_h"), QKeySequence(Qt::Key_H),
+                    &MainWindow::flipHorizontal);
+    m_actFlipV = mk(QStringLiteral("垂直翻转"), QStringLiteral("flip_v"), QKeySequence(Qt::Key_V),
+                    &MainWindow::flipVertical);
     m_actSave = mk(QStringLiteral("保存为…"), QStringLiteral("save"), QKeySequence::Save,
                    &MainWindow::saveAs);
     m_actCopy = mk(QStringLiteral("复制图像"), QStringLiteral("save"), QKeySequence::Copy,
                    &MainWindow::copyImage);
     // 粘贴：剪贴板里是一段 Mermaid / SVG 代码（或一张图）时，直接当临时图显示，
     // 看完可另存为 / 格式转换。Ctrl+V 是系统惯例，不用记新快捷键
-    m_actPaste = new QAction(icons::get(QStringLiteral("paste")),
-                             QStringLiteral("粘贴为图片"), this);
+    m_actPaste =
+        new QAction(icons::get(QStringLiteral("paste")), QStringLiteral("粘贴为图片"), this);
     m_actPaste->setProperty("iconName", QStringLiteral("paste"));
     m_actPaste->setShortcut(QKeySequence::Paste);
     m_actPaste->setStatusTip(QStringLiteral(
-            "把剪贴板里的 Mermaid / SVG 代码（或图片）显示出来，可直接另存为或格式转换"));
+        "把剪贴板里的 Mermaid / SVG 代码（或图片）显示出来，可直接另存为或格式转换"));
     connect(m_actPaste, &QAction::triggered, this, &MainWindow::pasteFromClipboard);
 
     // 移除当前粘贴的临时图：Delete 快捷键只在画布 / 缩略图条聚焦时生效，
@@ -494,8 +531,7 @@ void MainWindow::createActions()
                        QKeySequence(QStringLiteral("Ctrl+,")), &MainWindow::showSettings,
                        QStringLiteral("大模型、外观与窗口、文件关联的分类设置"));
 
-    m_actPicker = new QAction(icons::get(QStringLiteral("picker")),
-                              QStringLiteral("取色器"), this);
+    m_actPicker = new QAction(icons::get(QStringLiteral("picker")), QStringLiteral("取色器"), this);
     m_actPicker->setProperty("iconName", QStringLiteral("picker"));
     m_actPicker->setCheckable(true);
     m_actPicker->setShortcut(QKeySequence(Qt::Key_P));
@@ -552,8 +588,8 @@ void MainWindow::createMenus()
     file->addAction(m_actReveal);
     file->addSeparator();
     // 桌面背景：放在“文件”里，和“另存为/复制”同属“把当前图输出到别处”
-    m_actWallpaper = new QAction(icons::get(QStringLiteral("wallpaper")),
-                                 QStringLiteral("设为桌面背景"), this);
+    m_actWallpaper =
+        new QAction(icons::get(QStringLiteral("wallpaper")), QStringLiteral("设为桌面背景"), this);
     m_actWallpaper->setProperty("iconName", QStringLiteral("wallpaper"));
     m_actWallpaper->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+W")));
     connect(m_actWallpaper, &QAction::triggered, this, &MainWindow::setAsWallpaper);
@@ -611,7 +647,8 @@ void MainWindow::createMenus()
     tools->addSeparator();
     tools->addAction(m_actConvert);
     tools->addAction(m_actHex);
-    auto *capture = new QAction(icons::get(QStringLiteral("camera")), QStringLiteral("区域截图"), this);
+    auto *capture =
+        new QAction(icons::get(QStringLiteral("camera")), QStringLiteral("区域截图"), this);
     capture->setProperty("iconName", QStringLiteral("camera"));
     capture->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+A")));
     connect(capture, &QAction::triggered, this, &MainWindow::startCapture);
@@ -623,16 +660,15 @@ void MainWindow::createMenus()
     m_aiMenu->addAction(m_actTranslate);
     tools->addMenu(m_aiMenu);
     tools->addSeparator();
-    m_actLan = new QAction(icons::get(QStringLiteral("lan")),
-                           QStringLiteral("局域网传图…"), this);
+    m_actLan = new QAction(icons::get(QStringLiteral("lan")), QStringLiteral("局域网传图…"), this);
     m_actLan->setProperty("iconName", QStringLiteral("lan"));
     m_actLan->setStatusTip(QStringLiteral("在同一局域网内收发图片"));
     connect(m_actLan, &QAction::triggered, this, &MainWindow::showLanTransfer);
     tools->addAction(m_actLan);
 
     // 图片 URL：粘贴 URL 加载 / 把当前图片生成可分享链接，右侧面板承载
-    m_actUrl = new QAction(icons::get(QStringLiteral("imageurl")),
-                           QStringLiteral("图片 URL…"), this);
+    m_actUrl =
+        new QAction(icons::get(QStringLiteral("imageurl")), QStringLiteral("图片 URL…"), this);
     m_actUrl->setProperty("iconName", QStringLiteral("imageurl"));
     m_actUrl->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+U")));
     m_actUrl->setStatusTip(QStringLiteral("粘贴图片 URL 加载，或把当前图片生成为可分享链接"));
@@ -662,8 +698,10 @@ void MainWindow::createMenus()
     // Qt 5.15 样式化 QMenu 的宽度计算不计入图标列偏移（实测差 ~8px），
     // 含图标的菜单里最长的纯文字项会和右侧快捷键叠字。给含图标的菜单
     // 垫一点最小宽度兜底，以后文案再变长也不会叠。
-    for (QAction *top : menuBar()->actions()) {
-        if (QMenu *m = top->menu()) {
+    for (QAction *top : menuBar()->actions())
+    {
+        if (QMenu *m = top->menu())
+        {
             widenMenu(m);
             for (QMenu *sub : m->findChildren<QMenu *>())
                 widenMenu(sub);
@@ -676,8 +714,10 @@ void MainWindow::createMenus()
 // 统一给含图标的菜单垫最小宽度兜底；右键菜单、托盘菜单也走这里。
 void MainWindow::widenMenu(QMenu *menu)
 {
-    for (QAction *a : menu->actions()) {
-        if (!a->icon().isNull()) {
+    for (QAction *a : menu->actions())
+    {
+        if (!a->icon().isNull())
+        {
             menu->setMinimumWidth(menu->sizeHint().width() + 20);
             return;
         }
@@ -695,33 +735,54 @@ void MainWindow::createToolBar()
     auto *open = new QAction(icons::get(QStringLiteral("folder")), QStringLiteral("打开"), this);
     open->setProperty("iconName", QStringLiteral("folder"));
     connect(open, &QAction::triggered, this, &MainWindow::openFileDialog);
-    auto *capture = new QAction(icons::get(QStringLiteral("camera")), QStringLiteral("区域截图"), this);
+    auto *capture =
+        new QAction(icons::get(QStringLiteral("camera")), QStringLiteral("区域截图"), this);
     capture->setProperty("iconName", QStringLiteral("camera"));
     capture->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+A")));
     connect(capture, &QAction::triggered, this, &MainWindow::startCapture);
 
     // 按顶部菜单分类归组；设置 → 外观与窗口里可逐个显示/隐藏
     m_toolbarBtns.reserve(24); // 扩容会丢结构里 QString 的 COW 引用，先预留满
-    m_toolbarBtns.append({ open,        QStringLiteral("open"),      QStringLiteral("打开"),     QStringLiteral("文件") });
-    m_toolbarBtns.append({ m_actPaste,  QStringLiteral("paste"),     QStringLiteral("粘贴为图片"), QStringLiteral("文件") });
-    m_toolbarBtns.append({ m_actPrev,   QStringLiteral("prev"),      QStringLiteral("上一张"),   QStringLiteral("查看") });
-    m_toolbarBtns.append({ m_actNext,   QStringLiteral("next"),      QStringLiteral("下一张"),   QStringLiteral("查看") });
-    m_toolbarBtns.append({ m_actFit,    QStringLiteral("fit"),       QStringLiteral("适应窗口"), QStringLiteral("查看") });
-    m_toolbarBtns.append({ m_actActual, QStringLiteral("actual"),    QStringLiteral("原始大小"), QStringLiteral("查看") });
-    m_toolbarBtns.append({ m_actZoomIn, QStringLiteral("zoomin"),    QStringLiteral("放大"),     QStringLiteral("查看") });
-    m_toolbarBtns.append({ m_actZoomOut, QStringLiteral("zoomout"),  QStringLiteral("缩小"),     QStringLiteral("查看") });
-    m_toolbarBtns.append({ m_actRotL,   QStringLiteral("rotl"),      QStringLiteral("逆时针旋转"), QStringLiteral("图像") });
-    m_toolbarBtns.append({ m_actRotR,   QStringLiteral("rotr"),      QStringLiteral("顺时针旋转"), QStringLiteral("图像") });
-    m_toolbarBtns.append({ m_actFlipH,  QStringLiteral("fliph"),     QStringLiteral("水平翻转"), QStringLiteral("图像") });
-    m_toolbarBtns.append({ m_actFlipV,  QStringLiteral("flipv"),     QStringLiteral("垂直翻转"), QStringLiteral("图像") });
-    m_toolbarBtns.append({ m_actPicker, QStringLiteral("picker"),    QStringLiteral("取色器"),   QStringLiteral("工具") });
-    m_toolbarBtns.append({ m_actGrid,   QStringLiteral("grid"),      QStringLiteral("像素网格"), QStringLiteral("工具") });
-    m_toolbarBtns.append({ m_actConvert, QStringLiteral("convert"),  QStringLiteral("格式转换"), QStringLiteral("工具") });
-    m_toolbarBtns.append({ m_actOcr,    QStringLiteral("ocr"),       QStringLiteral("AI 识图"),  QStringLiteral("工具") });
-    m_toolbarBtns.append({ capture,     QStringLiteral("capture"),   QStringLiteral("区域截图"), QStringLiteral("工具") });
-    m_toolbarBtns.append({ m_actHex,    QStringLiteral("hex"),       QStringLiteral("二进制查看"), QStringLiteral("工具") });
-    m_toolbarBtns.append({ m_actLan,    QStringLiteral("lan"),       QStringLiteral("局域网传图"), QStringLiteral("工具") });
-    m_toolbarBtns.append({ m_actFullScreen, QStringLiteral("fullscreen"), QStringLiteral("全屏"), QStringLiteral("查看") });
+    m_toolbarBtns.append(
+        {open, QStringLiteral("open"), QStringLiteral("打开"), QStringLiteral("文件")});
+    m_toolbarBtns.append({m_actPaste, QStringLiteral("paste"), QStringLiteral("粘贴为图片"),
+                          QStringLiteral("文件")});
+    m_toolbarBtns.append(
+        {m_actPrev, QStringLiteral("prev"), QStringLiteral("上一张"), QStringLiteral("查看")});
+    m_toolbarBtns.append(
+        {m_actNext, QStringLiteral("next"), QStringLiteral("下一张"), QStringLiteral("查看")});
+    m_toolbarBtns.append(
+        {m_actFit, QStringLiteral("fit"), QStringLiteral("适应窗口"), QStringLiteral("查看")});
+    m_toolbarBtns.append({m_actActual, QStringLiteral("actual"), QStringLiteral("原始大小"),
+                          QStringLiteral("查看")});
+    m_toolbarBtns.append(
+        {m_actZoomIn, QStringLiteral("zoomin"), QStringLiteral("放大"), QStringLiteral("查看")});
+    m_toolbarBtns.append(
+        {m_actZoomOut, QStringLiteral("zoomout"), QStringLiteral("缩小"), QStringLiteral("查看")});
+    m_toolbarBtns.append(
+        {m_actRotL, QStringLiteral("rotl"), QStringLiteral("逆时针旋转"), QStringLiteral("图像")});
+    m_toolbarBtns.append(
+        {m_actRotR, QStringLiteral("rotr"), QStringLiteral("顺时针旋转"), QStringLiteral("图像")});
+    m_toolbarBtns.append(
+        {m_actFlipH, QStringLiteral("fliph"), QStringLiteral("水平翻转"), QStringLiteral("图像")});
+    m_toolbarBtns.append(
+        {m_actFlipV, QStringLiteral("flipv"), QStringLiteral("垂直翻转"), QStringLiteral("图像")});
+    m_toolbarBtns.append(
+        {m_actPicker, QStringLiteral("picker"), QStringLiteral("取色器"), QStringLiteral("工具")});
+    m_toolbarBtns.append(
+        {m_actGrid, QStringLiteral("grid"), QStringLiteral("像素网格"), QStringLiteral("工具")});
+    m_toolbarBtns.append({m_actConvert, QStringLiteral("convert"), QStringLiteral("格式转换"),
+                          QStringLiteral("工具")});
+    m_toolbarBtns.append(
+        {m_actOcr, QStringLiteral("ocr"), QStringLiteral("AI 识图"), QStringLiteral("工具")});
+    m_toolbarBtns.append(
+        {capture, QStringLiteral("capture"), QStringLiteral("区域截图"), QStringLiteral("工具")});
+    m_toolbarBtns.append(
+        {m_actHex, QStringLiteral("hex"), QStringLiteral("二进制查看"), QStringLiteral("工具")});
+    m_toolbarBtns.append(
+        {m_actLan, QStringLiteral("lan"), QStringLiteral("局域网传图"), QStringLiteral("工具")});
+    m_toolbarBtns.append({m_actFullScreen, QStringLiteral("fullscreen"), QStringLiteral("全屏"),
+                          QStringLiteral("查看")});
 
     rebuildToolBar();
 }
@@ -736,7 +797,8 @@ void MainWindow::rebuildToolBar()
 
     QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
     QString lastCat;
-    for (const ToolBtn &b : m_toolbarBtns) {
+    for (const ToolBtn &b : m_toolbarBtns)
+    {
         const bool visible = st.value(QStringLiteral("toolbar/btn/%1").arg(b.id), true).toBool();
         if (!visible)
             continue;
@@ -752,19 +814,22 @@ void MainWindow::createDocks()
     m_dock = new QDockWidget(QStringLiteral("工具面板"), this);
     m_dock->setObjectName(QStringLiteral("infoDock"));
     m_dock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
-    m_dock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable
-                        | QDockWidget::DockWidgetClosable);
+    m_dock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable |
+                        QDockWidget::DockWidgetClosable);
     // 拖出主窗口变成浮动窗口时不要系统边框（否则会出现白色原生窗口框）。
     // 拖动/缩放在 makeDockTitleBar + eventFilter 里自绘处理。
     m_dock->setWindowFlags(m_dock->windowFlags() | Qt::FramelessWindowHint);
-    connect(m_dock, &QDockWidget::topLevelChanged, this, [this](bool floating) {
-        if (floating) {
-            // Qt 浮动时会重设 Qt::Tool 标志，这里把无边框补回去；
-            // setWindowFlags 会让可见窗口隐藏，随后 show() 恢复
-            m_dock->setWindowFlags(Qt::Tool | Qt::FramelessWindowHint);
-            m_dock->show();
-        }
-    });
+    connect(m_dock, &QDockWidget::topLevelChanged, this,
+            [this](bool floating)
+            {
+                if (floating)
+                {
+                    // Qt 浮动时会重设 Qt::Tool 标志，这里把无边框补回去；
+                    // setWindowFlags 会让可见窗口隐藏，随后 show() 恢复
+                    m_dock->setWindowFlags(Qt::Tool | Qt::FramelessWindowHint);
+                    m_dock->show();
+                }
+            });
 
     makeDockTitleBar();
 
@@ -805,7 +870,8 @@ void MainWindow::createDocks()
             [this](const QString &text) { showStatus(text, 4000); });
 
     // 面板被关掉后可以从「查看」菜单再打开（Ctrl+I）
-    if (m_viewMenu) {
+    if (m_viewMenu)
+    {
         QAction *toggle = m_dock->toggleViewAction();
         toggle->setText(QStringLiteral("工具面板"));
         toggle->setShortcut(QKeySequence(QStringLiteral("Ctrl+I")));
@@ -834,16 +900,14 @@ void MainWindow::createStatusBar()
     m_relLabel->setMinimumWidth(120);
     m_relLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     m_relLabel->setStyleSheet(QStringLiteral("padding-right:10px;"));
-    m_relLabel->setToolTip(
-        QStringLiteral("相对坐标：图像宽、高归一化为 1，格式 0.xxx, 0.yyy"));
+    m_relLabel->setToolTip(QStringLiteral("相对坐标：图像宽、高归一化为 1，格式 0.xxx, 0.yyy"));
     statusBar()->addPermanentWidget(m_relLabel);
 
     m_pixelLabel = new QLabel(this);
     m_pixelLabel->setProperty("dim", true);
     m_pixelLabel->setStyleSheet(QStringLiteral("padding-right:10px;"));
     m_pixelLabel->setMinimumWidth(360);
-    m_pixelLabel->setToolTip(
-        QStringLiteral("Y/U/V 按 BT.601 Limited（16-235 / 16-240）换算"));
+    m_pixelLabel->setToolTip(QStringLiteral("Y/U/V 按 BT.601 Limited（16-235 / 16-240）换算"));
     statusBar()->addPermanentWidget(m_pixelLabel);
 
     m_zoomLabel = new QLabel(QStringLiteral("100%"), this);
@@ -877,11 +941,14 @@ void MainWindow::setupTray()
     m_actCloseToTray->setCheckable(true);
     m_actCloseToTray->setChecked(m_settings.value(QStringLiteral("ui/closeToTray"), true).toBool());
     m_actCloseToTray->setStatusTip(QStringLiteral("取消勾选后，点窗口的叉会直接退出程序"));
-    connect(m_actCloseToTray, &QAction::toggled, this, [this](bool on) {
-        m_settings.setValue(QStringLiteral("ui/closeToTray"), on);
-        showStatus(on ? QStringLiteral("点叉将收进系统托盘，用托盘菜单「彻底退出」结束程序")
-                      : QStringLiteral("点叉将直接退出程序"), 5000);
-    });
+    connect(m_actCloseToTray, &QAction::toggled, this,
+            [this](bool on)
+            {
+                m_settings.setValue(QStringLiteral("ui/closeToTray"), on);
+                showStatus(on ? QStringLiteral("点叉将收进系统托盘，用托盘菜单「彻底退出」结束程序")
+                              : QStringLiteral("点叉将直接退出程序"),
+                           5000);
+            });
 
     m_trayMenu->addSeparator();
     auto *quit = m_trayMenu->addAction(QStringLiteral("彻底退出"));
@@ -890,10 +957,10 @@ void MainWindow::setupTray()
     // 它的弹窗句柄，窗口最小化/移动时没法主动收掉，菜单会孤零零留在屏幕上。
     // 改成右键时自己 popup，普通 QWidget 弹窗，moveEvent / changeEvent 能关
     connect(m_tray, &QSystemTrayIcon::activated, this,
-            [this](QSystemTrayIcon::ActivationReason reason) {
+            [this](QSystemTrayIcon::ActivationReason reason)
+            {
                 // 左键单击 / 双击都当「把窗口叫回来」；右键弹自绘菜单
-                if (reason == QSystemTrayIcon::Trigger
-                    || reason == QSystemTrayIcon::DoubleClick)
+                if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick)
                     showFromTray();
                 else if (reason == QSystemTrayIcon::Context)
                     m_trayMenu->popup(QCursor::pos());
@@ -906,8 +973,8 @@ void MainWindow::setupTray()
 
 bool MainWindow::closeToTray() const
 {
-    return m_tray && m_tray->isVisible()
-            && m_settings.value(QStringLiteral("ui/closeToTray"), true).toBool();
+    return m_tray && m_tray->isVisible() &&
+           m_settings.value(QStringLiteral("ui/closeToTray"), true).toBool();
 }
 
 void MainWindow::showFromTray()
@@ -937,9 +1004,11 @@ void MainWindow::quitApplication()
 void MainWindow::openPath(const QString &path)
 {
     const QFileInfo fi(path);
-    if (fi.isDir()) {
+    if (fi.isDir())
+    {
         const QStringList files = listImages(path);
-        if (files.isEmpty()) {
+        if (files.isEmpty())
+        {
             showStatus(QStringLiteral("该文件夹里没有支持的图片"), 4000);
             return;
         }
@@ -952,24 +1021,25 @@ void MainWindow::openPath(const QString &path)
 
 void MainWindow::openFileDialog()
 {
-    const QString filter = QStringLiteral(
-        "图片 (*.jpg *.jpeg *.png *.gif *.webp *.bmp *.tif *.tiff *.ico *.svg *.ppm "
-        "*.heic *.heif *.hif);;"
-        "裸数据/YUV (*.yuv *.y4m *.raw *.i420 *.nv12 *.yuyv *.uyvy *.yuv420p);;"
-        "裸 RGB (*.rgb *.rgba *.bgr *.bgra *.argb *.abgr "
-        "*.rgb565 *.bgr565 *.rgb555 *.bgr555);;"
-        "H.264/H.265 I 帧 (*.264 *.265 *.h264 *.h265 *.hevc *.iframe);;"
-        "Mermaid 图 (*.mmd *.mermaid);;"
-        "所有文件 (*.*)");
-    const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("打开图片"),
-                                                      m_lastDir, filter);
+    const QString filter =
+        QStringLiteral("图片 (*.jpg *.jpeg *.png *.gif *.webp *.bmp *.tif *.tiff *.ico *.svg *.ppm "
+                       "*.heic *.heif *.hif);;"
+                       "裸数据/YUV (*.yuv *.y4m *.raw *.i420 *.nv12 *.yuyv *.uyvy *.yuv420p);;"
+                       "裸 RGB (*.rgb *.rgba *.bgr *.bgra *.argb *.abgr "
+                       "*.rgb565 *.bgr565 *.rgb555 *.bgr555);;"
+                       "H.264/H.265 I 帧 (*.264 *.265 *.h264 *.h265 *.hevc *.iframe);;"
+                       "Mermaid 图 (*.mmd *.mermaid);;"
+                       "所有文件 (*.*)");
+    const QString path =
+        QFileDialog::getOpenFileName(this, QStringLiteral("打开图片"), m_lastDir, filter);
     if (!path.isEmpty())
         openPath(path);
 }
 
 void MainWindow::openFolderDialog()
 {
-    const QString dir = QFileDialog::getExistingDirectory(this, QStringLiteral("打开文件夹"), m_lastDir);
+    const QString dir =
+        QFileDialog::getExistingDirectory(this, QStringLiteral("打开文件夹"), m_lastDir);
     if (!dir.isEmpty())
         openPath(dir);
 }
@@ -989,30 +1059,35 @@ void MainWindow::pasteFromClipboard()
     QString suffix;
     QString label;
     QByteArray payload;
-    if (kind == clipboard::Kind::Mermaid) {
+    if (kind == clipboard::Kind::Mermaid)
+    {
         // 内置渲染库没加载就先说清楚，别让用户对着"打开失败"猜
-        if (!mermaid::canRender()) {
-            msgbox::warning(
-                    this, QStringLiteral("无法渲染 Mermaid 图"),
-                    QStringLiteral("内置 Mermaid 渲染库未加载：安装目录里缺少 "
-                                   "<code>merman_ffi.dll</code>。<br><br>"
-                                   "请重新解压完整的程序包后再试；不需要安装 Node.js "
-                                   "或浏览器。"));
+        if (!mermaid::canRender())
+        {
+            msgbox::warning(this, QStringLiteral("无法渲染 Mermaid 图"),
+                            QStringLiteral("内置 Mermaid 渲染库未加载：安装目录里缺少 "
+                                           "<code>merman_ffi.dll</code>。<br><br>"
+                                           "请重新解压完整的程序包后再试；不需要安装 Node.js "
+                                           "或浏览器。"));
             return;
         }
         const QString type = clipboard::mermaidType(text);
         suffix = QStringLiteral("mmd");
         payload = clipboard::stripFences(text).toUtf8();
-        label = type.isEmpty() ? QStringLiteral("Mermaid")
-                               : QStringLiteral("Mermaid %1").arg(type);
-    } else if (kind == clipboard::Kind::Svg) {
+        label = type.isEmpty() ? QStringLiteral("Mermaid") : QStringLiteral("Mermaid %1").arg(type);
+    }
+    else if (kind == clipboard::Kind::Svg)
+    {
         suffix = QStringLiteral("svg");
         payload = clipboard::stripFences(text).toUtf8();
         label = QStringLiteral("SVG");
-    } else {
+    }
+    else
+    {
         // 不是代码就看剪贴板里有没有位图（截图、网页图片复制后都是这条路径）
         const QImage img = cb->image();
-        if (img.isNull()) {
+        if (img.isNull())
+        {
             showStatus(QStringLiteral("剪贴板里没有 Mermaid / SVG 代码，也没有图片"), 5000);
             return;
         }
@@ -1026,7 +1101,8 @@ void MainWindow::pasteFromClipboard()
 
     QString path;
     QString error;
-    if (!clipboard::writeTemp(payload, clipboard::tempFileName(payload, suffix), &path, &error)) {
+    if (!clipboard::writeTemp(payload, clipboard::tempFileName(payload, suffix), &path, &error))
+    {
         showStatus(QStringLiteral("粘贴失败：%1").arg(error), 6000);
         return;
     }
@@ -1036,7 +1112,8 @@ void MainWindow::pasteFromClipboard()
     m_pasteLabels.insert(path, label);
     // 只留最近 20 张：逐出即删盘，临时目录不再无限膨胀
     // （文件按内容哈希命名，同一段内容再粘贴时会按需重写，删除无损）
-    while (m_pasteFiles.size() > 20) {
+    while (m_pasteFiles.size() > 20)
+    {
         const QString evicted = m_pasteFiles.takeFirst();
         m_pasteLabels.remove(evicted);
         m_files.removeAll(evicted);
@@ -1050,8 +1127,8 @@ void MainWindow::pasteFromClipboard()
     loadFile(path, false);
 
     showStatus(QStringLiteral("已显示 %1 · 共 %2 张粘贴，可用「保存为…」或「格式转换…」导出")
-                       .arg(pasteLabelFor(path))
-                       .arg(m_pasteFiles.size()),
+                   .arg(pasteLabelFor(path))
+                   .arg(m_pasteFiles.size()),
                6000);
 }
 
@@ -1059,12 +1136,12 @@ void MainWindow::pasteFromClipboard()
 QHash<QString, QString> MainWindow::pasteDisplayNames() const
 {
     QHash<QString, QString> names;
-    for (int i = 0; i < m_pasteFiles.size(); ++i) {
+    for (int i = 0; i < m_pasteFiles.size(); ++i)
+    {
         const QString base = m_pasteLabels.value(m_pasteFiles.at(i));
-        names.insert(m_pasteFiles.at(i),
-                     m_pasteFiles.size() > 1
-                             ? QStringLiteral("%1 · %2").arg(i + 1).arg(base)
-                             : base);
+        names.insert(m_pasteFiles.at(i), m_pasteFiles.size() > 1
+                                             ? QStringLiteral("%1 · %2").arg(i + 1).arg(base)
+                                             : base);
     }
     return names;
 }
@@ -1094,11 +1171,13 @@ void MainWindow::removePasteImage()
     m_files.removeAll(path);
     const bool removedFromDisk = QFile::remove(path);
 
-    if (m_files.isEmpty()) {
+    if (m_files.isEmpty())
+    {
         // 列表空了（没有任何本地文件与粘贴图）：回到空状态
         closeFile();
         showStatus(removedFromDisk ? QStringLiteral("已移除临时图")
-                                   : QStringLiteral("已从列表移除（文件删除失败）"), 4000);
+                                   : QStringLiteral("已从列表移除（文件删除失败）"),
+                   4000);
         return;
     }
 
@@ -1107,9 +1186,9 @@ void MainWindow::removePasteImage()
     const QString next = idx < m_files.size() ? m_files.at(idx) : m_files.last();
     refreshPasteGroup(next);
     loadFile(next, false);
-    showStatus(removedFromDisk ? QStringLiteral("已移除临时图 · 剩 %1 张粘贴")
-                                         .arg(m_pasteFiles.size())
-                               : QStringLiteral("已从列表移除（文件删除失败）"),
+    showStatus(removedFromDisk
+                   ? QStringLiteral("已移除临时图 · 剩 %1 张粘贴").arg(m_pasteFiles.size())
+                   : QStringLiteral("已从列表移除（文件删除失败）"),
                4000);
 }
 
@@ -1121,9 +1200,11 @@ void MainWindow::removeFromSession(const QString &path, bool deleteFromDisk)
         return;
 
     bool removedFromDisk = true;
-    if (deleteFromDisk) {
+    if (deleteFromDisk)
+    {
         removedFromDisk = QFile::remove(path);
-        if (!removedFromDisk) {
+        if (!removedFromDisk)
+        {
             // 删除失败（多半是文件被别的程序占用）：列表原样保留
             showStatus(QStringLiteral("文件删除失败（可能被其他程序占用）"), 5000);
             return;
@@ -1135,16 +1216,18 @@ void MainWindow::removeFromSession(const QString &path, bool deleteFromDisk)
     stopMovie();
 
     m_files.removeAll(path);
-    if (clipboard::isTempPath(path)) {
+    if (clipboard::isTempPath(path))
+    {
         m_pasteFiles.removeAll(path);
         m_pasteLabels.remove(path);
     }
 
     const QString done = deleteFromDisk
-            ? QStringLiteral("已删除 %1").arg(QFileInfo(path).fileName())
-            : QStringLiteral("已从列表移除 %1").arg(QFileInfo(path).fileName());
+                             ? QStringLiteral("已删除 %1").arg(QFileInfo(path).fileName())
+                             : QStringLiteral("已从列表移除 %1").arg(QFileInfo(path).fileName());
 
-    if (m_files.isEmpty()) {
+    if (m_files.isEmpty())
+    {
         closeFile();
         showStatus(done, 3000);
         return;
@@ -1176,10 +1259,10 @@ void MainWindow::deleteFromDisk()
     const QString path = m_currentPath;
     if (path.isEmpty() || clipboard::isTempPath(path))
         return;
-    const bool yes = msgbox::confirm(
-            this, QStringLiteral("删除文件"),
-            QStringLiteral("确定要把 <b>%1</b> 从磁盘上删除吗？<br>此操作不可恢复。")
-                    .arg(QFileInfo(path).fileName().toHtmlEscaped()));
+    const bool yes =
+        msgbox::confirm(this, QStringLiteral("删除文件"),
+                        QStringLiteral("确定要把 <b>%1</b> 从磁盘上删除吗？<br>此操作不可恢复。")
+                            .arg(QFileInfo(path).fileName().toHtmlEscaped()));
     if (!yes)
         return;
     removeFromSession(path, true);
@@ -1191,8 +1274,7 @@ void MainWindow::revealInExplorer()
         return;
     // /select, 与路径拼成一个参数传给 explorer，路径含空格也安全
     QProcess::startDetached(QStringLiteral("explorer.exe"),
-                            {QStringLiteral("/select,")
-                             + QDir::toNativeSeparators(m_currentPath)});
+                            {QStringLiteral("/select,") + QDir::toNativeSeparators(m_currentPath)});
 }
 
 // ---------------------------------------------------------------------------
@@ -1206,93 +1288,111 @@ void MainWindow::setupLanShare()
     auto *svc = LanShareService::instance();
 
     // 请求到达：面板开着 → 面板内卡片；否则右下角提示条（带倒计时进度条）
-    connect(svc, &LanShareService::requestArrived, this,
-            [this](const QString &token, const QString &peer,
-                   const QVector<lanshare::IncomingFile> &files, qint64 total) {
-        if (m_lanDialog && m_lanDialog->isVisible()) {
-            m_lanDialog->showRequest(token, peer, files, total);
-            return;
-        }
-        m_lanToken = token;
-        m_lanPeer = peer;
-        m_lanTotal = total;
-        m_lanFileNames.clear();
-        for (const auto &f : files)
-            m_lanFileNames << f.name;
-        if (!m_lanToast) {
-            m_lanToast = new LanToast(nullptr);
-            connect(m_lanToast, &LanToast::accepted, this, [this]() {
-                LanShareService::instance()->acceptRequest(m_lanToken);
-                showStatus(QStringLiteral("已接收来自 %1 的图片").arg(m_lanPeer), 4000);
-                // 直接跳到传图面板的接收进度，让用户看到传输过程
-                showLanTransfer();
-                if (m_lanDialog)
-                    m_lanDialog->showReceiveProgress(m_lanToken, m_lanPeer,
-                                                     m_lanFileNames.size(),
-                                                     m_lanTotal);
-            });
-            connect(m_lanToast, &LanToast::inspectRequested, this, [this]() {
-                const qint64 leftMs = m_lanToast->remainingMs(); // 剩余时间带到面板，不重置
-                m_lanToast->dismiss();
-                showLanTransfer();
-                if (m_lanDialog && !m_lanToken.isEmpty())
-                    m_lanDialog->showRequestPending(m_lanToken, m_lanPeer,
-                                                    m_lanFileNames, m_lanTotal,
-                                                    leftMs);
-            });
-            connect(m_lanToast, &LanToast::autoRejected, this, [this]() {
-                LanShareService::instance()->rejectRequest(m_lanToken);
-                m_lanToken.clear();
-                showStatus(QStringLiteral("已自动拒绝对 %1 的接收请求").arg(m_lanPeer), 4000);
-            });
-        }
-        m_lanToast->present(peer, files.size(), total);
-    });
+    connect(
+        svc, &LanShareService::requestArrived, this,
+        [this](const QString &token, const QString &peer,
+               const QVector<lanshare::IncomingFile> &files, qint64 total)
+        {
+            if (m_lanDialog && m_lanDialog->isVisible())
+            {
+                m_lanDialog->showRequest(token, peer, files, total);
+                return;
+            }
+            m_lanToken = token;
+            m_lanPeer = peer;
+            m_lanTotal = total;
+            m_lanFileNames.clear();
+            for (const auto &f : files)
+                m_lanFileNames << f.name;
+            if (!m_lanToast)
+            {
+                m_lanToast = new LanToast(nullptr);
+                connect(m_lanToast, &LanToast::accepted, this,
+                        [this]()
+                        {
+                            LanShareService::instance()->acceptRequest(m_lanToken);
+                            showStatus(QStringLiteral("已接收来自 %1 的图片").arg(m_lanPeer), 4000);
+                            // 直接跳到传图面板的接收进度，让用户看到传输过程
+                            showLanTransfer();
+                            if (m_lanDialog)
+                                m_lanDialog->showReceiveProgress(m_lanToken, m_lanPeer,
+                                                                 m_lanFileNames.size(), m_lanTotal);
+                        });
+                connect(m_lanToast, &LanToast::inspectRequested, this,
+                        [this]()
+                        {
+                            const qint64 leftMs =
+                                m_lanToast->remainingMs(); // 剩余时间带到面板，不重置
+                            m_lanToast->dismiss();
+                            showLanTransfer();
+                            if (m_lanDialog && !m_lanToken.isEmpty())
+                                m_lanDialog->showRequestPending(m_lanToken, m_lanPeer,
+                                                                m_lanFileNames, m_lanTotal, leftMs);
+                        });
+                connect(m_lanToast, &LanToast::autoRejected, this,
+                        [this]()
+                        {
+                            LanShareService::instance()->rejectRequest(m_lanToken);
+                            m_lanToken.clear();
+                            showStatus(QStringLiteral("已自动拒绝对 %1 的接收请求").arg(m_lanPeer),
+                                       4000);
+                        });
+            }
+            m_lanToast->present(peer, files.size(), total);
+        });
 
     // 接收完成：自动打开第一张 + 状态栏提示（错误文案具体化）
     connect(svc, &LanShareService::receiveFinished, this,
-            [this](const QString &, int count, const QString &error,
-                   const QStringList &saved) {
-        if (error.isEmpty() && count == 0 && saved.isEmpty())
-            return; // 拒绝请求也会走到这里（0 张），不当作接收完成
-        if (error.isEmpty()) {
-            showStatus(QStringLiteral("已接收 %1 张图片，保存到 %2")
-                               .arg(count)
-                               .arg(QDir::toNativeSeparators(
-                                       LanShareService::instance()->saveDir())),
-                       8000);
-            if (!saved.isEmpty())
-                openPath(saved.first());
-        } else {
-            showStatus(QStringLiteral("接收失败：%1").arg(error), 8000);
-        }
-    });
+            [this](const QString &, int count, const QString &error, const QStringList &saved)
+            {
+                if (error.isEmpty() && count == 0 && saved.isEmpty())
+                    return; // 拒绝请求也会走到这里（0 张），不当作接收完成
+                if (error.isEmpty())
+                {
+                    showStatus(
+                        QStringLiteral("已接收 %1 张图片，保存到 %2")
+                            .arg(count)
+                            .arg(QDir::toNativeSeparators(LanShareService::instance()->saveDir())),
+                        8000);
+                    if (!saved.isEmpty())
+                        openPath(saved.first());
+                }
+                else
+                {
+                    showStatus(QStringLiteral("接收失败：%1").arg(error), 8000);
+                }
+            });
 
     // 发送结果：状态栏提示（拒绝原因由 sender 映射成友好文案后统一走这里）
     connect(svc, &LanShareService::sendFinished, this,
-            [this](int count, const QString &error) {
-        if (error.isEmpty())
-            showStatus(QStringLiteral("已发送 %1 个文件").arg(count), 6000);
-        else
-            showStatus(QStringLiteral("发送失败：%1").arg(error), 8000);
-    });
+            [this](int count, const QString &error)
+            {
+                if (error.isEmpty())
+                    showStatus(QStringLiteral("已发送 %1 个文件").arg(count), 6000);
+                else
+                    showStatus(QStringLiteral("发送失败：%1").arg(error), 8000);
+            });
 }
 
 void MainWindow::showLanTransfer()
 {
     LanShareService::instance()->ensureStarted(); // 打开面板即开始发现设备
-    if (!m_lanDialog) {
+    if (!m_lanDialog)
+    {
         // 挂在主窗口下：非模态但归属同一任务卡，不在任务栏多出一项
         m_lanDialog = new LanTransferDialog(this);
-        connect(m_lanDialog, &LanTransferDialog::currentImageRequested, this, [this]() {
-            // 无条件回填：没有当前图就清空，防双击设备时发出上一次残留的选择
-            m_lanDialog->setPendingFiles(m_currentPath.isEmpty()
-                                                 ? QStringList()
-                                                 : QStringList{ m_currentPath });
-        });
-        connect(m_lanDialog, &LanTransferDialog::openImagesRequested, this, [this]() {
-            m_lanDialog->setPendingFiles(m_files); // 当前打开的全部图片
-        });
+        connect(m_lanDialog, &LanTransferDialog::currentImageRequested, this,
+                [this]()
+                {
+                    // 无条件回填：没有当前图就清空，防双击设备时发出上一次残留的选择
+                    m_lanDialog->setPendingFiles(
+                        m_currentPath.isEmpty() ? QStringList() : QStringList{m_currentPath});
+                });
+        connect(m_lanDialog, &LanTransferDialog::openImagesRequested, this,
+                [this]()
+                {
+                    m_lanDialog->setPendingFiles(m_files); // 当前打开的全部图片
+                });
         connect(m_lanDialog, &LanTransferDialog::notice, this,
                 [this](const QString &text, int timeout) { showStatus(text, timeout); });
     }
@@ -1315,12 +1415,14 @@ QString MainWindow::currentDisplayName() const
 void MainWindow::showAiPanel()
 {
     // 工作台可能正在独立窗口里，也可能被「查看」菜单关掉过：两种都恢复
-    if (m_aiFloat && m_aiFloat->isVisible()) {
+    if (m_aiFloat && m_aiFloat->isVisible())
+    {
         m_aiFloat->raise();
         m_aiFloat->activateWindow();
         return;
     }
-    if (m_dock && m_dockTabs && m_ai) {
+    if (m_dock && m_dockTabs && m_ai)
+    {
         m_dock->show();
         m_dock->raise();
         m_dockTabs->setCurrentWidget(m_ai);
@@ -1351,7 +1453,8 @@ void MainWindow::openUrlTempImage(const QString &path, const QString &label)
         m_pasteFiles.append(path);
     m_pasteLabels.insert(path, label.isEmpty() ? QStringLiteral("链接图片") : label);
     // 与剪贴板粘贴组同一条上限：只留最近 20 张，逐出即删盘
-    while (m_pasteFiles.size() > 20) {
+    while (m_pasteFiles.size() > 20)
+    {
         const QString evicted = m_pasteFiles.takeFirst();
         if (evicted == path || evicted == m_currentPath)
             continue;
@@ -1374,7 +1477,8 @@ void MainWindow::forgetUrlTempImage(const QString &path)
     m_pasteFiles.removeAll(path);
     m_pasteLabels.remove(path);
     m_files.removeAll(path);
-    if (path != m_currentPath) {
+    if (path != m_currentPath)
+    {
         QFile::remove(path);
         if (m_currentPath.isEmpty())
             refreshPasteGroup(QString());
@@ -1387,15 +1491,16 @@ bool MainWindow::aiWorkbenchVisible() const
 {
     if (m_aiFloat && m_aiFloat->isVisible())
         return true;
-    return m_dock && m_dock->isVisible() && m_dockTabs && m_ai
-            && m_dockTabs->currentWidget() == m_ai;
+    return m_dock && m_dock->isVisible() && m_dockTabs && m_ai &&
+           m_dockTabs->currentWidget() == m_ai;
 }
 
 void MainWindow::floatAiPanel()
 {
     if (!m_ai || !m_dockTabs)
         return;
-    if (!m_aiFloat) {
+    if (!m_aiFloat)
+    {
         m_aiFloat = new FramelessDialog(this);
         m_aiFloat->setModal(false); // 看图时还要能继续翻页
         m_aiFloat->setTitleText(QStringLiteral("AI 结果"));
@@ -1447,7 +1552,8 @@ void MainWindow::dockAiPanel()
 void MainWindow::keyPressEvent(QKeyEvent *event)
 {
     // Esc 先收结果卡；再交给主窗口（全屏退出等）
-    if (event->key() == Qt::Key_Escape && m_aiCard && m_aiCard->isOpen()) {
+    if (event->key() == Qt::Key_Escape && m_aiCard && m_aiCard->isOpen())
+    {
         m_aiCard->dismiss();
         event->accept();
         return;
@@ -1466,11 +1572,13 @@ void MainWindow::syncAiImage()
 
 void MainWindow::runAiOcr()
 {
-    if (m_canvas->image().isNull()) {
+    if (m_canvas->image().isNull())
+    {
         showStatus(QStringLiteral("当前没有图片，无法识别"), 5000);
         return;
     }
-    if (!ai::loadConfig().configured()) {
+    if (!ai::loadConfig().configured())
+    {
         showStatus(QStringLiteral("先用「设置 → 大模型」配置接口地址 / 模型 / Key"), 8000);
         openSettings(PageModel); // 直接落在大模型页，省一次点击
         return;
@@ -1482,11 +1590,13 @@ void MainWindow::runAiOcr()
 
 void MainWindow::runAiTranslate()
 {
-    if (m_canvas->image().isNull()) {
+    if (m_canvas->image().isNull())
+    {
         showStatus(QStringLiteral("当前没有图片，无法翻译"), 5000);
         return;
     }
-    if (!ai::loadConfig().configured()) {
+    if (!ai::loadConfig().configured())
+    {
         showStatus(QStringLiteral("先用「设置 → 大模型」配置接口地址 / 模型 / Key"), 8000);
         openSettings(PageModel); // 直接落在大模型页，省一次点击
         return;
@@ -1506,7 +1616,8 @@ void MainWindow::showAiResultSurface()
 {
     if (!m_aiCard)
         return;
-    if (aiWorkbenchVisible()) {
+    if (aiWorkbenchVisible())
+    {
         // 已有工作面：把结果交给它。浮出窗口只提到前面，不抢焦点
         if (m_aiFloat && m_aiFloat->isVisible())
             m_aiFloat->raise();
@@ -1527,13 +1638,13 @@ void MainWindow::openSettings(int page)
     SettingsDialog dlg(this);
     // 托盘不可用时 m_actCloseToTray 为空（setupTray 提前返回），这里必须容错，
     // 否则在无托盘环境（远程会话 / 离屏测试）打开设置会崩
-    dlg.setAppearanceState(m_actBar && m_actBar->isChecked(),
-                           m_actFilmBar && m_actFilmBar->isChecked(),
-                           m_actPin && m_actPin->isChecked(),
-                           m_actCloseToTray && m_actCloseToTray->isChecked());
+    dlg.setAppearanceState(
+        m_actBar && m_actBar->isChecked(), m_actFilmBar && m_actFilmBar->isChecked(),
+        m_actPin && m_actPin->isChecked(), m_actCloseToTray && m_actCloseToTray->isChecked());
     // 工具栏按钮清单交给设置页（id / 名称 / 分类按下标对应）
     QStringList tbIds, tbLabels, tbCats;
-    for (const ToolBtn &b : m_toolbarBtns) {
+    for (const ToolBtn &b : m_toolbarBtns)
+    {
         tbIds << b.id;
         tbLabels << b.label;
         tbCats << b.cat;
@@ -1564,7 +1675,8 @@ void MainWindow::openSettings(int page)
 void MainWindow::showCanvasMenu(const QPoint &globalPos)
 {
     QMenu menu(this);
-    if (m_canvas->hasImage()) {
+    if (m_canvas->hasImage())
+    {
         menu.addAction(m_actCopy);
         menu.addAction(m_actSave);
         menu.addAction(m_actConvert);
@@ -1580,7 +1692,8 @@ void MainWindow::showCanvasMenu(const QPoint &globalPos)
         menu.addSeparator();
         if (clipboard::isTempPath(m_currentPath))
             menu.addAction(m_actRemove);
-        else {
+        else
+        {
             menu.addAction(m_actRemoveFromView);
             menu.addAction(m_actDeleteFile);
             menu.addAction(m_actReveal);
@@ -1609,7 +1722,8 @@ void MainWindow::showFilmMenu(const QPoint &globalPos, const QString &path)
     menu.addAction(m_actHex);
     if (clipboard::isTempPath(path))
         menu.addAction(m_actRemove);
-    else {
+    else
+    {
         menu.addAction(m_actRemoveFromView);
         menu.addAction(m_actDeleteFile);
         menu.addAction(m_actReveal);
@@ -1634,15 +1748,16 @@ QString MainWindow::pasteLabelFor(const QString &path) const
 void MainWindow::openInNewWindow()
 {
     QString dir;
-    if (!m_currentPath.isEmpty()) {
+    if (!m_currentPath.isEmpty())
+    {
         const QFileInfo fi(m_currentPath);
         dir = fi.isDir() ? fi.absoluteFilePath() : fi.absolutePath();
     }
     if (dir.isEmpty())
         dir = m_lastDir;
-    if (dir.isEmpty()) {
-        dir = QFileDialog::getExistingDirectory(this, QStringLiteral("在新窗口中打开"),
-                                                m_lastDir);
+    if (dir.isEmpty())
+    {
+        dir = QFileDialog::getExistingDirectory(this, QStringLiteral("在新窗口中打开"), m_lastDir);
         if (dir.isEmpty())
             return;
     }
@@ -1657,7 +1772,8 @@ void MainWindow::activateFromOtherInstance(const QString &path)
 {
     // 正在显示参数对话框之类的模态框时，新图会被压在底下，看起来像没反应；
     // 这些对话框都只是“确认参数”，直接取消（等同用户点「取消」）
-    while (QWidget *modal = QApplication::activeModalWidget()) {
+    while (QWidget *modal = QApplication::activeModalWidget())
+    {
         auto *dlg = qobject_cast<QDialog *>(modal);
         if (!dlg)
             break;
@@ -1672,7 +1788,8 @@ void MainWindow::activateFromOtherInstance(const QString &path)
     activateWindow();
     QApplication::alert(this, 1200); // 前台锁定拿不到焦点时闪任务栏
 
-    if (path.isEmpty()) {
+    if (path.isEmpty())
+    {
         showStatus(QStringLiteral("已有一个 ImgLooking 在运行"), 3000);
         return;
     }
@@ -1701,7 +1818,8 @@ void MainWindow::saveYuvSpec()
 bool MainWindow::resolveYuvSpec(const QString &path, YuvSpec *spec)
 {
     // 用户刚在「重置参数」里改完，直接用新参数解，别再弹框问一遍
-    if (m_forceYuvSpec && m_hasYuvSpec) {
+    if (m_forceYuvSpec && m_hasYuvSpec)
+    {
         *spec = m_yuvSpec;
         return true;
     }
@@ -1714,15 +1832,16 @@ bool MainWindow::resolveYuvSpec(const QString &path, YuvSpec *spec)
     // 文件大小能被每帧字节数整除，就沿用上次填的参数。
     // 但 YUV 和 RGB 是两套算法，上次填的是 RGB 参数就不能套到 .yuv 上（反之亦然）；
     // .raw 无从判断，两种都试。
-    if (m_hasYuvSpec && (suffix == QLatin1String("raw") || m_yuvSpec.isRgb == extIsRgb)) {
+    if (m_hasYuvSpec && (suffix == QLatin1String("raw") || m_yuvSpec.isRgb == extIsRgb))
+    {
         // 裸 RGB 的每像素字节数由格式决定，和 YUV 的 frameSize 不是一套算法
-        const qint64 fs = m_yuvSpec.isRgb
-                ? qint64(m_yuvSpec.width) * m_yuvSpec.height
-                        * yuv::rgbFormat(m_yuvSpec.fmt).bytesPerPixel
-                : yuv::frameSize(m_yuvSpec.width, m_yuvSpec.height,
-                                 yuv::format(m_yuvSpec.fmt));
+        const qint64 fs = m_yuvSpec.isRgb ? qint64(m_yuvSpec.width) * m_yuvSpec.height *
+                                                yuv::rgbFormat(m_yuvSpec.fmt).bytesPerPixel
+                                          : yuv::frameSize(m_yuvSpec.width, m_yuvSpec.height,
+                                                           yuv::format(m_yuvSpec.fmt));
         const qint64 size = yuv::fileByteSize(path);
-        if (fs > 0 && size >= fs && size % fs == 0) {
+        if (fs > 0 && size >= fs && size % fs == 0)
+        {
             *spec = m_yuvSpec;
             spec->frame = 0;
             return true;
@@ -1730,19 +1849,23 @@ bool MainWindow::resolveYuvSpec(const QString &path, YuvSpec *spec)
     }
 
     YuvSpec defaults = m_yuvSpec;
-    if (!m_hasYuvSpec) {
+    if (!m_hasYuvSpec)
+    {
         defaults.width = 1920;
         defaults.height = 1080;
         defaults.fmt = QStringLiteral("I420");
         defaults.matrix = QStringLiteral("auto");
     }
-    if (extIsRgb || suffix == QLatin1String("raw")) {
+    if (extIsRgb || suffix == QLatin1String("raw"))
+    {
         defaults.isRgb = true;
-        if (suffix != QLatin1String("raw")
-            && (!m_hasYuvSpec || !m_yuvSpec.isRgb)) {
+        if (suffix != QLatin1String("raw") && (!m_hasYuvSpec || !m_yuvSpec.isRgb))
+        {
             defaults.fmt = yuv::rgbFormat(suffix).key;
         }
-    } else {
+    }
+    else
+    {
         defaults.isRgb = false;
     }
     YuvOpenDialog dlg(path, defaults, this);
@@ -1760,7 +1883,8 @@ bool MainWindow::resolveYuvSpec(const QString &path, YuvSpec *spec)
 // 就没机会改，这里把当前参数回填进对话框，确认后按新参数重新解码。
 void MainWindow::changeYuvSpec()
 {
-    if (!needsYuvSpec(m_currentPath)) {
+    if (!needsYuvSpec(m_currentPath))
+    {
         showStatus(QStringLiteral("当前文件不是裸数据，不需要设置宽高参数"), 3000);
         return;
     }
@@ -1780,9 +1904,12 @@ void MainWindow::changeYuvSpec()
     loadFile(m_currentPath, false);
     m_forceYuvSpec = false;
 
-    if (m_pendingLoad != 0) {
+    if (m_pendingLoad != 0)
+    {
         showStatus(QStringLiteral("正在按新参数重新解码…"));
-    } else if (m_loaded.ok) {
+    }
+    else if (m_loaded.ok)
+    {
         const YuvSpec &s = m_loaded.spec;
         const QString fmt = s.isRgb ? yuv::rgbFormat(s.fmt).label : yuv::format(s.fmt).label;
         showStatus(QStringLiteral("已按 %1 × %2 · %3 重新解码").arg(s.width).arg(s.height).arg(fmt),
@@ -1799,12 +1926,14 @@ bool MainWindow::promptYuvFix()
     const qint64 size = yuv::fileByteSize(m_currentPath);
     QString frameInfo;
     qint64 frameBytes = 0;
-    if (m_hasYuvSpec && m_yuvSpec.width > 0 && m_yuvSpec.height > 0) {
-        frameBytes = m_yuvSpec.isRgb
-                ? qint64(m_yuvSpec.width) * m_yuvSpec.height
-                        * yuv::rgbFormat(m_yuvSpec.fmt).bytesPerPixel
-                : yuv::frameSize(m_yuvSpec.width, m_yuvSpec.height, yuv::format(m_yuvSpec.fmt));
-        if (frameBytes > 0) {
+    if (m_hasYuvSpec && m_yuvSpec.width > 0 && m_yuvSpec.height > 0)
+    {
+        frameBytes = m_yuvSpec.isRgb ? qint64(m_yuvSpec.width) * m_yuvSpec.height *
+                                           yuv::rgbFormat(m_yuvSpec.fmt).bytesPerPixel
+                                     : yuv::frameSize(m_yuvSpec.width, m_yuvSpec.height,
+                                                      yuv::format(m_yuvSpec.fmt));
+        if (frameBytes > 0)
+        {
             frameInfo = QStringLiteral("按当前参数一帧需要 %1 字节").arg(frameBytes);
             if (size > 0 && size % frameBytes != 0)
                 frameInfo += QStringLiteral("，与文件大小 %1 字节除不尽").arg(size);
@@ -1814,12 +1943,12 @@ bool MainWindow::promptYuvFix()
         frameInfo = QStringLiteral("文件大小 %1 字节").arg(size);
 
     const bool yes = msgbox::confirm(
-            this, QStringLiteral("裸数据参数可能不对"),
-            QStringLiteral("这个文件是 <b>%1</b>，没有文件头，宽高和格式全靠手动填写。<br><br>"
-                           "当前解码失败：%2<br>%3<br><br>"
-                           "要不要重新填写 YUV / RAW 参数？")
-                    .arg(QFileInfo(m_currentPath).fileName().toHtmlEscaped(),
-                         m_loaded.error.toHtmlEscaped(), frameInfo.toHtmlEscaped()));
+        this, QStringLiteral("裸数据参数可能不对"),
+        QStringLiteral("这个文件是 <b>%1</b>，没有文件头，宽高和格式全靠手动填写。<br><br>"
+                       "当前解码失败：%2<br>%3<br><br>"
+                       "要不要重新填写 YUV / RAW 参数？")
+            .arg(QFileInfo(m_currentPath).fileName().toHtmlEscaped(),
+                 m_loaded.error.toHtmlEscaped(), frameInfo.toHtmlEscaped()));
     // 只在用户点了"确定"后记住：同一个文件重试失败时不再弹第二次，避免反复打断
     if (yes)
         m_yuvPromptedPath = m_currentPath;
@@ -1832,8 +1961,9 @@ void MainWindow::loadFile(const QString &path, bool rescan)
 
     YuvSpec spec;
     bool hasSpec = false;
-    if (yuv::isYuvPath(path)
-        && QFileInfo(path).suffix().compare(QStringLiteral("y4m"), Qt::CaseInsensitive) != 0) {
+    if (yuv::isYuvPath(path) &&
+        QFileInfo(path).suffix().compare(QStringLiteral("y4m"), Qt::CaseInsensitive) != 0)
+    {
         QApplication::restoreOverrideCursor();
         if (!resolveYuvSpec(path, &spec))
             return;
@@ -1844,13 +1974,15 @@ void MainWindow::loadFile(const QString &path, bool rescan)
     stopMovie();
     m_lastCapture = QImage();
     m_currentPath = path;
-    if (!clipboard::isTempPath(path)) {
+    if (!clipboard::isTempPath(path))
+    {
         // 换成普通文件了，标题回到「文件夹 / 文件」；粘贴组**保留**在缩略图条
         // 尾部（只换显示名映射：本地文件用文件名，粘贴图继续用「N · 类型」）
         m_film->setDisplayNames(pasteDisplayNames());
     }
 
-    if (rescan) {
+    if (rescan)
+    {
         QStringList files = listImages(QFileInfo(path).absolutePath());
         if (!files.contains(path))
             files << path;
@@ -1861,7 +1993,9 @@ void MainWindow::loadFile(const QString &path, bool rescan)
         m_files = files;
         m_film->setDisplayNames(pasteDisplayNames());
         m_film->setFiles(m_files, path);
-    } else {
+    }
+    else
+    {
         m_film->setCurrentPath(path);
     }
 
@@ -1873,9 +2007,12 @@ void MainWindow::loadFile(const QString &path, bool rescan)
     // 估算像素数决定走同步还是后台：小图同步解可以少一次事件循环往返，
     // 大图（几千万像素）解码要几百毫秒，放后台才能不卡界面。
     qint64 pixels = 0;
-    if (hasSpec) {
+    if (hasSpec)
+    {
         pixels = qint64(spec.width) * spec.height;
-    } else if (!yuv::isYuvPath(path)) {
+    }
+    else if (!yuv::isYuvPath(path))
+    {
         QImageReader probe(path); // 只读文件头，不触发解码
         const QSize sz = probe.size();
         if (sz.isValid())
@@ -1884,7 +2021,8 @@ void MainWindow::loadFile(const QString &path, bool rescan)
 
     // Mermaid 要先跑外部渲染器（几秒），同步解会把界面整个冻住，一律放后台
     const bool slow = mermaid::isMermaidPath(path);
-    if (pixels > 4000000 || slow) {
+    if (pixels > 4000000 || slow)
+    {
         m_pendingLoad = ImageLoader::instance()->request(path, spec, hasSpec);
         m_canvas->setLoading(true);
         showStatus(slow ? QStringLiteral("正在渲染 Mermaid 图 …（首次较慢，之后会走缓存）")
@@ -1900,33 +2038,37 @@ void MainWindow::applyLoaded(const LoadedImage &loaded)
 {
     m_loaded = loaded;
     m_canvas->setLoading(false);
-    if (!m_loaded.ok) {
-        if (mermaid::isMermaidPath(m_currentPath) && !mermaid::canRender()) {
-            msgbox::warning(
-                    this, QStringLiteral("无法渲染 Mermaid 图"),
-                    QStringLiteral("内置 Mermaid 渲染库未加载：安装目录里缺少 "
-                                   "<code>merman_ffi.dll</code>。<br><br>"
-                                   "请重新解压完整的程序包后再试；不需要安装 Node.js "
-                                   "或浏览器。"));
+    if (!m_loaded.ok)
+    {
+        if (mermaid::isMermaidPath(m_currentPath) && !mermaid::canRender())
+        {
+            msgbox::warning(this, QStringLiteral("无法渲染 Mermaid 图"),
+                            QStringLiteral("内置 Mermaid 渲染库未加载：安装目录里缺少 "
+                                           "<code>merman_ffi.dll</code>。<br><br>"
+                                           "请重新解压完整的程序包后再试；不需要安装 Node.js "
+                                           "或浏览器。"));
             showStatus(QStringLiteral("内置 Mermaid 渲染库未加载，无法显示该文件"), 8000);
-        } else if (m_loaded.error.contains(QStringLiteral("HEIF 图像扩展"))) {
-            msgbox::warning(
-                    this, QStringLiteral("缺少 HEIF 解码组件"),
-                    QStringLiteral(
-                            "本机没有可用的 HEIF/HEIC 解码器。<br><br>"
-                            "在 Microsoft Store 搜索并安装免费应用：<br>"
-                            "· <b>HEIF 图像扩展</b>（解码必需）<br>"
-                            "· <b>HEVC 视频扩展</b>（部分 HEIC 还需要它）<br><br>"
-                            "装完直接重新打开文件即可，无需重启本程序。<br>"
-                            "其他格式（JPEG / PNG / WebP / SVG 等）不受影响。"));
+        }
+        else if (m_loaded.error.contains(QStringLiteral("HEIF 图像扩展")))
+        {
+            msgbox::warning(this, QStringLiteral("缺少 HEIF 解码组件"),
+                            QStringLiteral("本机没有可用的 HEIF/HEIC 解码器。<br><br>"
+                                           "在 Microsoft Store 搜索并安装免费应用：<br>"
+                                           "· <b>HEIF 图像扩展</b>（解码必需）<br>"
+                                           "· <b>HEVC 视频扩展</b>（部分 HEIC 还需要它）<br><br>"
+                                           "装完直接重新打开文件即可，无需重启本程序。<br>"
+                                           "其他格式（JPEG / PNG / WebP / SVG 等）不受影响。"));
             showStatus(QStringLiteral("缺少系统 HEIF 解码组件，无法打开该文件"), 8000);
-        } else {
+        }
+        else
+        {
             showStatus(QStringLiteral("打开失败：%1").arg(m_loaded.error), 8000);
         }
         // 裸数据解不出来多半是宽高/格式填错了，直接给一个就地修改的入口
         if (m_urlPanel)
             m_urlPanel->setCurrentImage(QString(), QString(), QImage(), 0, 0, 0);
-        if (promptYuvFix()) {
+        if (promptYuvFix())
+        {
             QTimer::singleShot(0, this, [this]() { changeYuvSpec(); });
         }
         refreshActions();
@@ -1934,17 +2076,23 @@ void MainWindow::applyLoaded(const LoadedImage &loaded)
         return;
     }
 
-    if (m_loaded.animated) {
+    if (m_loaded.animated)
+    {
         m_movie = new QMovie(m_currentPath, QByteArray(), this);
         m_movie->setCacheMode(QMovie::CacheAll);
-        if (m_movie->isValid()) {
+        if (m_movie->isValid())
+        {
             m_canvas->setMovie(m_movie);
-        } else {
+        }
+        else
+        {
             delete m_movie;
             m_movie = nullptr;
             m_canvas->setImage(m_loaded.image);
         }
-    } else {
+    }
+    else
+    {
         m_canvas->setImage(m_loaded.image);
     }
 
@@ -1964,11 +2112,12 @@ void MainWindow::applyLoaded(const LoadedImage &loaded)
     updateRecent(m_currentPath);
     refreshActions();
     syncAiImage(); // 换图后 AI 会话跟着换「当前图」，旧结果转为「属于另一张图」
-    if (m_urlPanel) {
-        m_urlPanel->setCurrentImage(
-                m_currentPath, currentDisplayName(),
-                m_loaded.thumbnail.isNull() ? m_loaded.image : m_loaded.thumbnail,
-                m_loaded.width, m_loaded.height, m_loaded.fileSize);
+    if (m_urlPanel)
+    {
+        m_urlPanel->setCurrentImage(m_currentPath, currentDisplayName(),
+                                    m_loaded.thumbnail.isNull() ? m_loaded.image
+                                                                : m_loaded.thumbnail,
+                                    m_loaded.width, m_loaded.height, m_loaded.fileSize);
     }
     emit imageLoaded(m_currentPath);
 }
@@ -1980,7 +2129,6 @@ void MainWindow::onLoadFinished(quint64 id, const QString &path, const LoadedIma
     m_pendingLoad = 0;
     applyLoaded(loaded);
 }
-
 
 void MainWindow::stopMovie()
 {
@@ -2009,7 +2157,7 @@ void MainWindow::closeFile()
 
     m_currentPath.clear();
     m_files.clear();
-    m_pasteFiles.clear();  // 关闭即清空这次会话的粘贴组，下次粘贴从 1 开始
+    m_pasteFiles.clear(); // 关闭即清空这次会话的粘贴组，下次粘贴从 1 开始
     m_pasteLabels.clear();
     m_loaded = LoadedImage();
     m_lastCapture = QImage();
@@ -2037,17 +2185,24 @@ void MainWindow::navigate(int step)
     if (idx < 0)
         idx = 0;
     const int next = idx + step;
-    if (next < 0 || next >= m_files.size()) {
-        showStatus(step > 0 ? QStringLiteral("已经是最后一张")
-                            : QStringLiteral("已经是第一张"), 1500);
+    if (next < 0 || next >= m_files.size())
+    {
+        showStatus(step > 0 ? QStringLiteral("已经是最后一张") : QStringLiteral("已经是第一张"),
+                   1500);
         return;
     }
     loadFile(m_files.at(next), false);
 }
 
-void MainWindow::prevImage() { navigate(-1); }
+void MainWindow::prevImage()
+{
+    navigate(-1);
+}
 
-void MainWindow::nextImage() { navigate(1); }
+void MainWindow::nextImage()
+{
+    navigate(1);
+}
 
 void MainWindow::onFilmActivated(const QString &path)
 {
@@ -2064,7 +2219,10 @@ void MainWindow::fitImage()
     m_canvas->fit();
 }
 
-void MainWindow::actualSize() { m_canvas->actualSize(); }
+void MainWindow::actualSize()
+{
+    m_canvas->actualSize();
+}
 
 void MainWindow::toggleFullScreen()
 {
@@ -2087,7 +2245,8 @@ void MainWindow::applyTopMost(bool on)
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
 #else
     // 非 Windows：只能走窗口标志（会有一次重建）
-    if (((windowFlags() & Qt::WindowStaysOnTopHint) != 0) != on) {
+    if (((windowFlags() & Qt::WindowStaysOnTopHint) != 0) != on)
+    {
         const bool wasMax = isMaximized();
         const bool wasFull = isFullScreen();
         setWindowFlag(Qt::WindowStaysOnTopHint, on);
@@ -2104,21 +2263,26 @@ void MainWindow::applyTopMost(bool on)
 void MainWindow::setAlwaysOnTop(bool on)
 {
     // 按钮 / 菜单 / 状态三者互相同步，用 QSignalBlocker 避免来回触发
-    auto syncUi = [this](bool v) {
-        if (m_btnPin) {
-            if (m_btnPin->isChecked() != v) {
+    auto syncUi = [this](bool v)
+    {
+        if (m_btnPin)
+        {
+            if (m_btnPin->isChecked() != v)
+            {
                 QSignalBlocker blocker(m_btnPin);
                 m_btnPin->setChecked(v);
             }
-            m_btnPin->setIcon(icons::pixmap(QStringLiteral("pin"), 14,
-                                            v ? theme::accent() : theme::text()));
+            m_btnPin->setIcon(
+                icons::pixmap(QStringLiteral("pin"), 14, v ? theme::accent() : theme::text()));
         }
-        if (m_actPin && m_actPin->isChecked() != v) {
+        if (m_actPin && m_actPin->isChecked() != v)
+        {
             QSignalBlocker blocker(m_actPin);
             m_actPin->setChecked(v);
         }
     };
-    if (m_alwaysOnTop == on) {
+    if (m_alwaysOnTop == on)
+    {
         syncUi(on);
         return;
     }
@@ -2142,9 +2306,11 @@ static QString currentWallpaper()
 // 设置壁纸的填充方式：style 10 = 填充(fill), 6 = 适应(fit), 2 = 拉伸, 0 = 居中
 static void setWallpaperStyle(int style)
 {
-    QSettings desk(QStringLiteral("HKEY_CURRENT_USER\\Control Panel\\Desktop"), QSettings::NativeFormat);
+    QSettings desk(QStringLiteral("HKEY_CURRENT_USER\\Control Panel\\Desktop"),
+                   QSettings::NativeFormat);
     desk.setValue(QStringLiteral("WallpaperStyle"), QString::number(style));
-    desk.setValue(QStringLiteral("TileWallpaper"), style == 0 ? QStringLiteral("1") : QStringLiteral("0"));
+    desk.setValue(QStringLiteral("TileWallpaper"),
+                  style == 0 ? QStringLiteral("1") : QStringLiteral("0"));
     desk.sync();
 }
 
@@ -2155,7 +2321,8 @@ static bool applyWallpaperWin(const QString &path)
     std::wstring w = QDir::toNativeSeparators(path).toStdWString();
     const BOOL ok = SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, w.data(),
                                           SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
-    if (!ok) {
+    if (!ok)
+    {
         // 极少数机器上 SPI 会失败但仍可用 ActiveDesktop 刷新一次
         SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, w.data(), 0);
         // 直接改注册表，让重启后仍生效
@@ -2171,7 +2338,8 @@ static bool applyWallpaperWin(const QString &path)
 void MainWindow::setAsWallpaper()
 {
     QImage img = m_canvas->image();
-    if (img.isNull()) {
+    if (img.isNull())
+    {
         showStatus(QStringLiteral("当前没有可用的图像"), 2500);
         return;
     }
@@ -2186,7 +2354,8 @@ void MainWindow::setAsWallpaper()
 
     // 按填充方式裁切 + 缩放：短边铺满，居中裁切多余部分
     QImage scaled = img.convertToFormat(QImage::Format_RGB32);
-    if (scaled.width() <= 0 || scaled.height() <= 0) {
+    if (scaled.width() <= 0 || scaled.height() <= 0)
+    {
         showStatus(QStringLiteral("图像尺寸异常，无法设为壁纸"), 3000);
         return;
     }
@@ -2199,7 +2368,8 @@ void MainWindow::setAsWallpaper()
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
     QDir().mkpath(dir);
     const QString path = dir + QStringLiteral("/wallpaper.jpg");
-    if (!scaled.save(path, "JPG", 95)) {
+    if (!scaled.save(path, "JPG", 95))
+    {
         showStatus(QStringLiteral("壁纸写入失败：%1").arg(path), 4000);
         return;
     }
@@ -2210,15 +2380,15 @@ void MainWindow::setAsWallpaper()
         m_prevWallpaper = currentWallpaper();
     if (m_prevWallpaper.isEmpty())
         m_prevWallpaper = QStringLiteral("__none__"); // 标记“原来没有壁纸”
-    setWallpaperStyle(10); // 填充
-    if (!applyWallpaperWin(path)) {
+    setWallpaperStyle(10);                            // 填充
+    if (!applyWallpaperWin(path))
+    {
         showStatus(QStringLiteral("设置桌面背景失败（系统拒绝）"), 4000);
         return;
     }
 #else
-    auto run = [](const QString &prog, const QStringList &args) {
-        return QProcess::execute(prog, args) == 0;
-    };
+    auto run = [](const QString &prog, const QStringList &args)
+    { return QProcess::execute(prog, args) == 0; };
     bool ok = run(QStringLiteral("gsettings"),
                   {QStringLiteral("set"), QStringLiteral("org.gnome.desktop.background"),
                    QStringLiteral("picture-uri"), QStringLiteral("file://") + path});
@@ -2228,12 +2398,13 @@ void MainWindow::setAsWallpaper()
              QStringLiteral("picture-uri-dark"), QStringLiteral("file://") + path});
     if (!ok)
         ok = run(QStringLiteral("xfconf-query"),
-                 {QStringLiteral("-c"), QStringLiteral("xfce4-desktop"),
-                  QStringLiteral("-p"), QStringLiteral("/backdrop/screen0/monitor0/workspace0/last-image"),
+                 {QStringLiteral("-c"), QStringLiteral("xfce4-desktop"), QStringLiteral("-p"),
+                  QStringLiteral("/backdrop/screen0/monitor0/workspace0/last-image"),
                   QStringLiteral("-s"), path});
     if (!ok)
         ok = run(QStringLiteral("feh"), {QStringLiteral("--bg-fill"), path});
-    if (!ok) {
+    if (!ok)
+    {
         showStatus(QStringLiteral("未能设置桌面背景：系统里找不到可用的壁纸设置工具"), 5000);
         return;
     }
@@ -2246,23 +2417,28 @@ void MainWindow::setAsWallpaper()
 
 void MainWindow::restoreWallpaper()
 {
-    if (m_prevWallpaper.isEmpty()) {
+    if (m_prevWallpaper.isEmpty())
+    {
         showStatus(QStringLiteral("没有可还原的桌面背景记录"), 2500);
         return;
     }
     const QString prev = m_prevWallpaper;
 
 #ifdef Q_OS_WIN
-    if (prev == QStringLiteral("__none__")) {
+    if (prev == QStringLiteral("__none__"))
+    {
         // 原来是纯色/无壁纸：只能把壁纸路径清空
         SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, const_cast<wchar_t *>(L""),
                               SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
-    } else if (!applyWallpaperWin(prev)) {
+    }
+    else if (!applyWallpaperWin(prev))
+    {
         showStatus(QStringLiteral("还原失败：原背景文件可能已被删除"), 4000);
         return;
     }
 #else
-    if (prev == QStringLiteral("__none__")) {
+    if (prev == QStringLiteral("__none__"))
+    {
         showStatus(QStringLiteral("原来没有壁纸，未做还原"), 2500);
         return;
     }
@@ -2303,7 +2479,10 @@ void MainWindow::flipVertical()
     syncAiImage();
 }
 
-void MainWindow::togglePicker(bool on) { m_canvas->setPickerEnabled(on); }
+void MainWindow::togglePicker(bool on)
+{
+    m_canvas->setPickerEnabled(on);
+}
 void MainWindow::toggleGrid(bool on)
 {
     m_canvas->setPixelGrid(on);
@@ -2317,10 +2496,13 @@ void MainWindow::togglePlay()
 {
     if (!m_movie)
         return;
-    if (m_movie->state() == QMovie::Running) {
+    if (m_movie->state() == QMovie::Running)
+    {
         m_movie->setPaused(true);
         m_actPlay->setIcon(icons::get(QStringLiteral("play")));
-    } else {
+    }
+    else
+    {
         m_movie->setPaused(false);
         if (m_movie->state() != QMovie::Running)
             m_movie->start();
@@ -2330,43 +2512,45 @@ void MainWindow::togglePlay()
 
 void MainWindow::onZoomChanged(double scale)
 {
-    m_zoomLabel->setText(QStringLiteral("%1%").arg(scale * 100.0, 0, 'f',
-                                                   scale < 1 ? 0 : 0));
+    m_zoomLabel->setText(QStringLiteral("%1%").arg(scale * 100.0, 0, 'f', scale < 1 ? 0 : 0));
     m_actActual->setChecked(qFuzzyCompare(scale, 1.0));
 }
 
 void MainWindow::onPixelHovered(const QPoint &pos, const QColor &color)
 {
-    if (!color.isValid() || pos.x() < 0) {
+    if (!color.isValid() || pos.x() < 0)
+    {
         m_pixelLabel->clear();
         return;
     }
     const YuvPixel yuv = rgbToYuv601Limited(color);
-    m_pixelLabel->setText(
-        QStringLiteral("x %1  y %2   R %3  G %4  B %5   Y %6  U %7  V %8   #%9")
-            .arg(pos.x()).arg(pos.y())
-            .arg(color.red()).arg(color.green()).arg(color.blue())
-            .arg(yuv.y).arg(yuv.u).arg(yuv.v)
-            .arg(color.name(QColor::HexRgb).mid(1).toUpper()));
+    m_pixelLabel->setText(QStringLiteral("x %1  y %2   R %3  G %4  B %5   Y %6  U %7  V %8   #%9")
+                              .arg(pos.x())
+                              .arg(pos.y())
+                              .arg(color.red())
+                              .arg(color.green())
+                              .arg(color.blue())
+                              .arg(yuv.y)
+                              .arg(yuv.u)
+                              .arg(yuv.v)
+                              .arg(color.name(QColor::HexRgb).mid(1).toUpper()));
 }
 
 void MainWindow::onPixelPicked(const QPoint &pos, const QColor &color)
 {
     const QString hex = color.name(QColor::HexRgb).toUpper();
     QApplication::clipboard()->setText(hex);
-    showStatus(QStringLiteral("已复制 %1（x %2, y %3）")
-                   .arg(hex).arg(pos.x()).arg(pos.y()), 3000);
+    showStatus(QStringLiteral("已复制 %1（x %2, y %3）").arg(hex).arg(pos.x()).arg(pos.y()), 3000);
 }
 
 void MainWindow::onRelativeHovered(const QPointF &rel)
 {
-    if (rel.x() < 0 || rel.y() < 0) {
+    if (rel.x() < 0 || rel.y() < 0)
+    {
         m_relLabel->clear();
         return;
     }
-    m_relLabel->setText(QStringLiteral("%1, %2")
-                            .arg(rel.x(), 0, 'f', 3)
-                            .arg(rel.y(), 0, 'f', 3));
+    m_relLabel->setText(QStringLiteral("%1, %2").arg(rel.x(), 0, 'f', 3).arg(rel.y(), 0, 'f', 3));
 }
 
 // ---------------------------------------------------------------------------
@@ -2376,26 +2560,29 @@ void MainWindow::onRelativeHovered(const QPointF &rel)
 void MainWindow::saveAs()
 {
     const QImage img = m_lastCapture.isNull() ? m_canvas->image() : m_lastCapture;
-    if (img.isNull()) {
+    if (img.isNull())
+    {
         showStatus(QStringLiteral("没有可保存的图像"), 3000);
         return;
     }
     // 剪贴板粘贴的内容没有真正的文件名：给一个说得过去的名字，并且默认存成矢量
     // （Mermaid / SVG 源本来就能出矢量，存 PNG 等于白丢信息）
-    const bool pasted = m_pasteLabels.contains(m_currentPath) && clipboard::isTempPath(m_currentPath);
-    const bool vectorSource = pasted
-            && (mermaid::isMermaidPath(m_currentPath)
-                || QFileInfo(m_currentPath).suffix().compare(QLatin1String("svg"),
-                                                             Qt::CaseInsensitive) == 0);
+    const bool pasted =
+        m_pasteLabels.contains(m_currentPath) && clipboard::isTempPath(m_currentPath);
+    const bool vectorSource =
+        pasted &&
+        (mermaid::isMermaidPath(m_currentPath) ||
+         QFileInfo(m_currentPath).suffix().compare(QLatin1String("svg"), Qt::CaseInsensitive) == 0);
     QString base = m_currentPath.isEmpty() ? QStringLiteral("截图")
                                            : QFileInfo(m_currentPath).completeBaseName();
     if (!m_lastCapture.isNull())
         base = QStringLiteral("capture");
     else if (pasted)
         base = vectorSource ? QStringLiteral("diagram") : QStringLiteral("clipboard");
-    const QString defaultName = base + (vectorSource ? QStringLiteral(".svg")
-                                                     : QStringLiteral(".png"));
-    const QString filter = vectorSource
+    const QString defaultName =
+        base + (vectorSource ? QStringLiteral(".svg") : QStringLiteral(".png"));
+    const QString filter =
+        vectorSource
             ? QStringLiteral("SVG (*.svg);;PNG (*.png);;JPEG (*.jpg);;WebP (*.webp);;BMP (*.bmp)")
             : QStringLiteral("PNG (*.png);;JPEG (*.jpg);;WebP (*.webp);;BMP (*.bmp);;SVG (*.svg)");
     const QString path = QFileDialog::getSaveFileName(
@@ -2405,21 +2592,29 @@ void MainWindow::saveAs()
 
     QString saveError;
     bool saveOk = false;
-    if (vectorSource && path.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive)) {
+    if (vectorSource && path.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive))
+    {
         // 矢量源直出：复制渲染好的 SVG，别把位图塞进 SVG
         saveOk = copyVectorSource(m_currentPath, path, &saveError);
-    } else if (path.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive)) {
+    }
+    else if (path.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive))
+    {
         saveOk = writeSvg(img, path);
-    } else {
+    }
+    else
+    {
         saveOk = img.save(path);
     }
-    if (saveOk) {
+    if (saveOk)
+    {
         m_lastCapture = QImage();
         showStatus(vectorSource && path.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive)
-                           ? QStringLiteral("已保存矢量 SVG：%1").arg(path)
-                           : QStringLiteral("已保存：%1").arg(path),
+                       ? QStringLiteral("已保存矢量 SVG：%1").arg(path)
+                       : QStringLiteral("已保存：%1").arg(path),
                    4000);
-    } else {
+    }
+    else
+    {
         msgbox::warning(this, QStringLiteral("保存失败"),
                         saveError.isEmpty() ? QStringLiteral("无法写入该文件。") : saveError);
     }
@@ -2433,9 +2628,10 @@ void MainWindow::copyImage()
     // Mermaid / SVG 渲染结果是透明底位图：直接进剪贴板，遇到按黑底合成的
     // 软件（部分聊天工具、老版 Office）时深色线条会看不清。复制时垫白底，
     // 观感与浏览器里看导出的 SVG 一致；普通图片的透明通道保持原样。
-    const bool rendered = mermaid::isMermaidPath(m_currentPath)
-            || m_currentPath.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive);
-    if (rendered && img.hasAlphaChannel()) {
+    const bool rendered = mermaid::isMermaidPath(m_currentPath) ||
+                          m_currentPath.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive);
+    if (rendered && img.hasAlphaChannel())
+    {
         QImage flat(img.size(), QImage::Format_RGB32);
         flat.fill(Qt::white);
         QPainter p(&flat);
@@ -2449,7 +2645,8 @@ void MainWindow::copyImage()
 
 void MainWindow::openHexViewer()
 {
-    if (m_currentPath.isEmpty()) {
+    if (m_currentPath.isEmpty())
+    {
         msgbox::info(this, QStringLiteral("二进制查看"), QStringLiteral("请先打开一张图片。"));
         return;
     }
@@ -2461,18 +2658,21 @@ void MainWindow::openHexViewer()
 
 void MainWindow::showConvert()
 {
-    if (m_currentPath.isEmpty()) {
-        msgbox::info(this, QStringLiteral("格式转换"),
-                                 QStringLiteral("请先打开一张图片。"));
+    if (m_currentPath.isEmpty())
+    {
+        msgbox::info(this, QStringLiteral("格式转换"), QStringLiteral("请先打开一张图片。"));
         return;
     }
     // 粘贴来的临时文件：转换范围只算它自己，输出目录默认到上次用过的目录
     // （临时目录里没有用户想要的东西）
     const bool pasted = clipboard::isTempPath(m_currentPath);
     QStringList scope;
-    if (pasted) {
+    if (pasted)
+    {
         scope << m_currentPath;
-    } else {
+    }
+    else
+    {
         // 粘贴图与会话列表共存后，「全部」只算磁盘文件，别把临时图卷进批量转换
         for (const QString &f : m_files)
             if (!clipboard::isTempPath(f))
@@ -2483,12 +2683,14 @@ void MainWindow::showConvert()
         dlg.setOutputDir(m_lastDir);
     dlg.exec();
     const QStringList written = dlg.writtenFiles();
-    if (!written.isEmpty()) {
-        showStatus(QStringLiteral("已转换 %1 个文件，最新：%2")
-                       .arg(written.size()).arg(written.last()), 6000);
-        if (!pasted
-            && QFileInfo(written.last()).absolutePath()
-                    == QFileInfo(m_currentPath).absolutePath()) {
+    if (!written.isEmpty())
+    {
+        showStatus(
+            QStringLiteral("已转换 %1 个文件，最新：%2").arg(written.size()).arg(written.last()),
+            6000);
+        if (!pasted &&
+            QFileInfo(written.last()).absolutePath() == QFileInfo(m_currentPath).absolutePath())
+        {
             m_files = listImages(QFileInfo(m_currentPath).absolutePath());
             m_film->setFiles(m_files, m_currentPath);
         }
@@ -2515,7 +2717,9 @@ void MainWindow::onCaptured(const QImage &image)
     QApplication::clipboard()->setImage(image);
     m_canvas->setImage(image);
     showStatus(QStringLiteral("已截图 %1 × %2，已复制到剪贴板；Ctrl+S 保存")
-                   .arg(image.width()).arg(image.height()), 6000);
+                   .arg(image.width())
+                   .arg(image.height()),
+               6000);
 }
 
 void MainWindow::startResizeFromNcHit(int hit)
@@ -2548,9 +2752,10 @@ void MainWindow::setupFramelessChrome()
     setContentsMargins(1, 1, 1, 1);
     qApp->installEventFilter(this); // 应用级过滤器：在任何子控件上按住窗口边缘都能缩放
 #ifdef Q_OS_WIN
-    if (HWND hwnd = reinterpret_cast<HWND>(winId())) {
-        WNDPROC orig = reinterpret_cast<WNDPROC>(::SetWindowLongPtr(
-                hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(mainWindowSubProc)));
+    if (HWND hwnd = reinterpret_cast<HWND>(winId()))
+    {
+        WNDPROC orig = reinterpret_cast<WNDPROC>(
+            ::SetWindowLongPtr(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(mainWindowSubProc)));
         if (orig)
             mainWindowWndProcs().insert(hwnd, orig);
         mainWindowInstances().insert(hwnd, this);
@@ -2565,19 +2770,23 @@ void MainWindow::applyRoundedCorners()
     // Win11 22000+：DWM 原生圆角——抗锯齿、带系统阴影、最大化时自动变直角。
     // 动态加载 dwmapi，不引入链接期依赖；Win10 拿不到入口点就走 setMask 兜底。
     HMODULE dwm = ::LoadLibraryW(L"dwmapi.dll");
-    if (dwm) {
-        using DwmSetWindowAttributeFn = HRESULT (WINAPI *)(HWND, DWORD, LPCVOID, DWORD);
+    if (dwm)
+    {
+        using DwmSetWindowAttributeFn = HRESULT(WINAPI *)(HWND, DWORD, LPCVOID, DWORD);
         auto setAttr = reinterpret_cast<DwmSetWindowAttributeFn>(
             ::GetProcAddress(dwm, "DwmSetWindowAttribute"));
-        if (setAttr) {
+        if (setAttr)
+        {
             const DWORD kCornerPreference = 33; // DWMWA_WINDOW_CORNER_PREFERENCE
             const DWORD kRound = 2;             // DWMWCP_ROUND
-            const HRESULT hr = setAttr(reinterpret_cast<HWND>(winId()),
-                                       kCornerPreference, &kRound, sizeof(kRound));
+            const HRESULT hr = setAttr(reinterpret_cast<HWND>(winId()), kCornerPreference, &kRound,
+                                       sizeof(kRound));
             ::FreeLibrary(dwm);
             if (SUCCEEDED(hr))
                 return;
-        } else {
+        }
+        else
+        {
             ::FreeLibrary(dwm);
         }
     }
@@ -2592,7 +2801,8 @@ void MainWindow::updateRoundedMask()
 #ifdef Q_OS_WIN
     if (!m_maskRounded)
         return;
-    if (isMaximized() || isFullScreen()) {
+    if (isMaximized() || isFullScreen())
+    {
         clearMask(); // 铺满屏幕时四角贴边，圆角反而会裁掉内容
         return;
     }
@@ -2611,22 +2821,25 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, long *result)
 {
 #ifdef Q_OS_WIN
-    if (eventType == QByteArrayLiteral("windows_generic_MSG")) {
+    if (eventType == QByteArrayLiteral("windows_generic_MSG"))
+    {
         auto *msg = static_cast<MSG *>(message);
-        if (msg->message == WM_NCHITTEST) {
-            const QPoint global(
-                    static_cast<int>(static_cast<short>(msg->lParam & 0xFFFF)),
-                    static_cast<int>(static_cast<short>((msg->lParam >> 16) & 0xFFFF)));
+        if (msg->message == WM_NCHITTEST)
+        {
+            const QPoint global(static_cast<int>(static_cast<short>(msg->lParam & 0xFFFF)),
+                                static_cast<int>(static_cast<short>((msg->lParam >> 16) & 0xFFFF)));
             // 右上角窗口控制按钮贴着边缘检测带：这个位置必须交还给按钮，
             // 否则点「关闭/最大化」会被系统当成缩放手势
-            for (QWidget *child = childAt(mapFromGlobal(global));
-                 child && child != this; child = child->parentWidget()) {
+            for (QWidget *child = childAt(mapFromGlobal(global)); child && child != this;
+                 child = child->parentWidget())
+            {
                 const QString name = child->objectName();
                 if (name == QLatin1String("winBtn") || name == QLatin1String("winClose"))
                     return QMainWindow::nativeEvent(eventType, message, result);
             }
             const Qt::Edges e = resizeEdgesAt(global);
-            if (e) {
+            if (e)
+            {
                 if (e == (Qt::LeftEdge | Qt::TopEdge))
                     *result = HTTOPLEFT;
                 else if (e == (Qt::RightEdge | Qt::BottomEdge))
@@ -2661,7 +2874,8 @@ void MainWindow::makeWindowButtons()
     h->setContentsMargins(0, 0, 0, 0);
     h->setSpacing(0);
 
-    auto mk = [box](const QString &objName, const QString &iconName, const QString &tip) {
+    auto mk = [box](const QString &objName, const QString &iconName, const QString &tip)
+    {
         auto *b = new QToolButton(box);
         b->setObjectName(objName);
         b->setIcon(icons::pixmap(iconName, 14));
@@ -2679,8 +2893,10 @@ void MainWindow::makeWindowButtons()
     connect(m_btnPin, &QToolButton::toggled, this, &MainWindow::setAlwaysOnTop);
 
     m_btnMin = mk(QStringLiteral("winBtn"), QStringLiteral("win_min"), QStringLiteral("最小化"));
-    m_btnMax = mk(QStringLiteral("winBtn"), QStringLiteral("win_max"), QStringLiteral("最大化 / 还原（双击顶栏）"));
-    m_btnClose = mk(QStringLiteral("winClose"), QStringLiteral("win_close"), QStringLiteral("关闭"));
+    m_btnMax = mk(QStringLiteral("winBtn"), QStringLiteral("win_max"),
+                  QStringLiteral("最大化 / 还原（双击顶栏）"));
+    m_btnClose =
+        mk(QStringLiteral("winClose"), QStringLiteral("win_close"), QStringLiteral("关闭"));
     h->addWidget(m_btnPin);
     h->addWidget(m_btnMin);
     h->addWidget(m_btnMax);
@@ -2694,14 +2910,20 @@ void MainWindow::makeWindowButtons()
     connect(m_btnClose, &QToolButton::clicked, this, &QWidget::close);
 }
 
-namespace {
+namespace
+{
 // 顶部导航按钮：水平方向允许被压缩（最小宽度 0），这样停靠面板能缩到 280px；
 // 正常宽度下仍按内容宽度排布，两侧空隙留给拖动。
 class DockNavButton : public QToolButton
 {
 public:
-    explicit DockNavButton(QWidget *parent = nullptr) : QToolButton(parent) {}
-    QSize minimumSizeHint() const override { return QSize(0, 44); }
+    explicit DockNavButton(QWidget *parent = nullptr) : QToolButton(parent)
+    {
+    }
+    QSize minimumSizeHint() const override
+    {
+        return QSize(0, 44);
+    }
 };
 } // namespace
 
@@ -2736,9 +2958,12 @@ void MainWindow::rebuildDockNav()
 {
     if (!m_dockNav || !m_dockNavLayout)
         return;
-    while (QLayoutItem *it = m_dockNavLayout->takeAt(0)) {
-        if (QWidget *w = it->widget()) {
-            if (w != m_dockCloseBtn) {
+    while (QLayoutItem *it = m_dockNavLayout->takeAt(0))
+    {
+        if (QWidget *w = it->widget())
+        {
+            if (w != m_dockCloseBtn)
+            {
                 w->hide();
                 w->deleteLater();
             }
@@ -2753,12 +2978,13 @@ void MainWindow::rebuildDockNav()
         QString text;
     };
     const QVector<NavDef> defs = {
-        { m_info, QStringLiteral("信息") },
-        { m_hist, QStringLiteral("直方图") },
-        { m_ai, QStringLiteral("AI") },
-        { m_urlPanel, QStringLiteral("图片 URL") },
+        {m_info, QStringLiteral("信息")},
+        {m_hist, QStringLiteral("直方图")},
+        {m_ai, QStringLiteral("AI")},
+        {m_urlPanel, QStringLiteral("图片 URL")},
     };
-    for (const NavDef &d : defs) {
+    for (const NavDef &d : defs)
+    {
         if (!d.page)
             continue;
         auto *btn = new DockNavButton(m_dockNav);
@@ -2773,17 +2999,22 @@ void MainWindow::rebuildDockNav()
         btn->setToolTip(QStringLiteral("切换到「%1」").arg(d.text));
         QWidget *page = d.page;
         btn->setProperty("page", QVariant::fromValue<QObject *>(page));
-        connect(btn, &QToolButton::clicked, this, [this, page]() {
-            const int idx = m_dockTabs ? m_dockTabs->indexOf(page) : -1;
-            if (idx >= 0) {
-                if (m_dock)
-                    m_dock->show();
-                m_dockTabs->setCurrentIndex(idx);
-            } else if (page == m_ai) {
-                showAiPanel(); // AI 工作台正浮出时，点它切回独立窗口
-            }
-            syncDockNav();
-        });
+        connect(btn, &QToolButton::clicked, this,
+                [this, page]()
+                {
+                    const int idx = m_dockTabs ? m_dockTabs->indexOf(page) : -1;
+                    if (idx >= 0)
+                    {
+                        if (m_dock)
+                            m_dock->show();
+                        m_dockTabs->setCurrentIndex(idx);
+                    }
+                    else if (page == m_ai)
+                    {
+                        showAiPanel(); // AI 工作台正浮出时，点它切回独立窗口
+                    }
+                    syncDockNav();
+                });
         m_dockNavLayout->addWidget(btn);
         m_dockNavBtns.append(btn);
     }
@@ -2800,7 +3031,8 @@ void MainWindow::syncDockNav()
     if (!m_dockTabs)
         return;
     QWidget *cur = m_dockTabs->currentWidget();
-    for (QToolButton *b : m_dockNavBtns) {
+    for (QToolButton *b : m_dockNavBtns)
+    {
         QWidget *page = qobject_cast<QWidget *>(b->property("page").value<QObject *>());
         const bool present = page && m_dockTabs->indexOf(page) >= 0;
         b->setChecked(present && page == cur);
@@ -2814,14 +3046,13 @@ void MainWindow::applyTheme(const QString &id)
     theme::setTheme(*qApp, id);
     m_settings.setValue(QStringLiteral("ui/theme"), theme::currentId());
     refreshIcons(); // 图标按主题色现画，必须重建
-    showStatus(QStringLiteral("已切换到「%1」")
-                       .arg(theme::tokens().name),
-               3000);
+    showStatus(QStringLiteral("已切换到「%1」").arg(theme::tokens().name), 3000);
 }
 
 void MainWindow::refreshIcons()
 {
-    for (QAction *a : findChildren<QAction *>()) {
+    for (QAction *a : findChildren<QAction *>())
+    {
         const QString name = a->property("iconName").toString();
         if (name.isEmpty())
             continue;
@@ -2834,22 +3065,21 @@ void MainWindow::refreshIcons()
     if (m_btnMin)
         m_btnMin->setIcon(icons::pixmap(QStringLiteral("win_min"), 14));
     if (m_btnMax)
-        m_btnMax->setIcon(icons::pixmap(isMaximized() ? QStringLiteral("win_restore")
-                                                      : QStringLiteral("win_max"),
-                                        14));
+        m_btnMax->setIcon(icons::pixmap(
+            isMaximized() ? QStringLiteral("win_restore") : QStringLiteral("win_max"), 14));
     if (m_btnClose)
         m_btnClose->setIcon(icons::pixmap(QStringLiteral("win_close"), 14));
     if (m_btnPin)
         m_btnPin->setIcon(icons::pixmap(QStringLiteral("pin"), 14,
-                                        m_btnPin->isChecked() ? theme::accent()
-                                                              : theme::text()));
+                                        m_btnPin->isChecked() ? theme::accent() : theme::text()));
     if (m_dockCloseBtn)
         m_dockCloseBtn->setIcon(icons::pixmap(QStringLiteral("win_close"), 12));
 }
 
 void MainWindow::toggleMaximize()
 {
-    if (isFullScreen()) {
+    if (isFullScreen())
+    {
         showNormal();
         return;
     }
@@ -2911,12 +3141,15 @@ static Qt::CursorShape edgeCursor(Qt::Edges e)
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
     // —— 浮动工具面板：无边框，拖边缘缩放 ——
-    if (m_dock && m_dock->isFloating() && event->type() == QEvent::MouseButtonPress) {
+    if (m_dock && m_dock->isFloating() && event->type() == QEvent::MouseButtonPress)
+    {
         auto *me = static_cast<QMouseEvent *>(event);
         auto *w = qobject_cast<QWidget *>(watched);
-        if (w && w->window() == m_dock && me->button() == Qt::LeftButton) {
+        if (w && w->window() == m_dock && me->button() == Qt::LeftButton)
+        {
             const Qt::Edges e = dockResizeEdgesAt(me->globalPos());
-            if (e) {
+            if (e)
+            {
                 if (m_dock->windowHandle() && m_dock->windowHandle()->startSystemResize(e))
                     return true;
                 m_dockManualResize = true;
@@ -2926,7 +3159,9 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
                 return true;
             }
         }
-    } else if (m_dock && m_dockManualResize && event->type() == QEvent::MouseMove) {
+    }
+    else if (m_dock && m_dockManualResize && event->type() == QEvent::MouseMove)
+    {
         auto *me = static_cast<QMouseEvent *>(event);
         const QPoint d = me->globalPos() - m_dockResizeStartGlobal;
         QRect g = m_dockResizeStartGeom;
@@ -2941,17 +3176,20 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
             g.setBottom(qMax(m_dockResizeStartGeom.bottom() + d.y(), g.top() + minSz.height()));
         m_dock->setGeometry(g);
         return true;
-    } else if (m_dock && m_dockManualResize && event->type() == QEvent::MouseButtonRelease) {
+    }
+    else if (m_dock && m_dockManualResize && event->type() == QEvent::MouseButtonRelease)
+    {
         m_dockManualResize = false;
         return true;
     }
 
     // —— 浮动工具面板：边缘悬停给出缩放光标 ——
-    if (m_dock && m_dock->isFloating() && !m_dockManualResize
-        && event->type() == QEvent::MouseMove) {
+    if (m_dock && m_dock->isFloating() && !m_dockManualResize && event->type() == QEvent::MouseMove)
+    {
         auto *me = static_cast<QMouseEvent *>(event);
         auto *w = qobject_cast<QWidget *>(watched);
-        if (w && w->window() == m_dock && !me->buttons()) {
+        if (w && w->window() == m_dock && !me->buttons())
+        {
             const Qt::Edges e = dockResizeEdgesAt(me->globalPos());
             w->setCursor(edgeCursor(e));
         }
@@ -2960,15 +3198,17 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
     // —— 窗口边缘缩放（优先于子控件的事件）——
     // 注意：窗口控制按钮贴着右上角，正好压在缩放检测带上，
     // 必须排除，否则点按钮会变成缩放窗口
-    const bool isWinButton = watched == m_btnMin || watched == m_btnMax
-            || watched == m_btnClose;
-    if (!isWinButton && event->type() == QEvent::MouseButtonPress) {
+    const bool isWinButton = watched == m_btnMin || watched == m_btnMax || watched == m_btnClose;
+    if (!isWinButton && event->type() == QEvent::MouseButtonPress)
+    {
         auto *me = static_cast<QMouseEvent *>(event);
         auto *w = qobject_cast<QWidget *>(watched);
-        if (w && w->window() == this && me->button() == Qt::LeftButton
-            && !isMaximized() && !isFullScreen()) {
+        if (w && w->window() == this && me->button() == Qt::LeftButton && !isMaximized() &&
+            !isFullScreen())
+        {
             const Qt::Edges e = resizeEdgesAt(me->globalPos());
-            if (e) {
+            if (e)
+            {
                 if (windowHandle() && windowHandle()->startSystemResize(e))
                     return true; // Windows 上走系统缩放（带窗口贴边等原生行为）
                 m_manualResize = true;
@@ -2978,7 +3218,9 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
                 return true;
             }
         }
-    } else if (event->type() == QEvent::MouseMove && m_manualResize) {
+    }
+    else if (event->type() == QEvent::MouseMove && m_manualResize)
+    {
         auto *me = static_cast<QMouseEvent *>(event);
         const QPoint d = me->globalPos() - m_resizeStartGlobal;
         QRect g = m_resizeStartGeom;
@@ -2992,25 +3234,31 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
             g.setBottom(qMax(m_resizeStartGeom.bottom() + d.y(), g.top() + minimumHeight()));
         setGeometry(g);
         return true;
-    } else if (event->type() == QEvent::MouseButtonRelease && m_manualResize) {
+    }
+    else if (event->type() == QEvent::MouseButtonRelease && m_manualResize)
+    {
         m_manualResize = false;
         return true;
     }
 
     // —— 顶栏空白处拖动窗口、双击最大化 ——
-    if (m_menuBar && m_toolBar && (watched == m_menuBar || watched == m_toolBar)) {
-        switch (event->type()) {
+    if (m_menuBar && m_toolBar && (watched == m_menuBar || watched == m_toolBar))
+    {
+        switch (event->type())
+        {
         case QEvent::MouseButtonDblClick:
             toggleMaximize();
             return true;
-        case QEvent::MouseButtonPress: {
+        case QEvent::MouseButtonPress:
+        {
             auto *me = static_cast<QMouseEvent *>(event);
             bool onAction = false;
             if (watched == m_menuBar)
                 onAction = m_menuBar->actionAt(me->pos()) != nullptr;
             else
                 onAction = m_toolBar->actionAt(me->pos()) != nullptr;
-            if (me->button() == Qt::LeftButton && !onAction) {
+            if (me->button() == Qt::LeftButton && !onAction)
+            {
                 if (windowHandle() && windowHandle()->startSystemMove())
                     return true;
                 m_manualMove = true;
@@ -3020,7 +3268,8 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
             break;
         }
         case QEvent::MouseMove:
-            if (m_manualMove) {
+            if (m_manualMove)
+            {
                 auto *me = static_cast<QMouseEvent *>(event);
                 move(me->globalPos() - m_moveOffset);
                 return true;
@@ -3044,10 +3293,10 @@ void MainWindow::changeEvent(QEvent *event)
     // 托盘菜单、menubar 下拉会孤零零地留在屏幕上
     if (event->type() == QEvent::WindowStateChange && isMinimized())
         closeActivePopups();
-    if (event->type() == QEvent::WindowStateChange && m_btnMax) {
-        m_btnMax->setIcon(icons::pixmap(isMaximized() ? QStringLiteral("win_restore")
-                                                      : QStringLiteral("win_max"),
-                                        14));
+    if (event->type() == QEvent::WindowStateChange && m_btnMax)
+    {
+        m_btnMax->setIcon(icons::pixmap(
+            isMaximized() ? QStringLiteral("win_restore") : QStringLiteral("win_max"), 14));
         // 最大化/还原会让窗口重新入栈，置顶状态需要补一刀
         if (m_alwaysOnTop)
             QTimer::singleShot(0, this, [this]() { applyTopMost(true); });
@@ -3092,22 +3341,26 @@ void MainWindow::rebuildRecentMenu()
         return;
     m_recentMenu->clear();
     const QStringList recent = m_settings.value(QStringLiteral("recent/files")).toStringList();
-    if (recent.isEmpty()) {
+    if (recent.isEmpty())
+    {
         auto *empty = m_recentMenu->addAction(QStringLiteral("（无）"));
         empty->setEnabled(false);
         return;
     }
-    for (const QString &path : recent) {
+    for (const QString &path : recent)
+    {
         auto *act = m_recentMenu->addAction(QFileInfo(path).fileName());
         act->setToolTip(path);
         connect(act, &QAction::triggered, this, [this, path]() { openPath(path); });
     }
     m_recentMenu->addSeparator();
     auto *clear = m_recentMenu->addAction(QStringLiteral("清除列表"));
-    connect(clear, &QAction::triggered, this, [this]() {
-        m_settings.remove(QStringLiteral("recent/files"));
-        rebuildRecentMenu();
-    });
+    connect(clear, &QAction::triggered, this,
+            [this]()
+            {
+                m_settings.remove(QStringLiteral("recent/files"));
+                rebuildRecentMenu();
+            });
 }
 
 void MainWindow::showStatus(const QString &text, int timeoutMs)
@@ -3119,7 +3372,8 @@ void MainWindow::showStatus(const QString &text, int timeoutMs)
 
 void MainWindow::updateTitle()
 {
-    if (m_currentPath.isEmpty()) {
+    if (m_currentPath.isEmpty())
+    {
         setWindowTitle(QStringLiteral("ImgLooking"));
         m_fileLabel->clear();
         m_fileLabel->setToolTip(QString());
@@ -3131,10 +3385,11 @@ void MainWindow::updateTitle()
     const QString name = fi.fileName();
     const QString folder = folderLabelFor(m_currentPath);
     // 文件夹放前面：任务栏按钮、Alt+Tab 标题被截断时优先保住"是哪个文件夹"
-    const bool pasted = m_pasteLabels.contains(m_currentPath) && clipboard::isTempPath(m_currentPath);
-    const QString where = pasted
-            ? pasteLabelFor(m_currentPath)
-            : (folder.isEmpty() ? name : QStringLiteral("%1 / %2").arg(folder, name));
+    const bool pasted =
+        m_pasteLabels.contains(m_currentPath) && clipboard::isTempPath(m_currentPath);
+    const QString where =
+        pasted ? pasteLabelFor(m_currentPath)
+               : (folder.isEmpty() ? name : QStringLiteral("%1 / %2").arg(folder, name));
     setWindowTitle(QStringLiteral("%1 — ImgLooking").arg(where));
     if (m_tray)
         m_tray->setToolTip(windowTitle()); // 收在托盘时也能看出在看哪个文件
@@ -3143,10 +3398,9 @@ void MainWindow::updateTitle()
                              .arg(m_loaded.width)
                              .arg(m_loaded.height)
                              .arg(humanSize(m_loaded.fileSize)));
-    m_fileLabel->setToolTip(pasted
-                                    ? QStringLiteral("剪贴板临时内容（未保存）：%1")
-                                              .arg(QDir::toNativeSeparators(fi.absoluteFilePath()))
-                                    : QDir::toNativeSeparators(fi.absoluteFilePath()));
+    m_fileLabel->setToolTip(pasted ? QStringLiteral("剪贴板临时内容（未保存）：%1")
+                                         .arg(QDir::toNativeSeparators(fi.absoluteFilePath()))
+                                   : QDir::toNativeSeparators(fi.absoluteFilePath()));
 }
 
 void MainWindow::refreshActions()
@@ -3173,8 +3427,8 @@ void MainWindow::refreshActions()
     // 移除只对粘贴临时图生效；定位对任何已打开文件都可用
     m_actRemove->setEnabled(has && clipboard::isTempPath(m_currentPath));
     // 「移除 / 删除」只对真实文件生效（临时图走上面的「移除此临时图」）
-    const bool realFile = has && !clipboard::isTempPath(m_currentPath)
-                          && QFileInfo(m_currentPath).isFile();
+    const bool realFile =
+        has && !clipboard::isTempPath(m_currentPath) && QFileInfo(m_currentPath).isFile();
     m_actRemoveFromView->setEnabled(realFile);
     m_actDeleteFile->setEnabled(realFile);
     m_actReveal->setEnabled(!m_currentPath.isEmpty());
@@ -3186,7 +3440,8 @@ void MainWindow::refreshActions()
     // 画布内的左右切换按钮：能翻页时才出现（单张图/列表中首尾仍有对应侧可翻）
     m_canvas->setNavButtonsEnabled(m_files.size() > 1);
 
-    if (m_movie) {
+    if (m_movie)
+    {
         m_actPlay->setIcon(icons::get(m_movie->state() == QMovie::Running
                                           ? QStringLiteral("pause")
                                           : QStringLiteral("play")));
@@ -3223,17 +3478,20 @@ void MainWindow::closeEvent(QCloseEvent *event)
 
     // 点叉＝收进托盘：任务栏按钮消失，托盘图标留着；只有「彻底退出」才真的结束进程。
     // 托盘不可用或用户在托盘菜单里关掉这个行为时，照常退出。
-    if (!m_forceQuit && closeToTray()) {
+    if (!m_forceQuit && closeToTray())
+    {
         event->ignore();
         if (isFullScreen())
             setWindowState(windowState() & ~Qt::WindowFullScreen); // 否则恢复时还是全屏
         hide();
-        if (!m_settings.value(QStringLiteral("ui/trayHintShown"), false).toBool()) {
+        if (!m_settings.value(QStringLiteral("ui/trayHintShown"), false).toBool())
+        {
             m_settings.setValue(QStringLiteral("ui/trayHintShown"), true);
             if (m_tray)
-                m_tray->showMessage(QStringLiteral("ImgLooking 还在运行"),
-                                    QStringLiteral("已收进系统托盘。右键托盘图标选「彻底退出」可结束程序。"),
-                                    QSystemTrayIcon::Information, 5000);
+                m_tray->showMessage(
+                    QStringLiteral("ImgLooking 还在运行"),
+                    QStringLiteral("已收进系统托盘。右键托盘图标选「彻底退出」可结束程序。"),
+                    QSystemTrayIcon::Information, 5000);
         }
         return;
     }

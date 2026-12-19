@@ -20,14 +20,16 @@
 using namespace lanshare;
 
 static int g_fail = 0;
-#define CHECK(cond, what)                                                    \
-    do {                                                                     \
-        if (cond)                                                            \
-            fprintf(stderr, "  ok  %s\n", what);                             \
-        else {                                                               \
-            fprintf(stderr, "  FAIL %s\n", what);                            \
-            ++g_fail;                                                        \
-        }                                                                    \
+#define CHECK(cond, what)                                                                          \
+    do                                                                                             \
+    {                                                                                              \
+        if (cond)                                                                                  \
+            fprintf(stderr, "  ok  %s\n", what);                                                   \
+        else                                                                                       \
+        {                                                                                          \
+            fprintf(stderr, "  FAIL %s\n", what);                                                  \
+            ++g_fail;                                                                              \
+        }                                                                                          \
     } while (0)
 
 static QByteArray makeFile(const QString &path, int mb, int seed)
@@ -35,7 +37,8 @@ static QByteArray makeFile(const QString &path, int mb, int seed)
     QByteArray data;
     data.reserve(mb * 1024 * 1024);
     quint32 v = quint32(seed) * 2654435761u;
-    for (int i = 0; i < mb * 1024; ++i) { // 每 KB 一个可复现的块
+    for (int i = 0; i < mb * 1024; ++i)
+    { // 每 KB 一个可复现的块
         v = v * 1664525u + 1013904223u;
         for (int k = 0; k < 16; ++k)
             data.append(reinterpret_cast<const char *>(&v), 4);
@@ -67,9 +70,9 @@ int main(int argc, char **argv)
 
     // ---------- 1. 帧编解码往返 ----------
     {
-        QJsonObject o{ { QStringLiteral("t"), QStringLiteral("hello") },
-                       { QStringLiteral("name"), QStringLiteral("测试机") },
-                       { QStringLiteral("v"), 1 } };
+        QJsonObject o{{QStringLiteral("t"), QStringLiteral("hello")},
+                      {QStringLiteral("name"), QStringLiteral("测试机")},
+                      {QStringLiteral("v"), 1}};
         QByteArray buf = encodeFrame(o);
         QJsonObject out;
         CHECK(decodeFrame(buf, &out) && out == o, "frame roundtrip");
@@ -92,13 +95,12 @@ int main(int argc, char **argv)
     {
         CHECK(sanitizeFileName("../../evil.jpg") == QStringLiteral("evil.jpg"),
               "path traversal stripped");
-        CHECK(sanitizeFileName(QStringLiteral("C:\\Windows\\a<b>?.jpg"))
-                      == QStringLiteral("a_b__.jpg"),
+        CHECK(sanitizeFileName(QStringLiteral("C:\\Windows\\a<b>?.jpg")) ==
+                  QStringLiteral("a_b__.jpg"),
               "illegal chars replaced");
         CHECK(sanitizeFileName(QStringLiteral("CON.png")).startsWith(QStringLiteral("文件_")),
               "reserved name");
-        CHECK(sanitizeFileName(QString(200, 'a') + ".jpg").size() == 120,
-              "long name truncated");
+        CHECK(sanitizeFileName(QString(200, 'a') + ".jpg").size() == 120, "long name truncated");
         const QString d = QCoreApplication::applicationDirPath();
         const QString p1 = conflictFreePath(d, QStringLiteral("冲突测试.jpg"));
         QFile(p1).open(QIODevice::WriteOnly);
@@ -137,90 +139,97 @@ int main(int argc, char **argv)
     // ---------- 3.5 「允许接收」关着：新请求直接被回绝 disabled ----------
     {
         LanReceiver rxOff;
-        if (rxOff.start(recvDir.path(), 49611)) { // 不调 setAccepting(true)
+        if (rxOff.start(recvDir.path(), 49611))
+        { // 不调 setAccepting(true)
             QEventLoop loop;
             bool disabled = false;
             QTimer::singleShot(5000, &loop, [&]() { loop.quit(); });
             LanSender txOff;
-            QObject::connect(&txOff, &LanSender::rejected, &loop,
-                             [&](const QString &r) {
-                                 disabled = (r == QLatin1String("disabled"));
-                             });
+            QObject::connect(&txOff, &LanSender::rejected, &loop, [&](const QString &r)
+                             { disabled = (r == QLatin1String("disabled")); });
             QObject::connect(&txOff, &LanSender::finished, &loop,
                              [&](int, const QString &) { loop.quit(); });
             txOff.sendTo(QStringLiteral("127.0.0.1"), rxOff.port(),
-                         { sendDir.filePath("photo_a.jpg") });
+                         {sendDir.filePath("photo_a.jpg")});
             loop.exec();
             CHECK(disabled, "receiver off rejects with disabled");
         }
     }
 
-    QTimer::singleShot(50, &app, [&]() {
-        LanSender *tx = new LanSender(&app);
-        QObject::connect(tx, &LanSender::rejected, &app,
-                         [&](const QString &r) {
-                             res.rejectedSeen = true;
-                         });
-        QObject::connect(tx, &LanSender::progress, &app,
-                         [&](qint64 sent, qint64 total) {
-                             ++res.progressTicks;
-                         });
-        QObject::connect(&rx, &LanReceiver::requestArrived, &app,
-                         [&](const QString &token, const QString &peer,
-                             const QVector<IncomingFile> &f, qint64 total) {
-                             rx.accept(token); // 测试里自动同意
-                         });
-        QObject::connect(tx, &LanSender::finished, &app, [&](int n, const QString &err) {
-            // 发送完成后校验落盘
-            const QString dir = rx.saveDir();
-            CHECK(res.saved.size() == 3, "3 files received");
-            if (res.saved.size() == 3) {
-                CHECK(QFileInfo(res.saved[0]).fileName()
-                              == QStringLiteral("photo_a.jpg"),
-                      "name kept");
-                CHECK(sameHash(res.saved[0], h1), "file1 hash");
-                CHECK(sameHash(res.saved[1], h2), "file2 hash (8MB)");
-                CHECK(sameHash(res.saved[2], h3), "file3 hash");
-            }
-            CHECK(res.progressTicks > 3, "progress signaled");
-            CHECK(!QFileInfo(dir + QStringLiteral("/photo_a.jpg.part")).exists(),
-                  "no .part residue");
-            app.quit();
+    QTimer::singleShot(
+        50, &app,
+        [&]()
+        {
+            LanSender *tx = new LanSender(&app);
+            QObject::connect(tx, &LanSender::rejected, &app,
+                             [&](const QString &r) { res.rejectedSeen = true; });
+            QObject::connect(tx, &LanSender::progress, &app,
+                             [&](qint64 sent, qint64 total) { ++res.progressTicks; });
+            QObject::connect(&rx, &LanReceiver::requestArrived, &app,
+                             [&](const QString &token, const QString &peer,
+                                 const QVector<IncomingFile> &f, qint64 total)
+                             {
+                                 rx.accept(token); // 测试里自动同意
+                             });
+            QObject::connect(
+                tx, &LanSender::finished, &app,
+                [&](int n, const QString &err)
+                {
+                    // 发送完成后校验落盘
+                    const QString dir = rx.saveDir();
+                    CHECK(res.saved.size() == 3, "3 files received");
+                    if (res.saved.size() == 3)
+                    {
+                        CHECK(QFileInfo(res.saved[0]).fileName() == QStringLiteral("photo_a.jpg"),
+                              "name kept");
+                        CHECK(sameHash(res.saved[0], h1), "file1 hash");
+                        CHECK(sameHash(res.saved[1], h2), "file2 hash (8MB)");
+                        CHECK(sameHash(res.saved[2], h3), "file3 hash");
+                    }
+                    CHECK(res.progressTicks > 3, "progress signaled");
+                    CHECK(!QFileInfo(dir + QStringLiteral("/photo_a.jpg.part")).exists(),
+                          "no .part residue");
+                    app.quit();
+                });
+            QObject::connect(&rx, &LanReceiver::finished, &app,
+                             [&](const QString &, int, const QString &err, const QStringList &saved)
+                             {
+                                 res.finished++;
+                                 res.error = err;
+                                 res.saved = saved;
+                             });
+            tx->sendTo(QStringLiteral("127.0.0.1"), rx.port(),
+                       {sendDir.filePath("photo_a.jpg"), sendDir.filePath("photo_b.png"),
+                        sendDir.filePath("测试 图.webp")});
         });
-        QObject::connect(&rx, &LanReceiver::finished, &app,
-                         [&](const QString &, int, const QString &err,
-                             const QStringList &saved) {
-                             res.finished++;
-                             res.error = err;
-                             res.saved = saved;
-                         });
-        tx->sendTo(QStringLiteral("127.0.0.1"), rx.port(),
-                   { sendDir.filePath("photo_a.jpg"), sendDir.filePath("photo_b.png"),
-                     sendDir.filePath("测试 图.webp") });
-    });
 
     // ---------- 4. 任意扩展名都可发（v0.11 起不限格式） ----------
-    QTimer::singleShot(50, &app, [&]() {
-        LanSender *tx2 = new LanSender(&app);
-        QObject::connect(tx2, &LanSender::finished, &app,
-                         [&](int n, const QString &err) {
-                             res.extOkCount = n;
-                             res.extOkError = err;
-                         });
-        QFile exe(sendDir.filePath("mal.exe"));
-        exe.open(QIODevice::WriteOnly);
-        exe.write("MZ fake");
-        exe.close();
-        tx2->sendTo(QStringLiteral("127.0.0.1"), rx.port(),
-                    { sendDir.filePath("mal.exe") });
-    });
+    QTimer::singleShot(50, &app,
+                       [&]()
+                       {
+                           LanSender *tx2 = new LanSender(&app);
+                           QObject::connect(tx2, &LanSender::finished, &app,
+                                            [&](int n, const QString &err)
+                                            {
+                                                res.extOkCount = n;
+                                                res.extOkError = err;
+                                            });
+                           QFile exe(sendDir.filePath("mal.exe"));
+                           exe.open(QIODevice::WriteOnly);
+                           exe.write("MZ fake");
+                           exe.close();
+                           tx2->sendTo(QStringLiteral("127.0.0.1"), rx.port(),
+                                       {sendDir.filePath("mal.exe")});
+                       });
 
     // 总超时兜底
-    QTimer::singleShot(30000, &app, [&]() {
-        fprintf(stderr, "  FAIL overall timeout\n");
-        ++g_fail;
-        app.quit();
-    });
+    QTimer::singleShot(30000, &app,
+                       [&]()
+                       {
+                           fprintf(stderr, "  FAIL overall timeout\n");
+                           ++g_fail;
+                           app.quit();
+                       });
 
     app.exec();
 
@@ -229,7 +238,8 @@ int main(int argc, char **argv)
     CHECK(res.extOkCount == 1 && res.extOkError.isEmpty(),
           "any extension accepted"); // 不再限图片格式
 
-    if (g_fail == 0) {
+    if (g_fail == 0)
+    {
         fprintf(stderr, "ALL PASS\n");
         return 0;
     }

@@ -33,7 +33,8 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
-namespace {
+namespace
+{
 
 constexpr int kNavWidth = 148;
 
@@ -53,8 +54,10 @@ protected:
         auto *w = qobject_cast<QWidget *>(obj);
         if (!w)
             return false;
-        for (QWidget *p = w->parentWidget(); p; p = p->parentWidget()) {
-            if (auto *sa = qobject_cast<QScrollArea *>(p)) {
+        for (QWidget *p = w->parentWidget(); p; p = p->parentWidget())
+        {
+            if (auto *sa = qobject_cast<QScrollArea *>(p))
+            {
                 QApplication::sendEvent(sa->viewport(), ev);
                 break;
             }
@@ -95,7 +98,8 @@ QWidget *pageHeader(const QString &title, const QString &subtitle)
     t->setObjectName(QStringLiteral("settingsPageTitle"));
     v->addWidget(t);
 
-    if (!subtitle.isEmpty()) {
+    if (!subtitle.isEmpty())
+    {
         auto *s = new QLabel(subtitle, w);
         s->setProperty("role", QStringLiteral("hint"));
         s->setWordWrap(true);
@@ -155,8 +159,7 @@ QLabel *hintLabel(const QString &text)
 
 } // namespace
 
-SettingsDialog::SettingsDialog(QWidget *parent)
-    : FramelessDialog(parent)
+SettingsDialog::SettingsDialog(QWidget *parent) : FramelessDialog(parent)
 {
     setTitleText(QStringLiteral("设置"));
     resize(880, 640);
@@ -191,14 +194,14 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     buildModelPage();
     buildUrlSharePage();
     refreshNavIcons();
-    if (!m_navBtns.isEmpty()) {
+    if (!m_navBtns.isEmpty())
+    {
         m_navBtns.first()->setChecked(true);
         m_pages->setCurrentIndex(0);
     }
 
     // 皮肤切换后按钮图标颜色要跟着换（文字颜色由样式表负责）
-    connect(theme::notifier(), &theme::Notifier::changed, this,
-            &SettingsDialog::refreshNavIcons);
+    connect(theme::notifier(), &theme::Notifier::changed, this, &SettingsDialog::refreshNavIcons);
 
     // 底部：保存提示 + 保存 / 关闭（只有大模型页是批量保存项）
     auto *footer = new QFrame(this);
@@ -222,11 +225,13 @@ SettingsDialog::SettingsDialog(QWidget *parent)
 
     // 「保存」只服务于大模型页；其它页的改动本来就地生效，
     // 留着按钮会让人以为文件关联 / 外观需要再保存一次
-    connect(m_pages, &QStackedWidget::currentChanged, this, [this](int index) {
-        const bool modelPage = index == 2;
-        m_saveBtn->setVisible(modelPage);
-        m_saveHint->setVisible(modelPage);
-    });
+    connect(m_pages, &QStackedWidget::currentChanged, this,
+            [this](int index)
+            {
+                const bool modelPage = index == 2;
+                m_saveBtn->setVisible(modelPage);
+                m_saveHint->setVisible(modelPage);
+            });
     m_saveBtn->setVisible(false);
     m_saveHint->setVisible(false);
 
@@ -234,7 +239,8 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     auto *guard = new WheelScrollGuard(this);
     for (QComboBox *c : findChildren<QComboBox *>())
         c->installEventFilter(guard);
-    for (QAbstractSlider *sl : findChildren<QAbstractSlider *>()) {
+    for (QAbstractSlider *sl : findChildren<QAbstractSlider *>())
+    {
         // 滚动条本身要保留滚轮（它就是用来滚的）：转发到视口会被
         // 视口再转回滚动条，形成无限递归
         if (qobject_cast<QScrollBar *>(sl))
@@ -272,9 +278,7 @@ void SettingsDialog::addPage(const QString &icon, const QString &text, QWidget *
     btn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     btn->setMinimumHeight(32);
     btn->setArrowType(Qt::NoArrow);
-    connect(btn, &QToolButton::clicked, this, [this, index]() {
-        m_pages->setCurrentIndex(index);
-    });
+    connect(btn, &QToolButton::clicked, this, [this, index]() { m_pages->setCurrentIndex(index); });
 
     auto *navLayout = qobject_cast<QVBoxLayout *>(m_nav->layout());
     navLayout->insertWidget(navLayout->count() - 1, btn); // 末尾是伸缩项
@@ -285,7 +289,8 @@ void SettingsDialog::addPage(const QString &icon, const QString &text, QWidget *
 
 void SettingsDialog::refreshNavIcons()
 {
-    for (QToolButton *btn : m_navBtns) {
+    for (QToolButton *btn : m_navBtns)
+    {
         const QString name = btn->property("iconName").toString();
         QIcon icon;
         icon.addPixmap(icons::pixmap(name, 16, theme::textFaint()), QIcon::Normal, QIcon::Off);
@@ -299,8 +304,7 @@ int SettingsDialog::pageCount() const
     return m_navBtns.size();
 }
 
-void SettingsDialog::setAppearanceState(bool toolbar, bool filmstrip, bool pin,
-                                        bool closeToTray)
+void SettingsDialog::setAppearanceState(bool toolbar, bool filmstrip, bool pin, bool closeToTray)
 {
     m_chkToolbar->setChecked(toolbar);
     m_chkFilmstrip->setChecked(filmstrip);
@@ -310,7 +314,8 @@ void SettingsDialog::setAppearanceState(bool toolbar, bool filmstrip, bool pin,
 
 void SettingsDialog::showPage(int index)
 {
-    if (index >= 0 && index < m_navBtns.size()) {
+    if (index >= 0 && index < m_navBtns.size())
+    {
         m_navBtns.at(index)->setChecked(true);
         m_pages->setCurrentIndex(index);
     }
@@ -344,9 +349,9 @@ void SettingsDialog::buildUrlSharePage()
     m_urlPort->setObjectName(QStringLiteral("settingsUrlPort"));
     m_urlPort->setRange(1024, 65535);
     m_urlPort->setValue(st.port);
-    m_urlPort->setToolTip(QStringLiteral(
-            "本机 HTTP 监听端口；被占用时会自动顺延到下一个可用端口。"
-            "修改后服务立即按新端口重启，之前生成的链接仍指向旧端口，将无法访问"));
+    m_urlPort->setToolTip(
+        QStringLiteral("本机 HTTP 监听端口；被占用时会自动顺延到下一个可用端口。"
+                       "修改后服务立即按新端口重启，之前生成的链接仍指向旧端口，将无法访问"));
     svcForm->addRow(QStringLiteral("监听端口"), m_urlPort);
 
     m_urlPublicBase = new QLineEdit(svcCard);
@@ -355,13 +360,13 @@ void SettingsDialog::buildUrlSharePage()
     m_urlPublicBase->setText(st.publicBase);
     m_urlPublicBase->setClearButtonEnabled(true);
     m_urlPublicBase->setToolTip(QStringLiteral(
-            "生成的链接以它开头，例如 http://192.168.1.20:49300 或自己的域名 / 内网穿透地址"));
+        "生成的链接以它开头，例如 http://192.168.1.20:49300 或自己的域名 / 内网穿透地址"));
     svcForm->addRow(QStringLiteral("对外访问地址"), m_urlPublicBase);
 
-    svcLayout->addWidget(hintLabel(QStringLiteral(
-            "使用内置本机分享服务，开箱即用。仅在 ImgLooking 运行期间有效；"
-            "拿到链接的人无需登录，但必须能访问这台电脑（同一局域网，或已做端口映射）。"
-            "改动端口或对外地址只影响之后生成的链接，已有链接仍指向生成时的地址。")));
+    svcLayout->addWidget(hintLabel(
+        QStringLiteral("使用内置本机分享服务，开箱即用。仅在 ImgLooking 运行期间有效；"
+                       "拿到链接的人无需登录，但必须能访问这台电脑（同一局域网，或已做端口映射）。"
+                       "改动端口或对外地址只影响之后生成的链接，已有链接仍指向生成时的地址。")));
     v->addWidget(svcCard);
 
     // —— 链接规则 ——
@@ -381,7 +386,7 @@ void SettingsDialog::buildUrlSharePage()
 
     m_urlMaxSize = new QComboBox(ruleCard);
     m_urlMaxSize->setObjectName(QStringLiteral("settingsUrlMaxSize"));
-    for (int mb : { 5, 10, 20, 50 })
+    for (int mb : {5, 10, 20, 50})
         m_urlMaxSize->addItem(QStringLiteral("%1 MB").arg(mb), mb);
     m_urlMaxSize->setCurrentIndex(qMax(0, m_urlMaxSize->findData(st.maxSizeMb)));
     m_urlMaxSize->setMinimumWidth(140);
@@ -403,7 +408,7 @@ void SettingsDialog::buildUrlSharePage()
         m_urlRegenRevoke->setChecked(true);
 
     ruleLayout->addWidget(hintLabel(QStringLiteral(
-            "保留旧链接时，同一张图最多同时保留 3 条有效链接，超出会自动撤销最早的一条。")));
+        "保留旧链接时，同一张图最多同时保留 3 条有效链接，超出会自动撤销最早的一条。")));
     v->addWidget(ruleCard);
 
     // —— 隐私与复制 ——
@@ -414,7 +419,7 @@ void SettingsDialog::buildUrlSharePage()
     m_urlStripExif = new QCheckBox(QStringLiteral("生成前移除 EXIF 与位置信息"), privCard);
     m_urlStripExif->setObjectName(QStringLiteral("settingsUrlStripExif"));
     m_urlStripExif->setToolTip(QStringLiteral(
-            "移除照片里的拍摄设备、时间与 GPS 坐标等元数据；关闭后含定位的图会在生成前单独确认"));
+        "移除照片里的拍摄设备、时间与 GPS 坐标等元数据；关闭后含定位的图会在生成前单独确认"));
     m_urlStripExif->setChecked(st.stripExif);
     privLayout->addWidget(m_urlStripExif);
 
@@ -436,13 +441,13 @@ void SettingsDialog::buildUrlSharePage()
 
     m_urlRemember = new QCheckBox(QStringLiteral("记住已生成的链接（最近 50 条）"), privCard);
     m_urlRemember->setObjectName(QStringLiteral("settingsUrlRemember"));
-    m_urlRemember->setToolTip(QStringLiteral(
-            "开启后重启软件仍能看到历史链接并手动撤销；关闭后重启不再恢复历史"));
+    m_urlRemember->setToolTip(
+        QStringLiteral("开启后重启软件仍能看到历史链接并手动撤销；关闭后重启不再恢复历史"));
     m_urlRemember->setChecked(st.rememberRecords);
     privLayout->addWidget(m_urlRemember);
 
     m_urlRememberWarn = hintLabel(QStringLiteral(
-            "关闭后，软件重启将无法看到此前生成的链接，也无法手动撤销，只能等它们到期。"));
+        "关闭后，软件重启将无法看到此前生成的链接，也无法手动撤销，只能等它们到期。"));
     m_urlRememberWarn->setObjectName(QStringLiteral("urlShareWarn"));
     m_urlRememberWarn->setVisible(!st.rememberRecords);
     privLayout->addWidget(m_urlRememberWarn);
@@ -459,7 +464,8 @@ void SettingsDialog::buildUrlSharePage()
     privLayout->addLayout(clearRow);
     v->addWidget(privCard);
 
-    v->addWidget(hintLabel(QStringLiteral("改动立即生效，仅影响之后生成的链接；已生成的链接按生成时的设置执行。")));
+    v->addWidget(hintLabel(
+        QStringLiteral("改动立即生效，仅影响之后生成的链接；已生成的链接按生成时的设置执行。")));
     v->addStretch(1);
 
     // —— 接线：全部即改即生效 ——
@@ -471,27 +477,44 @@ void SettingsDialog::buildUrlSharePage()
     connect(m_urlMaxSize, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
             [this](int) { saveUrlShareSettings(); });
     connect(m_urlRegenRevoke, &QRadioButton::toggled, this,
-            [this](bool on) { if (on) saveUrlShareSettings(); });
+            [this](bool on)
+            {
+                if (on)
+                    saveUrlShareSettings();
+            });
     connect(m_urlRegenKeep, &QRadioButton::toggled, this,
-            [this](bool on) { if (on) saveUrlShareSettings(); });
-    connect(m_urlStripExif, &QCheckBox::toggled, this,
-            [this](bool) { saveUrlShareSettings(); });
+            [this](bool on)
+            {
+                if (on)
+                    saveUrlShareSettings();
+            });
+    connect(m_urlStripExif, &QCheckBox::toggled, this, [this](bool) { saveUrlShareSettings(); });
     connect(m_urlCopyPlain, &QRadioButton::toggled, this,
-            [this](bool on) { if (on) saveUrlShareSettings(); });
+            [this](bool on)
+            {
+                if (on)
+                    saveUrlShareSettings();
+            });
     connect(m_urlCopyMarkdown, &QRadioButton::toggled, this,
-            [this](bool on) { if (on) saveUrlShareSettings(); });
+            [this](bool on)
+            {
+                if (on)
+                    saveUrlShareSettings();
+            });
     connect(m_urlRemember, &QCheckBox::toggled, this, [this](bool) { saveUrlShareSettings(); });
 
-    connect(m_urlClearBtn, &QPushButton::clicked, this, [this]() {
-        const bool yes = msgbox::confirm(
-                this, QStringLiteral("清除本机记录"),
-                QStringLiteral("将撤销全部有效链接，并删除本机保存的图片副本与记录。<br>"
-                               "已发出去的链接会立即失效，此操作不可恢复。"));
-        if (!yes)
-            return;
-        urlshare::ShareService::instance().clearAllData();
-        updateUrlShareStatus();
-    });
+    connect(m_urlClearBtn, &QPushButton::clicked, this,
+            [this]()
+            {
+                const bool yes = msgbox::confirm(
+                    this, QStringLiteral("清除本机记录"),
+                    QStringLiteral("将撤销全部有效链接，并删除本机保存的图片副本与记录。<br>"
+                                   "已发出去的链接会立即失效，此操作不可恢复。"));
+                if (!yes)
+                    return;
+                urlshare::ShareService::instance().clearAllData();
+                updateUrlShareStatus();
+            });
 
     updateUrlShareStatus();
     addPage(QStringLiteral("imageurl"), QStringLiteral("图片 URL"), scroll);
@@ -502,13 +525,18 @@ void SettingsDialog::updateUrlShareStatus()
     if (!m_urlStatus)
         return;
     auto &svc = urlshare::ShareService::instance();
-    if (svc.serverRunning()) {
+    if (svc.serverRunning())
+    {
         m_urlStatus->setText(QStringLiteral("● 正在运行：%1").arg(svc.baseUrl()));
         m_urlStatus->setProperty("tone", QStringLiteral("ok"));
-    } else if (!svc.serverError().isEmpty()) {
+    }
+    else if (!svc.serverError().isEmpty())
+    {
         m_urlStatus->setText(QStringLiteral("● 未启动：%1").arg(svc.serverError()));
         m_urlStatus->setProperty("tone", QStringLiteral("bad"));
-    } else {
+    }
+    else
+    {
         m_urlStatus->setText(QStringLiteral("○ 尚未启动：打开右侧「图片 URL」面板时自动启动"));
         m_urlStatus->setProperty("tone", QStringLiteral("idle"));
     }
@@ -568,8 +596,8 @@ void SettingsDialog::buildModelPage()
 
     auto *keyRow = new QHBoxLayout();
     auto *show = new QCheckBox(QStringLiteral("显示 Key"), frame);
-    connect(show, &QCheckBox::toggled, m_aiKey,
-            [this](bool on) { m_aiKey->setEchoMode(on ? QLineEdit::Normal : QLineEdit::Password); });
+    connect(show, &QCheckBox::toggled, m_aiKey, [this](bool on)
+            { m_aiKey->setEchoMode(on ? QLineEdit::Normal : QLineEdit::Password); });
     keyRow->addWidget(show);
     keyRow->addStretch(1);
     form->addRow(QString(), keyRow);
@@ -591,13 +619,13 @@ void SettingsDialog::buildModelPage()
     auto *netCard = card(&netLayout);
 
     m_aiSystemProxy = new QCheckBox(QStringLiteral("遵循系统代理（Clash / V2Ray 等）"), netCard);
-    m_aiSystemProxy->setToolTip(QStringLiteral(
-            "Qt 默认不读 Windows 代理设置。开着代理却直连，表现就是一直超时。"));
+    m_aiSystemProxy->setToolTip(
+        QStringLiteral("Qt 默认不读 Windows 代理设置。开着代理却直连，表现就是一直超时。"));
     netLayout->addWidget(m_aiSystemProxy);
 
     m_aiTrustCert = new QCheckBox(QStringLiteral("信任自签名证书（公司内网网关）"), netCard);
     m_aiTrustCert->setToolTip(QStringLiteral(
-            "跳过证书链校验，只对自签 / 内部 CA 的网关有意义。开启后该接口的传输不再防中间人。"));
+        "跳过证书链校验，只对自签 / 内部 CA 的网关有意义。开启后该接口的传输不再防中间人。"));
     netLayout->addWidget(m_aiTrustCert);
 
     m_tlsStatus = hintLabel(QString());
@@ -608,9 +636,9 @@ void SettingsDialog::buildModelPage()
     v->addWidget(sectionLabel(QStringLiteral("说明")));
     QVBoxLayout *noteLayout = nullptr;
     auto *noteCard = card(&noteLayout);
-    noteLayout->addWidget(hintLabel(
-            QStringLiteral("兼容 OpenAI / DeepSeek / 通义千问 / GLM / OpenRouter / Ollama。"
-                           "识图需要多模态模型，可先点上方「检测连接与多模态」验证。")));
+    noteLayout->addWidget(
+        hintLabel(QStringLiteral("兼容 OpenAI / DeepSeek / 通义千问 / GLM / OpenRouter / Ollama。"
+                                 "识图需要多模态模型，可先点上方「检测连接与多模态」验证。")));
     v->addWidget(noteCard);
     v->addStretch(1);
 
@@ -622,37 +650,46 @@ void SettingsDialog::buildModelPage()
     m_aiTrustCert->setChecked(c.trustAnyCert);
 
     // 直接告诉用户 HTTPS 到底能不能用，别让 "TLS initialization failed" 落到请求阶段
-    if (ai::tlsAvailable()) {
+    if (ai::tlsAvailable())
+    {
         m_tlsStatus->setText(QStringLiteral("HTTPS 可用（%1）").arg(ai::tlsVersion()));
-    } else {
+    }
+    else
+    {
         m_tlsStatus->setText(ai::tlsProblem());
         m_tlsStatus->setStyleSheet(QStringLiteral("color: %1;").arg(theme::danger().name()));
     }
 
     // 检测用页面上正在编辑的值，不必先保存
-    connect(testBtn, &QPushButton::clicked, frame, [this, testBtn]() {
-        ai::Config cfg;
-        cfg.url = m_aiUrl->text().trimmed();
-        cfg.model = m_aiModel->text().trimmed();
-        cfg.key = m_aiKey->text().trimmed();
-        cfg.systemProxy = m_aiSystemProxy->isChecked();
-        cfg.trustAnyCert = m_aiTrustCert->isChecked();
-        if (!cfg.configured()) {
-            m_aiHint->setStyleSheet(QStringLiteral("color: %1;").arg(theme::danger().name()));
-            m_aiHint->setText(QStringLiteral("三项都填写后再检测"));
-            return;
-        }
-        testBtn->setEnabled(false);
-        m_aiHint->setStyleSheet(QString());
-        m_aiHint->setText(QStringLiteral("检测中…"));
-        ai::Client::instance().testConnection(cfg, m_aiHint,
-                                             [this, testBtn](bool ok, const QString &text) {
-            testBtn->setEnabled(true);
-            m_aiHint->setStyleSheet(ok ? QString()
-                                       : QStringLiteral("color: %1;").arg(theme::danger().name()));
-            m_aiHint->setText(text);
+    connect(
+        testBtn, &QPushButton::clicked, frame,
+        [this, testBtn]()
+        {
+            ai::Config cfg;
+            cfg.url = m_aiUrl->text().trimmed();
+            cfg.model = m_aiModel->text().trimmed();
+            cfg.key = m_aiKey->text().trimmed();
+            cfg.systemProxy = m_aiSystemProxy->isChecked();
+            cfg.trustAnyCert = m_aiTrustCert->isChecked();
+            if (!cfg.configured())
+            {
+                m_aiHint->setStyleSheet(QStringLiteral("color: %1;").arg(theme::danger().name()));
+                m_aiHint->setText(QStringLiteral("三项都填写后再检测"));
+                return;
+            }
+            testBtn->setEnabled(false);
+            m_aiHint->setStyleSheet(QString());
+            m_aiHint->setText(QStringLiteral("检测中…"));
+            ai::Client::instance().testConnection(
+                cfg, m_aiHint,
+                [this, testBtn](bool ok, const QString &text)
+                {
+                    testBtn->setEnabled(true);
+                    m_aiHint->setStyleSheet(
+                        ok ? QString() : QStringLiteral("color: %1;").arg(theme::danger().name()));
+                    m_aiHint->setText(text);
+                });
         });
-    });
 
     addPage(QStringLiteral("ai"), QStringLiteral("大模型"), scroll);
 }
@@ -664,8 +701,9 @@ void SettingsDialog::buildAppearancePage()
     QVBoxLayout *v = nullptr;
     auto *scroll = pageShell(&v);
 
-    v->addWidget(pageHeader(QStringLiteral("外观与窗口"),
-                            QStringLiteral("主题、各级字号、窗口元素与 AI 浮层尺寸，改动即时生效。")));
+    v->addWidget(
+        pageHeader(QStringLiteral("外观与窗口"),
+                   QStringLiteral("主题、各级字号、窗口元素与 AI 浮层尺寸，改动即时生效。")));
 
     // —— 外观 ——
     v->addWidget(sectionLabel(QStringLiteral("外观")));
@@ -702,22 +740,23 @@ void SettingsDialog::buildAppearancePage()
         int value;
     };
     const FontLevel levels[] = {
-        {"页面标题", "settingsFontPage",
-         "设置页、关于窗口等整屏主标题（默认 16px）", 14, 24, curFonts.page},
+        {"页面标题", "settingsFontPage", "设置页、关于窗口等整屏主标题（默认 16px）", 14, 24,
+         curFonts.page},
         {"条目标题", "settingsFontItem",
          "对话框标题、URL 行名称、AI 浮层卡标题、空状态标题（默认 14px）", 12, 20, curFonts.item},
-        {"正文与控件", "settingsFontBody",
-         "正文、输入框、下拉框、复选框与所有按钮（默认 13px）", 11, 18, curFonts.body},
-        {"辅助信息", "settingsFontSmall",
-         "提示语、表头、列表计数、直方图刻度与状态栏（默认 12px）", 10, 16, curFonts.small},
-        {"徽标标签", "settingsFontHint",
-         "「当前 / 历史」徽标、状态胶囊等极短标签（默认 11px）", 9, 14, curFonts.hint},
-        {"等宽文本", "settingsFontMono",
-         "URL 地址框与 Hex 视图（默认 13px）", 11, 20, curFonts.mono},
+        {"正文与控件", "settingsFontBody", "正文、输入框、下拉框、复选框与所有按钮（默认 13px）",
+         11, 18, curFonts.body},
+        {"辅助信息", "settingsFontSmall", "提示语、表头、列表计数、直方图刻度与状态栏（默认 12px）",
+         10, 16, curFonts.small},
+        {"徽标标签", "settingsFontHint", "「当前 / 历史」徽标、状态胶囊等极短标签（默认 11px）", 9,
+         14, curFonts.hint},
+        {"等宽文本", "settingsFontMono", "URL 地址框与 Hex 视图（默认 13px）", 11, 20,
+         curFonts.mono},
     };
 
     // 应用当前滑杆值：更新数值标签并立即重刷整窗样式
-    const auto applyFonts = [this]() {
+    const auto applyFonts = [this]()
+    {
         if (m_fontSliders.size() != 6 || m_fontVals.size() != 6)
             return;
         theme::FontSizes fs;
@@ -732,7 +771,8 @@ void SettingsDialog::buildAppearancePage()
         theme::setFontSizes(fs);
     };
 
-    for (const FontLevel &lv : levels) {
+    for (const FontLevel &lv : levels)
+    {
         auto *val = new QLabel(QStringLiteral("%1 px").arg(lv.value), fontCard);
         val->setObjectName(QStringLiteral("settingsFontVal"));
         val->setProperty("role", QStringLiteral("secondary"));
@@ -757,15 +797,15 @@ void SettingsDialog::buildAppearancePage()
 
         m_fontSliders.append(slider);
         m_fontVals.append(val);
-        connect(slider, &QSlider::valueChanged, this,
-                [applyFonts](int) { applyFonts(); });
+        connect(slider, &QSlider::valueChanged, this, [applyFonts](int) { applyFonts(); });
     }
 
     auto *fontFoot = new QHBoxLayout();
     fontFoot->setSpacing(10);
-    fontFoot->addWidget(hintLabel(QStringLiteral(
-            "各档字号即时生效并自动记住；数值为 100% 缩放下的逻辑像素，"
-            "高分屏由系统统一放大。")), 1);
+    fontFoot->addWidget(
+        hintLabel(QStringLiteral("各档字号即时生效并自动记住；数值为 100% 缩放下的逻辑像素，"
+                                 "高分屏由系统统一放大。")),
+        1);
     m_fontReset = new QPushButton(QStringLiteral("恢复默认"), fontCard);
     m_fontReset->setObjectName(QStringLiteral("settingsFontReset"));
     m_fontReset->setProperty("compact", true);
@@ -775,15 +815,18 @@ void SettingsDialog::buildAppearancePage()
     fontLayout->addLayout(fontFoot);
     v->addWidget(fontCard);
 
-    connect(m_fontReset, &QPushButton::clicked, this, [this, applyFonts]() {
-        const theme::FontSizes d = theme::defaultFontSizes();
-        const int vals[6] = {d.page, d.item, d.body, d.small, d.hint, d.mono};
-        for (int i = 0; i < m_fontSliders.size() && i < 6; ++i) {
-            const QSignalBlocker b(m_fontSliders.at(i));
-            m_fontSliders.at(i)->setValue(vals[i]);
-        }
-        applyFonts();
-    });
+    connect(m_fontReset, &QPushButton::clicked, this,
+            [this, applyFonts]()
+            {
+                const theme::FontSizes d = theme::defaultFontSizes();
+                const int vals[6] = {d.page, d.item, d.body, d.small, d.hint, d.mono};
+                for (int i = 0; i < m_fontSliders.size() && i < 6; ++i)
+                {
+                    const QSignalBlocker b(m_fontSliders.at(i));
+                    m_fontSliders.at(i)->setValue(vals[i]);
+                }
+                applyFonts();
+            });
 
     // —— 窗口 ——
     v->addWidget(sectionLabel(QStringLiteral("窗口")));
@@ -852,7 +895,8 @@ void SettingsDialog::buildAppearancePage()
     m_cardWidthVal->setText(QStringLiteral("%1 px").arg(m_cardWidth->value()));
     m_cardHeightVal->setText(QStringLiteral("%1%").arg(m_cardHeight->value()));
 
-    const auto applyCardSize = [this]() {
+    const auto applyCardSize = [this]()
+    {
         const int w = m_cardWidth->value();
         const int pct = m_cardHeight->value();
         m_cardWidthVal->setText(QStringLiteral("%1 px").arg(w));
@@ -863,9 +907,9 @@ void SettingsDialog::buildAppearancePage()
     connect(m_cardWidth, &QSlider::valueChanged, this, [applyCardSize](int) { applyCardSize(); });
     connect(m_cardHeight, &QSlider::valueChanged, this, [applyCardSize](int) { applyCardSize(); });
 
-    aiLayout->addWidget(hintLabel(QStringLiteral(
-            "高度按画布高度的百分比设上限：结果越长越接近该高度，"
-            "结果较短时只长到够用，不会空出半屏。拖动浮层顶部可移动位置。")));
+    aiLayout->addWidget(
+        hintLabel(QStringLiteral("高度按画布高度的百分比设上限：结果越长越接近该高度，"
+                                 "结果较短时只长到够用，不会空出半屏。拖动浮层顶部可移动位置。")));
     v->addWidget(aiCard);
 
     // —— 工具栏按钮 ——
@@ -886,8 +930,7 @@ void SettingsDialog::buildAppearancePage()
     addPage(QStringLiteral("appearance"), QStringLiteral("外观与窗口"), scroll);
 }
 
-void SettingsDialog::setToolbarButtons(const QStringList &ids,
-                                       const QStringList &labels,
+void SettingsDialog::setToolbarButtons(const QStringList &ids, const QStringList &labels,
                                        const QStringList &cats)
 {
     if (!m_tbGrid)
@@ -896,34 +939,40 @@ void SettingsDialog::setToolbarButtons(const QStringList &ids,
 
     // 先按分类出现顺序归组（保持主窗口传入的组内顺序）
     QStringList catOrder;
-    for (const QString &c : cats) {
+    for (const QString &c : cats)
+    {
         if (!catOrder.contains(c))
             catOrder << c;
     }
 
     QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
     int row = 0;
-    for (const QString &cat : catOrder) {
+    for (const QString &cat : catOrder)
+    {
         auto *head = new QLabel(cat, m_tbGrid->parentWidget());
         head->setObjectName(QStringLiteral("settingsGroup"));
         m_tbGrid->addWidget(head, row++, 0, 1, 4);
         int col = 0;
-        for (int i = 0; i < ids.size(); ++i) {
+        for (int i = 0; i < ids.size(); ++i)
+        {
             if (cats.at(i) != cat)
                 continue;
             auto *box = new QCheckBox(labels.at(i), m_tbGrid->parentWidget());
             box->setProperty("tbId", ids.at(i));
             box->setChecked(
-                    st.value(QStringLiteral("toolbar/btn/%1").arg(ids.at(i)), true)
-                            .toBool());
-            connect(box, &QCheckBox::toggled, this, [this, box](bool on) {
-                QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
-                st.setValue(QStringLiteral("toolbar/btn/%1").arg(box->property("tbId").toString()),
+                st.value(QStringLiteral("toolbar/btn/%1").arg(ids.at(i)), true).toBool());
+            connect(box, &QCheckBox::toggled, this,
+                    [this, box](bool on)
+                    {
+                        QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
+                        st.setValue(
+                            QStringLiteral("toolbar/btn/%1").arg(box->property("tbId").toString()),
                             on);
-                emit toolbarLayoutChanged();
-            });
+                        emit toolbarLayoutChanged();
+                    });
             m_tbGrid->addWidget(box, row, col);
-            if (++col == 4) {
+            if (++col == 4)
+            {
                 col = 0;
                 ++row;
             }
@@ -964,7 +1013,7 @@ void SettingsDialog::saveAll()
     c.trustAnyCert = m_aiTrustCert->isChecked();
     ai::saveConfig(c);
 
-    m_saveHint->setText(QStringLiteral("已保存（%1）")
-                                .arg(QDateTime::currentDateTime()
-                                             .toString(QStringLiteral("hh:mm:ss"))));
+    m_saveHint->setText(
+        QStringLiteral("已保存（%1）")
+            .arg(QDateTime::currentDateTime().toString(QStringLiteral("hh:mm:ss"))));
 }

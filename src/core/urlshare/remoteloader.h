@@ -26,8 +26,8 @@ public slots:
 signals:
     void progress(qint64 received, qint64 total);
     // 下载并校验通过（确为图片字节）
-    void finished(const QByteArray &bytes, const QString &mime,
-                  const QString &finalUrl, const QString &suggestedName);
+    void finished(const QByteArray &bytes, const QString &mime, const QString &finalUrl,
+                  const QString &suggestedName);
     // category: cancel / toolarge / notimage / http / dns / timeout / tls / network
     void failed(const QString &message, const QString &category, int httpStatus);
 

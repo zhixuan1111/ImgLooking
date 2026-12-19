@@ -6,7 +6,8 @@
 #ifdef Q_OS_WIN
 #include <windows.h>
 
-namespace {
+namespace
+{
 
 // Local\ 前缀 = 只在当前登录会话内有效，多用户 / 远程桌面互不干扰
 constexpr wchar_t kMutexName[] = L"Local\\ImgLooking.SingleInstance.v1";
@@ -20,15 +21,17 @@ std::function<void(const QString &)> g_callback;
 
 LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
-    switch (msg) {
-    case WM_COPYDATA: {
+    switch (msg)
+    {
+    case WM_COPYDATA:
+    {
         auto *cds = reinterpret_cast<COPYDATASTRUCT *>(lParam);
         if (!cds || cds->dwData != kCopyDataMagic || !cds->lpData || cds->cbData < sizeof(wchar_t))
             return FALSE;
-        const QString path =
-            QString::fromWCharArray(static_cast<const wchar_t *>(cds->lpData));
+        const QString path = QString::fromWCharArray(static_cast<const wchar_t *>(cds->lpData));
         // 立刻返回，让转发方进程安心退出；真正的加载排到事件循环里做
-        if (g_callback) {
+        if (g_callback)
+        {
             const auto cb = g_callback;
             QTimer::singleShot(0, qApp, [cb, path]() { cb(path); });
         }
@@ -43,7 +46,8 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 } // namespace
 #endif
 
-namespace singleInstance {
+namespace singleInstance
+{
 
 bool acquire()
 {
@@ -53,7 +57,8 @@ bool acquire()
     g_mutex = CreateMutexW(nullptr, TRUE, kMutexName);
     if (!g_mutex)
         return true; // 创建失败（极端情况）：按独占处理，别让软件打不开
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+    if (GetLastError() == ERROR_ALREADY_EXISTS)
+    {
         CloseHandle(g_mutex);
         g_mutex = nullptr;
         return false;
@@ -78,8 +83,8 @@ void installReceiver(const std::function<void(const QString &)> &onPath)
     wc.lpszClassName = kWindowClass;
     RegisterClassExW(&wc); // 重复注册返回 0，无害
     // HWND_MESSAGE：消息专用窗口，不出现在任务栏 / Alt+Tab
-    g_window = CreateWindowExW(0, kWindowClass, L"ImgLooking IPC", 0, 0, 0, 0, 0,
-                               HWND_MESSAGE, nullptr, inst, nullptr);
+    g_window = CreateWindowExW(0, kWindowClass, L"ImgLooking IPC", 0, 0, 0, 0, 0, HWND_MESSAGE,
+                               nullptr, inst, nullptr);
 #else
     Q_UNUSED(onPath);
 #endif
@@ -97,9 +102,11 @@ bool forward(const QString &path)
     cds.lpData = payload.data();
 
     // 对端可能刚启动、消息窗口还没建好：最多等 2.5 秒
-    for (int i = 0; i < 25; ++i) {
+    for (int i = 0; i < 25; ++i)
+    {
         HWND target = FindWindowExW(HWND_MESSAGE, nullptr, kWindowClass, nullptr);
-        if (target) {
+        if (target)
+        {
             if (SendMessageW(target, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&cds)))
                 return true;
         }
@@ -116,11 +123,13 @@ void release()
 {
 #ifdef Q_OS_WIN
     g_callback = nullptr;
-    if (g_window) {
+    if (g_window)
+    {
         DestroyWindow(g_window);
         g_window = nullptr;
     }
-    if (g_mutex) {
+    if (g_mutex)
+    {
         ReleaseMutex(g_mutex);
         CloseHandle(g_mutex);
         g_mutex = nullptr;

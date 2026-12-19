@@ -23,11 +23,11 @@
 #include <QDebug>
 
 #ifdef Q_OS_WIN
-#  define WIN32_LEAN_AND_MEAN
-#  ifndef NOMINMAX
-#    define NOMINMAX
-#  endif
-#  include <windows.h>
+#define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #endif
 #include "ui/theme.h"
 #include <QSettings>
@@ -90,7 +90,8 @@ int main(int argc, char **argv)
     theme::apply(app, qEnvironmentVariable("IMGLOOK_THEME", theme::defaultId()));
 
     const QStringList args = app.arguments();
-    if (args.size() < 3) {
+    if (args.size() < 3)
+    {
         out << "usage: ui_test <image> <outdir>\n";
         return 1;
     }
@@ -100,31 +101,39 @@ int main(int argc, char **argv)
 
     // IMGLOOK_AUTO_DIALOG=1：自动应答模态对话框（裸数据参数框直接接受、确认框点"继续"），
     // 让测试能在参数不匹配的裸数据文件上跑完而不卡在对话框里
-    if (qEnvironmentVariableIsSet("IMGLOOK_AUTO_DIALOG")) {
+    if (qEnvironmentVariableIsSet("IMGLOOK_AUTO_DIALOG"))
+    {
         auto *timer = new QTimer(&app);
         timer->setInterval(120);
-        QObject::connect(timer, &QTimer::timeout, []() {
-            QWidget *modal = QApplication::activeModalWidget();
-            if (!modal)
-                return;
-            if (auto *yuv = qobject_cast<YuvOpenDialog *>(modal)) {
-                yuv->accept();
-                return;
-            }
-            for (QPushButton *b : modal->findChildren<QPushButton *>()) {
-                if (b->text() == QStringLiteral("继续") || b->text() == QStringLiteral("确定")) {
-                    out << "auto dialog: " << modal->windowTitle() << "\n";
-                    out.flush();
-                    b->click();
-                    return;
-                }
-            }
-        });
+        QObject::connect(timer, &QTimer::timeout,
+                         []()
+                         {
+                             QWidget *modal = QApplication::activeModalWidget();
+                             if (!modal)
+                                 return;
+                             if (auto *yuv = qobject_cast<YuvOpenDialog *>(modal))
+                             {
+                                 yuv->accept();
+                                 return;
+                             }
+                             for (QPushButton *b : modal->findChildren<QPushButton *>())
+                             {
+                                 if (b->text() == QStringLiteral("继续") ||
+                                     b->text() == QStringLiteral("确定"))
+                                 {
+                                     out << "auto dialog: " << modal->windowTitle() << "\n";
+                                     out.flush();
+                                     b->click();
+                                     return;
+                                 }
+                             }
+                         });
         timer->start();
     }
 
     // YUV 文件：预置参数，模拟"上次参数能整除"的自动打开路径
-    if (image.endsWith(QStringLiteral(".yuv"), Qt::CaseInsensitive)) {
+    if (image.endsWith(QStringLiteral(".yuv"), Qt::CaseInsensitive))
+    {
         QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
         st.setValue(QStringLiteral("yuv/w"), 320);
         st.setValue(QStringLiteral("yuv/h"), 240);
@@ -135,9 +144,11 @@ int main(int argc, char **argv)
         st.sync();
     }
     // 裸 RGB：按 4:3 反推一组参数预置，模拟"上次参数能整除"的自动打开路径
-    if (image.endsWith(QStringLiteral(".rgb"), Qt::CaseInsensitive)) {
+    if (image.endsWith(QStringLiteral(".rgb"), Qt::CaseInsensitive))
+    {
         const qint64 px = QFileInfo(image).size() / 3;
-        for (int h = 2; qint64(h) * h <= px; ++h) {
+        for (int h = 2; qint64(h) * h <= px; ++h)
+        {
             if (px % h != 0)
                 continue;
             const qint64 w = px / h;
@@ -158,17 +169,21 @@ int main(int argc, char **argv)
     // 图片 URL：把本机分享数据目录隔离到临时目录，测试不碰用户真实的历史链接
     {
         const QString dir = QDir(QDir::tempPath())
-                .filePath(QStringLiteral("ImgLooking_urltest_%1")
-                                  .arg(QCoreApplication::applicationPid()));
+                                .filePath(QStringLiteral("ImgLooking_urltest_%1")
+                                              .arg(QCoreApplication::applicationPid()));
         QDir(dir).removeRecursively();
         qputenv("IMGLOOKING_URLSHARE_DIR", dir.toUtf8());
     }
     // 图片 URL 相关设置（QSettings urlshare/*）：测试会临时改动，结束时整体还原
     const QStringList urlSettingKeys = {
-        QStringLiteral("urlshare/port"), QStringLiteral("urlshare/publicBase"),
-        QStringLiteral("urlshare/expiryHours"), QStringLiteral("urlshare/maxSizeMb"),
-        QStringLiteral("urlshare/keepOld"), QStringLiteral("urlshare/stripExif"),
-        QStringLiteral("urlshare/markdownCopy"), QStringLiteral("urlshare/remember"),
+        QStringLiteral("urlshare/port"),
+        QStringLiteral("urlshare/publicBase"),
+        QStringLiteral("urlshare/expiryHours"),
+        QStringLiteral("urlshare/maxSizeMb"),
+        QStringLiteral("urlshare/keepOld"),
+        QStringLiteral("urlshare/stripExif"),
+        QStringLiteral("urlshare/markdownCopy"),
+        QStringLiteral("urlshare/remember"),
         QStringLiteral("urlshare/firstConfirmDone"),
     };
     QHash<QString, QVariant> urlSettingBackup;
@@ -177,9 +192,11 @@ int main(int argc, char **argv)
         for (const QString &k : urlSettingKeys)
             urlSettingBackup.insert(k, st.value(k));
     }
-    const auto restoreUrlSettings = [&]() {
+    const auto restoreUrlSettings = [&]()
+    {
         QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
-        for (const QString &k : urlSettingKeys) {
+        for (const QString &k : urlSettingKeys)
+        {
             const QVariant v = urlSettingBackup.value(k);
             if (v.isValid())
                 st.setValue(k, v);
@@ -194,7 +211,8 @@ int main(int argc, char **argv)
     int shotW = 1280, shotH = 820;
     {
         const QStringList wh = qEnvironmentVariable("IMGLOOK_SIZE").split(QLatin1Char('x'));
-        if (wh.size() == 2 && wh.at(0).toInt() > 0 && wh.at(1).toInt() > 0) {
+        if (wh.size() == 2 && wh.at(0).toInt() > 0 && wh.at(1).toInt() > 0)
+        {
             shotW = wh.at(0).toInt();
             shotH = wh.at(1).toInt();
         }
@@ -205,7 +223,8 @@ int main(int argc, char **argv)
 
     w.openPath(image);
     // 需要拍「加载中」提示层时，在落地前先截一张
-    if (qEnvironmentVariableIsSet("IMGLOOKING_CAPTURE_LOADING")) {
+    if (qEnvironmentVariableIsSet("IMGLOOKING_CAPTURE_LOADING"))
+    {
         QElapsedTimer cap;
         cap.start();
         while (w.isLoading() && cap.elapsed() < 60)
@@ -217,7 +236,8 @@ int main(int argc, char **argv)
     // 大图走后台加载，等它落地再截图
     QElapsedTimer wait;
     wait.start();
-    while (w.isLoading() && wait.elapsed() < 20000) {
+    while (w.isLoading() && wait.elapsed() < 20000)
+    {
         app.processEvents();
         QThread::msleep(1);
     }
@@ -228,8 +248,10 @@ int main(int argc, char **argv)
     out << "main saved\n";
 
     // 菜单截图：核对长文案与右侧快捷键是否互相压字
-    if (qEnvironmentVariableIsSet("IMGLOOKING_CAPTURE_MENU")) {
-        for (QAction *a : w.menuBar()->actions()) {
+    if (qEnvironmentVariableIsSet("IMGLOOKING_CAPTURE_MENU"))
+    {
+        for (QAction *a : w.menuBar()->actions())
+        {
             QMenu *m = a->menu();
             if (!m)
                 continue;
@@ -242,12 +264,15 @@ int main(int argc, char **argv)
             out << "menu " << a->text() << " size=" << mi.width() << "x" << mi.height() << "\n";
             for (QAction *ia : m->actions())
                 out << "   item '" << ia->text() << "' shortcut='" << ia->shortcut().toString()
-                    << "' width=" << (ia->text().isEmpty() ? 0 : m->actionGeometry(ia).width()) << "\n";
+                    << "' width=" << (ia->text().isEmpty() ? 0 : m->actionGeometry(ia).width())
+                    << "\n";
             m->hide();
         }
         // 托盘右键菜单也截一张（要看清勾选状态与「彻底退出」）
-        if (auto *tray = w.findChild<QSystemTrayIcon *>()) {
-            if (QMenu *tm = tray->contextMenu()) {
+        if (auto *tray = w.findChild<QSystemTrayIcon *>())
+        {
+            if (QMenu *tm = tray->contextMenu())
+            {
                 tm->popup(w.mapToGlobal(QPoint(200, 60)));
                 tm->show();
                 for (int i = 0; i < 10; ++i)
@@ -262,12 +287,13 @@ int main(int argc, char **argv)
     }
 
     auto *canvas = w.findChild<Canvas *>();
-    if (canvas) {
+    if (canvas)
+    {
         // 打开取色器并模拟鼠标悬停，触发放大镜与像素信息
         canvas->setPickerEnabled(true);
         const QPoint pos(canvas->width() / 2, canvas->height() / 2);
-        QMouseEvent move(QEvent::MouseMove, pos, canvas->mapToGlobal(pos),
-                         Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QMouseEvent move(QEvent::MouseMove, pos, canvas->mapToGlobal(pos), Qt::NoButton,
+                         Qt::NoButton, Qt::NoModifier);
         QApplication::sendEvent(canvas, &move);
         app.processEvents();
         w.grab().save(QDir(outDir).filePath(QStringLiteral("ui_picker.png")));
@@ -275,7 +301,8 @@ int main(int argc, char **argv)
         canvas->setPickerEnabled(false);
     }
 
-    if (auto *tabs = w.findChild<QTabWidget *>()) {
+    if (auto *tabs = w.findChild<QTabWidget *>())
+    {
         tabs->setCurrentIndex(1);
         app.processEvents();
         w.grab().save(QDir(outDir).filePath(QStringLiteral("ui_histogram.png")));
@@ -284,21 +311,25 @@ int main(int argc, char **argv)
 
     // 无边框窗口按钮：最大化 → 截图 → 还原
     QToolButton *minBtn = nullptr, *maxBtn = nullptr, *closeBtn = nullptr;
-    for (QToolButton *b : w.findChildren<QToolButton *>()) {
+    for (QToolButton *b : w.findChildren<QToolButton *>())
+    {
         if (b->objectName() == QLatin1String("winClose"))
             closeBtn = b;
-        else if (b->objectName() == QLatin1String("winBtn")) {
+        else if (b->objectName() == QLatin1String("winBtn"))
+        {
             if (b->toolTip().contains(QStringLiteral("最小化")))
                 minBtn = b;
             else if (b->toolTip().contains(QStringLiteral("最大化")))
                 maxBtn = b;
         }
     }
-    if (minBtn && maxBtn && closeBtn) {
+    if (minBtn && maxBtn && closeBtn)
+    {
         maxBtn->click();
         QElapsedTimer st;
         st.start();
-        while (!w.isMaximized() && st.elapsed() < 3000) {
+        while (!w.isMaximized() && st.elapsed() < 3000)
+        {
             app.processEvents();
             QThread::msleep(10);
         }
@@ -306,13 +337,16 @@ int main(int argc, char **argv)
         out << (w.isMaximized() ? "maximized ok" : "MAXIMIZE FAILED") << "\n";
         maxBtn->click();
         st.restart();
-        while (w.isMaximized() && st.elapsed() < 3000) {
+        while (w.isMaximized() && st.elapsed() < 3000)
+        {
             app.processEvents();
             QThread::msleep(10);
         }
         out << (w.isMaximized() ? "RESTORE FAILED" : "restore ok") << "\n";
         out << "win buttons ok\n";
-    } else {
+    }
+    else
+    {
         out << "WINDOW BUTTONS MISSING\n";
     }
     out.flush();
@@ -320,13 +354,16 @@ int main(int argc, char **argv)
     // 窗口置顶：切换后窗口标志应带上 WindowStaysOnTopHint，并保持原显示状态
     {
         QAction *pinAct = nullptr;
-        for (QAction *a : w.findChildren<QAction *>()) {
-            if (a->text() == QStringLiteral("窗口置顶")) {
+        for (QAction *a : w.findChildren<QAction *>())
+        {
+            if (a->text() == QStringLiteral("窗口置顶"))
+            {
                 pinAct = a;
                 break;
             }
         }
-        if (pinAct) {
+        if (pinAct)
+        {
             const bool wasMax = w.isMaximized();
             const bool wasVisible = w.isVisible();
 #ifdef Q_OS_WIN
@@ -336,8 +373,8 @@ int main(int argc, char **argv)
             for (int i = 0; i < 20; ++i)
                 app.processEvents();
 #ifdef Q_OS_WIN
-            const bool on = (GetWindowLongPtr(reinterpret_cast<HWND>(w.winId()), GWL_EXSTYLE)
-                             & WS_EX_TOPMOST) != 0;
+            const bool on = (GetWindowLongPtr(reinterpret_cast<HWND>(w.winId()), GWL_EXSTYLE) &
+                             WS_EX_TOPMOST) != 0;
 #else
             const bool on = (w.windowFlags() & Qt::WindowStaysOnTopHint) != 0;
 #endif
@@ -347,7 +384,8 @@ int main(int argc, char **argv)
                 << "\n";
 #ifdef Q_OS_WIN
             out << ((hwndBefore == reinterpret_cast<quintptr>(w.winId()))
-                            ? "no window recreate ok" : "WINDOW RECREATED (flicker)")
+                        ? "no window recreate ok"
+                        : "WINDOW RECREATED (flicker)")
                 << "\n";
             out << ((wasVisible == w.isVisible()) ? "pin keeps visibility ok"
                                                   : "WINDOW HIDDEN BY PIN")
@@ -357,13 +395,16 @@ int main(int argc, char **argv)
             for (int i = 0; i < 20; ++i)
                 app.processEvents();
 #ifdef Q_OS_WIN
-            const bool stillTop = (GetWindowLongPtr(reinterpret_cast<HWND>(w.winId()),
-                                                    GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+            const bool stillTop =
+                (GetWindowLongPtr(reinterpret_cast<HWND>(w.winId()), GWL_EXSTYLE) &
+                 WS_EX_TOPMOST) != 0;
 #else
             const bool stillTop = (w.windowFlags() & Qt::WindowStaysOnTopHint) != 0;
 #endif
             out << (stillTop ? "UNPIN FAILED" : "unpin ok") << "\n";
-        } else {
+        }
+        else
+        {
             out << "PIN ACTION MISSING\n";
         }
         out.flush();
@@ -373,37 +414,42 @@ int main(int argc, char **argv)
     {
         QAction *barAct = nullptr;
         QAction *filmAct = nullptr;
-        for (QAction *a : w.findChildren<QAction *>()) {
+        for (QAction *a : w.findChildren<QAction *>())
+        {
             if (a->text() == QStringLiteral("显示工具栏"))
                 barAct = a;
             else if (a->text() == QStringLiteral("显示缩略图条"))
                 filmAct = a;
         }
-        if (barAct && filmAct) {
+        if (barAct && filmAct)
+        {
             barAct->setChecked(false);
             filmAct->setChecked(false);
             for (int i = 0; i < 20; ++i)
                 app.processEvents();
-            const bool bothHidden = !w.findChildren<QToolBar *>().isEmpty()
-                    && !w.findChildren<QToolBar *>().constFirst()->isVisible()
-                    && !w.findChildren<FilmStrip *>().constFirst()->isVisible();
+            const bool bothHidden = !w.findChildren<QToolBar *>().isEmpty() &&
+                                    !w.findChildren<QToolBar *>().constFirst()->isVisible() &&
+                                    !w.findChildren<FilmStrip *>().constFirst()->isVisible();
             w.grab().save(QDir(outDir).filePath(QStringLiteral("ui_collapsed.png")));
             out << (bothHidden ? "toolbar+film hide ok" : "TOGGLE HIDE FAILED") << "\n";
             barAct->setChecked(true);
             filmAct->setChecked(true);
             for (int i = 0; i < 20; ++i)
                 app.processEvents();
-            const bool bothShown = w.findChildren<QToolBar *>().constFirst()->isVisible()
-                    && w.findChildren<FilmStrip *>().constFirst()->isVisible();
+            const bool bothShown = w.findChildren<QToolBar *>().constFirst()->isVisible() &&
+                                   w.findChildren<FilmStrip *>().constFirst()->isVisible();
             out << (bothShown ? "toolbar+film show ok" : "TOGGLE SHOW FAILED") << "\n";
-        } else {
+        }
+        else
+        {
             out << "TOGGLE ACTIONS MISSING\n";
         }
         out.flush();
     }
 
     // 画布左右切换按钮：默认隐藏，鼠标靠近才浮现，点击发出 navRequested
-    if (Canvas *canvas = w.findChild<Canvas *>()) {
+    if (Canvas *canvas = w.findChild<Canvas *>())
+    {
         canvas->setNavButtonsEnabled(true);
         // 先移开鼠标
         {
@@ -433,9 +479,7 @@ int main(int argc, char **argv)
 
         // 点击左按钮，应发出 navRequested(-1)
         int got = 0;
-        QObject::connect(canvas, &Canvas::navRequested, canvas, [&got](int delta) {
-            got = delta;
-        });
+        QObject::connect(canvas, &Canvas::navRequested, canvas, [&got](int delta) { got = delta; });
         canvas->setNavButtonsEnabled(true); // 防止期间 refreshActions() 又把它关掉
         {
 
@@ -474,7 +518,8 @@ int main(int argc, char **argv)
     }
 
     // 浮动信息面板：应为无边框窗口、自绘标题栏
-    if (QDockWidget *dock = w.findChild<QDockWidget *>(QStringLiteral("infoDock"))) {
+    if (QDockWidget *dock = w.findChild<QDockWidget *>(QStringLiteral("infoDock")))
+    {
         dock->setFloating(true);
         for (int i = 0; i < 30; ++i)
             app.processEvents();
@@ -499,39 +544,47 @@ int main(int argc, char **argv)
         bool settingsTextOnly = true;
         int applied = 0;
 
-        auto settingsAction = [&w]() -> QAction * {
-            for (QAction *a : w.menuBar()->actions()) {
+        auto settingsAction = [&w]() -> QAction *
+        {
+            for (QAction *a : w.menuBar()->actions())
+            {
                 if (a->text() == QStringLiteral("设置") && !a->menu())
                     return a;
             }
             return nullptr;
         };
-        auto textOnlyNow = [&]() {
+        auto textOnlyNow = [&]()
+        {
             QAction *a = settingsAction();
             return a != nullptr && a->text() == QStringLiteral("设置") && a->icon().isNull();
         };
 
         // 打开设置窗口，在模态里把皮肤切到 id，再关窗。
         // 用轮询定时器而不是固定延时：定时器可能比对话框先到。
-        auto switchViaSettings = [&](const QString &id) -> bool {
+        auto switchViaSettings = [&](const QString &id) -> bool
+        {
             QAction *act = settingsAction();
             if (!act)
                 return false;
             auto *poll = new QTimer(&w);
             poll->setInterval(25);
-            QObject::connect(poll, &QTimer::timeout, poll, [&, poll, id]() {
-                auto *dlg = qobject_cast<SettingsDialog *>(QApplication::activeModalWidget());
-                if (!dlg)
-                    return; // 窗口还没起来，下一拍再看
-                poll->stop();
-                if (auto *combo = dlg->findChild<QComboBox *>(
-                            QStringLiteral("settingsThemeCombo"))) {
-                    const int idx = combo->findData(id);
-                    if (idx >= 0)
-                        combo->setCurrentIndex(idx); // → themeRequested → applyTheme
-                }
-                dlg->accept();
-            });
+            QObject::connect(
+                poll, &QTimer::timeout, poll,
+                [&, poll, id]()
+                {
+                    auto *dlg = qobject_cast<SettingsDialog *>(QApplication::activeModalWidget());
+                    if (!dlg)
+                        return; // 窗口还没起来，下一拍再看
+                    poll->stop();
+                    if (auto *combo =
+                            dlg->findChild<QComboBox *>(QStringLiteral("settingsThemeCombo")))
+                    {
+                        const int idx = combo->findData(id);
+                        if (idx >= 0)
+                            combo->setCurrentIndex(idx); // → themeRequested → applyTheme
+                    }
+                    dlg->accept();
+                });
             poll->start();
             act->trigger(); // exec() 阻塞，直到上面的定时器关掉窗口
             poll->stop();
@@ -539,11 +592,13 @@ int main(int argc, char **argv)
             return theme::currentId() == id;
         };
 
-        for (const theme::Info &info : theme::available()) {
+        for (const theme::Info &info : theme::available())
+        {
             const bool same = switchViaSettings(info.id);
             if (same)
                 ++applied;
-            if (!textOnlyNow()) {
+            if (!textOnlyNow())
+            {
                 settingsTextOnly = false;
                 out << "theme " << info.id << " settings turned into icon\n";
             }
@@ -552,8 +607,7 @@ int main(int argc, char **argv)
             while (tt.elapsed() < 300)
                 app.processEvents();
             out << "theme " << info.id << (same ? " ok" : " FAILED") << "\n";
-            w.grab().save(QDir(outDir).filePath(QStringLiteral("ui_theme_%1.png")
-                                                        .arg(info.id)));
+            w.grab().save(QDir(outDir).filePath(QStringLiteral("ui_theme_%1.png").arg(info.id)));
         }
         // 回到启动时的皮肤，后面的截图继续以它为基线
         const bool backOk = switchViaSettings(original);
@@ -563,23 +617,24 @@ int main(int argc, char **argv)
         if (!textOnlyNow())
             settingsTextOnly = false;
         out << "menu settings text-only=" << settingsTextOnly
-            << (settingsTextOnly ? " ok" : " FAILED")
-            << " themes=" << applied << "/" << theme::available().size()
-            << " back=" << backOk << "\n";
+            << (settingsTextOnly ? " ok" : " FAILED") << " themes=" << applied << "/"
+            << theme::available().size() << " back=" << backOk << "\n";
     }
     // 像素网格：①开关必须真的有区别（曾经 drawGrid 不看 m_grid，6 倍以上一直在画）
     // ②深色 / 浅色底上都要看得见线（曾经固定半透明黑，深色图上直接消失）
     {
         auto *canvas = w.findChild<Canvas *>();
         QAction *gridAct = nullptr;
-        for (QAction *a : w.findChildren<QAction *>()) {
+        for (QAction *a : w.findChildren<QAction *>())
+        {
             if (a->text() == QStringLiteral("像素网格"))
                 gridAct = a;
         }
         const bool canRun = canvas && gridAct;
         bool toggleWorks = false, contrastOk = false;
         int gridPx = 0, seenLight = 0, seenDark = 0, badLight = 0, badDark = 0;
-        if (canRun) {
+        if (canRun)
+        {
             const QImage saved = canvas->image();
             // 左半近黑、右半纯白：同一条线跨两种底子，专门盯「深色图上也看得见」
             QImage half(48, 24, QImage::Format_RGB32);
@@ -590,7 +645,8 @@ int main(int argc, char **argv)
             canvas->setImage(half);
             canvas->setScale(8.0, QPointF(canvas->width() / 2.0, canvas->height() / 2.0));
 
-            auto shot = [&]() {
+            auto shot = [&]()
+            {
                 for (int i = 0; i < 4; ++i)
                     app.processEvents();
                 return canvas->grab().toImage();
@@ -604,12 +660,13 @@ int main(int argc, char **argv)
             off.save(QDir(outDir).filePath(QStringLiteral("ui_grid_off.png")));
             on.save(QDir(outDir).filePath(QStringLiteral("ui_grid_on.png")));
 
-            auto luma = [](const QColor &c) {
-                return (c.red() * 299 + c.green() * 587 + c.blue() * 114) / 1000;
-            };
+            auto luma = [](const QColor &c)
+            { return (c.red() * 299 + c.green() * 587 + c.blue() * 114) / 1000; };
             // 与「关」的渲染逐像素相减：差异像素就是网格线本身
-            for (int y = 0; y < on.height(); ++y) {
-                for (int x = 0; x < on.width(); ++x) {
+            for (int y = 0; y < on.height(); ++y)
+            {
+                for (int x = 0; x < on.width(); ++x)
+                {
                     const QColor a = off.pixelColor(x, y);
                     const QColor b = on.pixelColor(x, y);
                     if (a == b)
@@ -617,11 +674,14 @@ int main(int argc, char **argv)
                     ++gridPx;
                     const int la = luma(a);
                     const int lb = luma(b);
-                    if (la >= 200) {
+                    if (la >= 200)
+                    {
                         ++seenLight;
                         if (lb >= 200)
                             ++badLight; // 浅色底上没变暗 = 看不见
-                    } else if (la <= 60) {
+                    }
+                    else if (la <= 60)
+                    {
                         ++seenDark;
                         if (lb <= 60)
                             ++badDark; // 深色底上没变亮 = 看不见
@@ -642,49 +702,58 @@ int main(int argc, char **argv)
             canvas->fit();
         }
         const bool ok = canRun && toggleWorks && contrastOk;
-        out << (ok ? "pixel grid ok" : "PIXEL GRID FAILED")
-            << " offDiff=" << gridPx << " light=" << seenLight << "/" << badLight
-            << " dark=" << seenDark << "/" << badDark << "\n";
+        out << (ok ? "pixel grid ok" : "PIXEL GRID FAILED") << " offDiff=" << gridPx
+            << " light=" << seenLight << "/" << badLight << " dark=" << seenDark << "/" << badDark
+            << "\n";
         out.flush();
     }
 
     // 「文件 → 重置参数」：改完宽高应立刻按新参数重新解码
     {
         QAction *yuvAct = nullptr;
-        for (QAction *a : w.findChildren<QAction *>()) {
+        for (QAction *a : w.findChildren<QAction *>())
+        {
             if (a->shortcut() == QKeySequence(QStringLiteral("Ctrl+Shift+Y")))
                 yuvAct = a;
         }
         auto *c = w.findChild<Canvas *>();
-        if (yuvAct && c && c->hasImage() && !yuvAct->isEnabled()) {
+        if (yuvAct && c && c->hasImage() && !yuvAct->isEnabled())
+        {
             out << "yuv respec skipped (not a raw file)\n";
             out.flush();
-        } else if (yuvAct && c && c->hasImage() && c->image().width() >= 4) {
+        }
+        else if (yuvAct && c && c->hasImage() && c->image().width() >= 4)
+        {
             const QSize before = c->image().size();
             bool opened = false;
-            QTimer::singleShot(0, &w, [&opened, before]() {
-                auto *dlg = qobject_cast<YuvOpenDialog *>(QApplication::activeModalWidget());
-                if (!dlg)
-                    return;
-                opened = true;
-                // 「改一边自动算另一边」默认勾选，先取消，才好在保持高度的情况下改宽度
-                if (auto *link = dlg->findChild<QCheckBox *>())
-                    link->setChecked(false);
-                // 宽度是 range 2..16384 的 spinbox；帧号那个是 0..999999
-                for (QSpinBox *s : dlg->findChildren<QSpinBox *>()) {
-                    if (s->minimum() == 2 && s->value() == before.width()) {
-                        s->setValue(before.width() / 2);
-                        break;
-                    }
-                }
-                dlg->accept();
-            });
+            QTimer::singleShot(0, &w,
+                               [&opened, before]()
+                               {
+                                   auto *dlg = qobject_cast<YuvOpenDialog *>(
+                                       QApplication::activeModalWidget());
+                                   if (!dlg)
+                                       return;
+                                   opened = true;
+                                   // 「改一边自动算另一边」默认勾选，先取消，才好在保持高度的情况下改宽度
+                                   if (auto *link = dlg->findChild<QCheckBox *>())
+                                       link->setChecked(false);
+                                   // 宽度是 range 2..16384 的 spinbox；帧号那个是 0..999999
+                                   for (QSpinBox *s : dlg->findChildren<QSpinBox *>())
+                                   {
+                                       if (s->minimum() == 2 && s->value() == before.width())
+                                       {
+                                           s->setValue(before.width() / 2);
+                                           break;
+                                       }
+                                   }
+                                   dlg->accept();
+                               });
             yuvAct->trigger();
             for (int i = 0; i < 30; ++i)
                 app.processEvents();
             const QSize after = c->image().size();
-            const bool ok = opened && after.width() == before.width() / 2
-                            && after.height() == before.height();
+            const bool ok =
+                opened && after.width() == before.width() / 2 && after.height() == before.height();
             out << (ok ? "yuv respec ok" : "YUV RESPEC FAILED") << " " << before.width() << "x"
                 << before.height() << " -> " << after.width() << "x" << after.height() << "\n";
             out.flush();
@@ -693,22 +762,26 @@ int main(int argc, char **argv)
     // 「文件 → 关闭」：关掉当前文件后应回到无图初始状态，动作自身禁用
     {
         QAction *closeAct = nullptr;
-        for (QAction *a : w.findChildren<QAction *>()) {
-            if (a->text() == QStringLiteral("关闭")
-                && a->shortcut() == QKeySequence(QStringLiteral("Ctrl+W")))
+        for (QAction *a : w.findChildren<QAction *>())
+        {
+            if (a->text() == QStringLiteral("关闭") &&
+                a->shortcut() == QKeySequence(QStringLiteral("Ctrl+W")))
                 closeAct = a;
         }
         auto *c = w.findChild<Canvas *>();
-        if (closeAct && c) {
+        if (closeAct && c)
+        {
             const bool enabledBefore = closeAct->isEnabled() && c->hasImage();
             closeAct->trigger();
             for (int i = 0; i < 20; ++i)
                 app.processEvents();
-            const bool on = !closeAct->isEnabled() && !c->hasImage()
-                            && w.windowTitle() == QStringLiteral("ImgLooking");
+            const bool on = !closeAct->isEnabled() && !c->hasImage() &&
+                            w.windowTitle() == QStringLiteral("ImgLooking");
             out << (on && enabledBefore ? "close file ok" : "CLOSE FILE FAILED") << "\n";
             out.flush();
-        } else {
+        }
+        else
+        {
             out << "CLOSE ACTION MISSING\n";
             out.flush();
         }
@@ -718,43 +791,50 @@ int main(int argc, char **argv)
     {
         bool opened = false;
         bool toolbarOk = false;
-        QTimer::singleShot(0, &w, [&opened, &toolbarOk, &w, &outDir]() {
-            auto *dlg = qobject_cast<SettingsDialog *>(QApplication::activeModalWidget());
-            if (!dlg)
-                return;
-            opened = true;
-            auto *bar = w.findChild<QToolBar *>();
-            QAction *conv = nullptr;
-            for (QAction *a : w.findChildren<QAction *>()) {
-                if (a->text() == QStringLiteral("格式转换…"))
-                    conv = a;
-            }
-            const bool before = bar && conv && bar->actions().contains(conv);
-            // 关掉「格式转换」按钮
-            QCheckBox *convBox = nullptr;
-            for (QCheckBox *b : dlg->findChildren<QCheckBox *>()) {
-                if (b->property("tbId").toString() == QStringLiteral("convert"))
-                    convBox = b;
-            }
-            if (convBox)
-                convBox->setChecked(false);
-            for (int i = 0; i < 10; ++i)
-                QApplication::processEvents();
-            const bool after = bar && conv && !bar->actions().contains(conv);
-            toolbarOk = before && after;
-            if (convBox)
-                convBox->setChecked(true); // 恢复
-            for (int i = 0; i < 10; ++i)
-                QApplication::processEvents();
-            dlg->grab().save(QDir(outDir).filePath(QStringLiteral("ui_settings.png")));
-            dlg->accept();
-        });
+        QTimer::singleShot(
+            0, &w,
+            [&opened, &toolbarOk, &w, &outDir]()
+            {
+                auto *dlg = qobject_cast<SettingsDialog *>(QApplication::activeModalWidget());
+                if (!dlg)
+                    return;
+                opened = true;
+                auto *bar = w.findChild<QToolBar *>();
+                QAction *conv = nullptr;
+                for (QAction *a : w.findChildren<QAction *>())
+                {
+                    if (a->text() == QStringLiteral("格式转换…"))
+                        conv = a;
+                }
+                const bool before = bar && conv && bar->actions().contains(conv);
+                // 关掉「格式转换」按钮
+                QCheckBox *convBox = nullptr;
+                for (QCheckBox *b : dlg->findChildren<QCheckBox *>())
+                {
+                    if (b->property("tbId").toString() == QStringLiteral("convert"))
+                        convBox = b;
+                }
+                if (convBox)
+                    convBox->setChecked(false);
+                for (int i = 0; i < 10; ++i)
+                    QApplication::processEvents();
+                const bool after = bar && conv && !bar->actions().contains(conv);
+                toolbarOk = before && after;
+                if (convBox)
+                    convBox->setChecked(true); // 恢复
+                for (int i = 0; i < 10; ++i)
+                    QApplication::processEvents();
+                dlg->grab().save(QDir(outDir).filePath(QStringLiteral("ui_settings.png")));
+                dlg->accept();
+            });
         QAction *settingsAct = nullptr;
-        for (QAction *a : w.findChildren<QAction *>()) {
+        for (QAction *a : w.findChildren<QAction *>())
+        {
             if (a->text() == QStringLiteral("设置"))
                 settingsAct = a;
         }
-        if (settingsAct) {
+        if (settingsAct)
+        {
             settingsAct->trigger();
             for (int i = 0; i < 30; ++i)
                 app.processEvents();
@@ -762,7 +842,9 @@ int main(int argc, char **argv)
                                         : "SETTINGS MODAL FAILED")
                 << " opened=" << opened << " toolbar=" << toolbarOk << "\n";
             out.flush();
-        } else {
+        }
+        else
+        {
             out << "SETTINGS ACTION MISSING\n";
             out.flush();
         }
@@ -772,48 +854,59 @@ int main(int argc, char **argv)
     {
         bool opened = false;
         bool hasVersion = false;
-        QTimer::singleShot(0, &w, [&opened, &hasVersion]() {
-            auto *dlg = QApplication::activeModalWidget();
-            if (!dlg)
-                return;
-            opened = true;
-            const QString want = QStringLiteral(IMGLOOKING_VERSION);
-            for (QLabel *l : dlg->findChildren<QLabel *>()) {
-                if (l->text().contains(want))
-                    hasVersion = true;
-            }
-            if (auto *d = qobject_cast<QDialog *>(dlg))
-                d->accept();
-        });
+        QTimer::singleShot(0, &w,
+                           [&opened, &hasVersion]()
+                           {
+                               auto *dlg = QApplication::activeModalWidget();
+                               if (!dlg)
+                                   return;
+                               opened = true;
+                               const QString want = QStringLiteral(IMGLOOKING_VERSION);
+                               for (QLabel *l : dlg->findChildren<QLabel *>())
+                               {
+                                   if (l->text().contains(want))
+                                       hasVersion = true;
+                               }
+                               if (auto *d = qobject_cast<QDialog *>(dlg))
+                                   d->accept();
+                           });
         QAction *aboutAct = nullptr;
-        for (QAction *a : w.findChildren<QAction *>()) {
+        for (QAction *a : w.findChildren<QAction *>())
+        {
             if (a->text().startsWith(QStringLiteral("关于")))
                 aboutAct = a;
         }
-        if (aboutAct) {
+        if (aboutAct)
+        {
             aboutAct->trigger();
             for (int i = 0; i < 30; ++i)
                 app.processEvents();
             out << (opened && hasVersion ? "about version ok" : "ABOUT VERSION FAILED")
                 << " v=" << QStringLiteral(IMGLOOKING_VERSION) << "\n";
             out.flush();
-        } else {
+        }
+        else
+        {
             out << "ABOUT ACTION MISSING\n";
             out.flush();
         }
     }
 
     // 剪贴板 → 临时图：粘贴 SVG 源码应直接显示，且不进「最近打开」
-    auto pasteAction = [&w]() -> QAction * {
-        for (QAction *a : w.findChildren<QAction *>()) {
+    auto pasteAction = [&w]() -> QAction *
+    {
+        for (QAction *a : w.findChildren<QAction *>())
+        {
             if (a->text() == QStringLiteral("粘贴为图片"))
                 return a;
         }
         return nullptr;
     };
-    auto triggerPaste = [&](const QString &what) {
+    auto triggerPaste = [&](const QString &what)
+    {
         QAction *act = pasteAction();
-        if (!act) {
+        if (!act)
+        {
             out << "PASTE ACTION MISSING\n";
             out.flush();
             return false;
@@ -821,7 +914,8 @@ int main(int argc, char **argv)
         act->trigger();
         QElapsedTimer t;
         t.start();
-        while (w.isLoading() && t.elapsed() < 90000) {
+        while (w.isLoading() && t.elapsed() < 90000)
+        {
             app.processEvents();
             QThread::msleep(5);
         }
@@ -834,20 +928,21 @@ int main(int argc, char **argv)
 
     {
         QClipboard *cb = QApplication::clipboard();
-        const QString svg = QStringLiteral(
-            "<svg xmlns='http://www.w3.org/2000/svg' width='160' height='90'>"
-            "<rect width='160' height='90' fill='#2d7ff9'/>"
-            "<circle cx='80' cy='45' r='30' fill='#ffffff'/></svg>");
+        const QString svg =
+            QStringLiteral("<svg xmlns='http://www.w3.org/2000/svg' width='160' height='90'>"
+                           "<rect width='160' height='90' fill='#2d7ff9'/>"
+                           "<circle cx='80' cy='45' r='30' fill='#ffffff'/></svg>");
         cb->setText(svg);
         const bool triggered = triggerPaste(QStringLiteral("svg"));
         auto *cv = w.findChild<Canvas *>();
-        const bool ok = triggered && cv && cv->hasImage()
-                && w.windowTitle().contains(QStringLiteral("剪贴板"));
+        const bool ok =
+            triggered && cv && cv->hasImage() && w.windowTitle().contains(QStringLiteral("剪贴板"));
         QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
         const bool polluted =
-                st.value(QStringLiteral("recent/files")).toStringList().contains(
-                        clipboard::tempDir() + QLatin1Char('/')
-                        + clipboard::tempFileName(svg.toUtf8(), QStringLiteral("svg")));
+            st.value(QStringLiteral("recent/files"))
+                .toStringList()
+                .contains(clipboard::tempDir() + QLatin1Char('/') +
+                          clipboard::tempFileName(svg.toUtf8(), QStringLiteral("svg")));
         out << (ok && !polluted ? "paste svg ok" : "PASTE SVG FAILED")
             << " image=" << (cv && cv->hasImage()) << " recentPolluted=" << polluted << "\n";
         out.flush();
@@ -855,36 +950,41 @@ int main(int argc, char **argv)
             w.grab().save(QDir(outDir).filePath(QStringLiteral("ui_paste_svg.png")));
 
         // 连续粘贴第二段代码：不能覆盖第一张，缩略图条里应排成两张
-        const QString svg2 = QStringLiteral(
-            "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'>"
-            "<rect width='120' height='120' fill='#e0533d'/>"
-            "<rect x='30' y='30' width='60' height='60' fill='#ffe08a'/></svg>");
+        const QString svg2 =
+            QStringLiteral("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'>"
+                           "<rect width='120' height='120' fill='#e0533d'/>"
+                           "<rect x='30' y='30' width='60' height='60' fill='#ffe08a'/></svg>");
         cb->setText(svg2);
         const bool t1b = triggerPaste(QStringLiteral("svg2"));
         QStringList pasted;
-        if (auto *film = w.findChild<FilmStrip *>()) {
+        if (auto *film = w.findChild<FilmStrip *>())
+        {
             for (int i = 0; i < film->count(); ++i)
                 pasted << film->item(i)->data(Qt::UserRole).toString();
         }
-        const bool okMulti = t1b && pasted.size() == 2 && pasted.at(0) != pasted.at(1)
-                && QFileInfo::exists(pasted.at(0)) && QFileInfo::exists(pasted.at(1))
-                && w.windowTitle().contains(QStringLiteral("2/2"));
-        out << (okMulti ? "paste multi ok" : "PASTE MULTI FAILED")
-            << " count=" << pasted.size()
-            << " names=" << (pasted.isEmpty() ? QString() : QFileInfo(pasted.first()).fileName()
-                             + QStringLiteral(",") + QFileInfo(pasted.last()).fileName())
+        const bool okMulti = t1b && pasted.size() == 2 && pasted.at(0) != pasted.at(1) &&
+                             QFileInfo::exists(pasted.at(0)) && QFileInfo::exists(pasted.at(1)) &&
+                             w.windowTitle().contains(QStringLiteral("2/2"));
+        out << (okMulti ? "paste multi ok" : "PASTE MULTI FAILED") << " count=" << pasted.size()
+            << " names="
+            << (pasted.isEmpty() ? QString()
+                                 : QFileInfo(pasted.first()).fileName() + QStringLiteral(",") +
+                                       QFileInfo(pasted.last()).fileName())
             << "\n";
         out.flush();
 
         // 点回第一张：内容要跟着换回蓝底白圆（而不是仍显示第二张）
-        if (auto *film = w.findChild<FilmStrip *>()) {
-            if (film->count() == 2) {
+        if (auto *film = w.findChild<FilmStrip *>())
+        {
+            if (film->count() == 2)
+            {
                 film->itemClicked(film->item(0));
                 for (int i = 0; i < 10; ++i)
                     app.processEvents();
                 const QImage img = cv ? cv->image() : QImage();
-                const bool okSwitch = !img.isNull() && w.windowTitle().contains(QStringLiteral("1/2"))
-                        && img.pixelColor(img.width() / 2, 4).blue() > 150;
+                const bool okSwitch = !img.isNull() &&
+                                      w.windowTitle().contains(QStringLiteral("1/2")) &&
+                                      img.pixelColor(img.width() / 2, 4).blue() > 150;
                 out << (okSwitch ? "paste switch ok" : "PASTE SWITCH FAILED")
                     << " title=" << w.windowTitle() << "\n";
                 out.flush();
@@ -896,8 +996,8 @@ int main(int argc, char **argv)
         shot.fill(QColor(0x33, 0x99, 0x66));
         cb->setImage(shot);
         const bool t2 = triggerPaste(QStringLiteral("image"));
-        const bool ok2 = t2 && cv && cv->hasImage()
-                && w.windowTitle().contains(QStringLiteral("剪贴板"));
+        const bool ok2 =
+            t2 && cv && cv->hasImage() && w.windowTitle().contains(QStringLiteral("剪贴板"));
         out << (ok2 ? "paste image ok" : "PASTE IMAGE FAILED") << "\n";
         out.flush();
         if (cv)
@@ -907,47 +1007,54 @@ int main(int argc, char **argv)
         // 被删除、缩略图条减一、自动跳到相邻图；全删完回到空状态后动作应禁用
         {
             QAction *actRemove = nullptr, *actReveal = nullptr;
-            for (QAction *a : w.findChildren<QAction *>()) {
+            for (QAction *a : w.findChildren<QAction *>())
+            {
                 if (a->text() == QStringLiteral("移除此临时图"))
                     actRemove = a;
                 else if (a->text() == QStringLiteral("在资源管理器中显示"))
                     actReveal = a;
             }
             QStringList paths;
-            if (auto *film = w.findChild<FilmStrip *>()) {
+            if (auto *film = w.findChild<FilmStrip *>())
+            {
                 for (int i = 0; i < film->count(); ++i)
                     paths << film->item(i)->data(Qt::UserRole).toString();
             }
             const QString pngPath = paths.value(paths.size() - 1); // 刚粘贴的位图
             const QString svg2Path = paths.value(1);
-            const bool enabledOnTemp = actRemove && actReveal && actRemove->isEnabled()
-                    && clipboard::isTempPath(pngPath);
+            const bool enabledOnTemp =
+                actRemove && actReveal && actRemove->isEnabled() && clipboard::isTempPath(pngPath);
 
             // 画布右键菜单截图：当前正是粘贴的临时图，菜单里应有「移除此临时图 Del」，
             // 用于回归「文字与快捷键叠字」问题（widenMenu 宽度补偿是否生效）
-            QTimer::singleShot(250, &w, [&app, &out, &outDir]() {
-                if (QWidget *pop = QApplication::activePopupWidget()) {
-                    const QImage im = pop->grab().toImage();
-                    im.save(QDir(outDir).filePath(QStringLiteral("ui_menu_canvas.png")));
-                    out << "menu canvas size=" << im.width() << "x" << im.height() << "\n";
-                    pop->close(); // 关掉菜单，让 showCanvasMenu 里的 exec 返回
-                }
-            });
+            QTimer::singleShot(
+                250, &w,
+                [&app, &out, &outDir]()
+                {
+                    if (QWidget *pop = QApplication::activePopupWidget())
+                    {
+                        const QImage im = pop->grab().toImage();
+                        im.save(QDir(outDir).filePath(QStringLiteral("ui_menu_canvas.png")));
+                        out << "menu canvas size=" << im.width() << "x" << im.height() << "\n";
+                        pop->close(); // 关掉菜单，让 showCanvasMenu 里的 exec 返回
+                    }
+                });
             {
                 const QPoint cpos = cv->rect().center();
-                QContextMenuEvent cev(QContextMenuEvent::Mouse, cpos,
-                                      cv->mapToGlobal(cpos));
+                QContextMenuEvent cev(QContextMenuEvent::Mouse, cpos, cv->mapToGlobal(cpos));
                 QApplication::sendEvent(cv, &cev);
                 for (int i = 0; i < 40; ++i)
                     app.processEvents();
             }
 
-            auto filmCount = [&w]() {
+            auto filmCount = [&w]()
+            {
                 if (auto *film = w.findChild<FilmStrip *>())
                     return film->count();
                 return 0;
             };
-            auto filmCurrent = [&w]() -> QString {
+            auto filmCurrent = [&w]() -> QString
+            {
                 if (auto *film = w.findChild<FilmStrip *>())
                     if (film->currentItem())
                         return film->currentItem()->data(Qt::UserRole).toString();
@@ -958,28 +1065,26 @@ int main(int argc, char **argv)
                 actRemove->trigger(); // 删位图（最后一张）→ 跳到 svg2，应显示 2/2
             for (int i = 0; i < 10; ++i)
                 app.processEvents();
-            const bool step1 = filmCount() == 2 && !QFileInfo::exists(pngPath)
-                    && w.windowTitle().contains(QStringLiteral("2/2"));
+            const bool step1 = filmCount() == 2 && !QFileInfo::exists(pngPath) &&
+                               w.windowTitle().contains(QStringLiteral("2/2"));
 
             if (actRemove)
                 actRemove->trigger(); // 删 svg2 → 剩 svg1，当前项应是它
             for (int i = 0; i < 10; ++i)
                 app.processEvents();
-            const bool step2 = filmCount() == 1 && !QFileInfo::exists(svg2Path)
-                    && filmCurrent() != svg2Path;
+            const bool step2 =
+                filmCount() == 1 && !QFileInfo::exists(svg2Path) && filmCurrent() != svg2Path;
 
             if (actRemove)
                 actRemove->trigger(); // 删最后一张 → 空状态，动作应禁用
             for (int i = 0; i < 10; ++i)
                 app.processEvents();
-            const bool step3 = filmCount() == 0 && !actRemove->isEnabled()
-                    && !cv->hasImage();
+            const bool step3 = filmCount() == 0 && !actRemove->isEnabled() && !cv->hasImage();
 
             const bool okRemove = enabledOnTemp && step1 && step2 && step3;
             out << (okRemove ? "remove temp ok" : "REMOVE TEMP FAILED")
-                << " enabled=" << enabledOnTemp
-                << " step1=" << step1 << " step2=" << step2 << " step3=" << step3
-                << "\n";
+                << " enabled=" << enabledOnTemp << " step1=" << step1 << " step2=" << step2
+                << " step3=" << step3 << "\n";
             out.flush();
         }
 
@@ -988,8 +1093,10 @@ int main(int argc, char **argv)
         const bool mmdOk = mermaid::canRender();
         out << "mermaid native=" << mmdOk << "\n";
         out.flush();
-        if (mmdOk) {
-            for (QAction *a : w.findChildren<QAction *>()) {
+        if (mmdOk)
+        {
+            for (QAction *a : w.findChildren<QAction *>())
+            {
                 if (a->text() == QStringLiteral("关闭"))
                     a->trigger();
             }
@@ -1000,26 +1107,29 @@ int main(int argc, char **argv)
             mermaidTimer.start();
             const bool t3 = triggerPaste(QStringLiteral("mermaid"));
             const qint64 firstMs = mermaidTimer.elapsed();
-            const bool ok3 = t3 && cv && cv->hasImage()
-                    && w.windowTitle().contains(QStringLiteral("Mermaid"));
-            out << (ok3 ? "paste mermaid ok" : "PASTE MERMAID FAILED")
-                << " first=" << firstMs << "ms\n";
+            const bool ok3 =
+                t3 && cv && cv->hasImage() && w.windowTitle().contains(QStringLiteral("Mermaid"));
+            out << (ok3 ? "paste mermaid ok" : "PASTE MERMAID FAILED") << " first=" << firstMs
+                << "ms\n";
             out.flush();
             if (cv)
                 w.grab().save(QDir(outDir).filePath(QStringLiteral("ui_paste_mermaid.png")));
 
             // 第二张 Mermaid（内容不同）：多图粘贴 + 常驻渲染器复用，应明显快于第一张
-            cb->setText(QStringLiteral("```mermaid\nsequenceDiagram\n  甲->>乙: 你好\n  乙-->>甲: 收到\n```"));
+            cb->setText(QStringLiteral(
+                "```mermaid\nsequenceDiagram\n  甲->>乙: 你好\n  乙-->>甲: 收到\n```"));
             mermaidTimer.restart();
             const bool t4 = triggerPaste(QStringLiteral("mermaid2"));
             const qint64 secondMs = mermaidTimer.elapsed();
-            const bool ok4 = t4 && cv && cv->hasImage()
-                    && w.windowTitle().contains(QStringLiteral("2/2"))
-                    && w.windowTitle().contains(QStringLiteral("sequenceDiagram"));
+            const bool ok4 = t4 && cv && cv->hasImage() &&
+                             w.windowTitle().contains(QStringLiteral("2/2")) &&
+                             w.windowTitle().contains(QStringLiteral("sequenceDiagram"));
             out << (ok4 ? "paste mermaid reuse ok" : "PASTE MERMAID REUSE FAILED")
                 << " second=" << secondMs << "ms\n";
             out.flush();
-        } else {
+        }
+        else
+        {
             out << "paste mermaid skipped (no mmdc)\n";
             out.flush();
         }
@@ -1028,7 +1138,8 @@ int main(int argc, char **argv)
     // 托盘常驻：点叉只藏窗口、托盘图标仍在、能从托盘菜单叫回来。
     // 离屏平台没有系统托盘，这段会跳过（真实桌面用 QT_QPA_PLATFORM=windows 跑）
     bool trayRan = false;
-    if (QSystemTrayIcon::isSystemTrayAvailable()) {
+    if (QSystemTrayIcon::isSystemTrayAvailable())
+    {
         auto *tray = w.findChild<QSystemTrayIcon *>();
         const bool trayVisible = tray && tray->isVisible();
 
@@ -1046,28 +1157,38 @@ int main(int argc, char **argv)
         // 程序主动收掉，见 setupTray），改为右键时手动 popup——测试直接按
         // 「含『彻底退出』的菜单」找它，触发里面的动作验证行为
         QMenu *trayMenu = nullptr;
-        if (tray) {
-            for (QMenu *m : w.findChildren<QMenu *>()) {
+        if (tray)
+        {
+            for (QMenu *m : w.findChildren<QMenu *>())
+            {
                 bool hasQuit = false;
                 for (QAction *a : m->actions())
                     if (a->text() == QStringLiteral("彻底退出"))
                         hasQuit = true;
-                if (hasQuit) {
+                if (hasQuit)
+                {
                     trayMenu = m;
                     break;
                 }
             }
         }
-        if (tray && trayMenu) {
+        if (tray && trayMenu)
+        {
             QAction *quitAct = nullptr;
-            for (QAction *a : trayMenu->actions()) {
-                if (a->text() == QStringLiteral("显示主窗口")) {
+            for (QAction *a : trayMenu->actions())
+            {
+                if (a->text() == QStringLiteral("显示主窗口"))
+                {
                     hasShowItem = true;
                     a->trigger();
-                } else if (a->text() == QStringLiteral("彻底退出")) {
+                }
+                else if (a->text() == QStringLiteral("彻底退出"))
+                {
                     hasQuitItem = true;
                     quitAct = a;
-                } else if (a->text() == QStringLiteral("关闭按钮收进托盘")) {
+                }
+                else if (a->text() == QStringLiteral("关闭按钮收进托盘"))
+                {
                     closeToTrayChecked = a->isChecked();
                 }
             }
@@ -1078,22 +1199,25 @@ int main(int argc, char **argv)
                 w.grab().save(QDir(outDir).filePath(QStringLiteral("ui_tray_restored.png")));
 
             // 「彻底退出」要能真的把窗口关掉（而不是又藏回托盘）
-            if (quitAct) {
+            if (quitAct)
+            {
                 quitAct->trigger();
                 for (int i = 0; i < 5; ++i)
                     app.processEvents();
                 quitWorks = !w.isVisible() && !tray->isVisible();
             }
         }
-        const bool ok5 = trayVisible && hidden && restored && hasShowItem && hasQuitItem
-                && closeToTrayChecked && quitWorks;
-        out << (ok5 ? "tray hide/restore/quit ok" : "TRAY FAILED")
-            << " tray=" << trayVisible << " hidden=" << hidden << " restored=" << restored
-            << " menuitems=" << hasShowItem << "/" << hasQuitItem
-            << " checked=" << closeToTrayChecked << " quit=" << quitWorks << "\n";
+        const bool ok5 = trayVisible && hidden && restored && hasShowItem && hasQuitItem &&
+                         closeToTrayChecked && quitWorks;
+        out << (ok5 ? "tray hide/restore/quit ok" : "TRAY FAILED") << " tray=" << trayVisible
+            << " hidden=" << hidden << " restored=" << restored << " menuitems=" << hasShowItem
+            << "/" << hasQuitItem << " checked=" << closeToTrayChecked << " quit=" << quitWorks
+            << "\n";
         out.flush();
         trayRan = true;
-    } else {
+    }
+    else
+    {
         out << "tray skipped (no system tray on this platform)\n";
         out.flush();
     }
@@ -1104,7 +1228,8 @@ int main(int argc, char **argv)
         for (QAction *a : w.findChildren<QAction *>())
             if (a->text() == QStringLiteral("局域网传图…"))
                 lan = a;
-        if (lan) {
+        if (lan)
+        {
             lan->trigger();
             for (int i = 0; i < 15; ++i)
                 app.processEvents();
@@ -1112,12 +1237,12 @@ int main(int argc, char **argv)
             for (QWidget *tl : QApplication::topLevelWidgets())
                 if ((dlg = qobject_cast<LanTransferDialog *>(tl)) != nullptr)
                     break;
-            const bool okLan = dlg != nullptr
-                    && dlg->findChild<QAbstractButton *>()
-                           != nullptr; // 顶部「允许接收」开关存在
+            const bool okLan = dlg != nullptr && dlg->findChild<QAbstractButton *>() !=
+                                                     nullptr; // 顶部「允许接收」开关存在
             out << (okLan ? "lan panel ok" : "LAN PANEL FAILED") << "\n";
             out.flush();
-            if (dlg) {
+            if (dlg)
+            {
                 dlg->grab().save(QDir(outDir).filePath(QStringLiteral("ui_lan_dialog.png")));
                 dlg->close();
                 for (int i = 0; i < 10; ++i)
@@ -1132,7 +1257,8 @@ int main(int argc, char **argv)
         for (QAction *a : w.findChildren<QAction *>())
             if (a->text() == QStringLiteral("二进制查看…"))
                 hexAct = a;
-        if (hexAct && hexAct->isEnabled()) {
+        if (hexAct && hexAct->isEnabled())
+        {
             hexAct->trigger();
             for (int i = 0; i < 15; ++i)
                 app.processEvents();
@@ -1144,11 +1270,13 @@ int main(int argc, char **argv)
             bool uiOk = false;
             QString uiDetail;
             qint64 hexSize = 0;
-            if (dlg) {
+            if (dlg)
+            {
                 // 后台解析线程完成后结构树根节点才有内容（未知格式也有根节点）
                 const auto trees = dlg->findChildren<QTreeWidget *>();
                 HexView *hex = dlg->findChild<HexView *>();
-                for (int i = 0; i < 200 && !parsed; ++i) {
+                for (int i = 0; i < 200 && !parsed; ++i)
+                {
                     app.processEvents();
                     QThread::msleep(10);
                     for (QTreeWidget *t : trees)
@@ -1162,14 +1290,14 @@ int main(int argc, char **argv)
                 // 且三个勾选分别对应结构 / 载荷 / 异常三类
                 auto *group = dlg->findChild<QFrame *>(QStringLiteral("hexFilterGroup"));
                 const QList<QCheckBox *> boxes =
-                        group ? group->findChildren<QCheckBox *>() : QList<QCheckBox *>();
+                    group ? group->findChildren<QCheckBox *>() : QList<QCheckBox *>();
                 bool grouped = boxes.size() == 3;
                 QStringList boxText;
                 for (QCheckBox *b : boxes)
                     boxText << b->text();
-                grouped = grouped && boxText == QStringList({ QStringLiteral("结构"),
-                                                              QStringLiteral("载荷"),
-                                                              QStringLiteral("异常") });
+                grouped = grouped &&
+                          boxText == QStringList({QStringLiteral("结构"), QStringLiteral("载荷"),
+                                                  QStringLiteral("异常")});
                 bool hasPrevBtn = false;
                 for (QPushButton *b : dlg->findChildren<QPushButton *>())
                     if (b->text() == QStringLiteral("上一个"))
@@ -1178,8 +1306,10 @@ int main(int argc, char **argv)
                 // 载荷区间不能从文件头算起：曾经有一条 offset=0 的汇总区间，
                 // 只勾「载荷」时整段数据都被涂成绿色
                 bool hasPayload = false, payloadAtZero = false;
-                if (hex) {
-                    for (const HexView::Range &rg : hex->highlights()) {
+                if (hex)
+                {
+                    for (const HexView::Range &rg : hex->highlights())
+                    {
                         if (rg.cls != 1)
                             continue;
                         hasPayload = true;
@@ -1189,7 +1319,8 @@ int main(int argc, char **argv)
                 }
                 // 只勾「载荷」→ 过滤掩码应该正好是 2（三个勾选各自独立）
                 int maskPayloadOnly = -1;
-                if (boxes.size() == 3) {
+                if (boxes.size() == 3)
+                {
                     boxes.at(0)->setChecked(false);
                     boxes.at(1)->setChecked(true);
                     boxes.at(2)->setChecked(false);
@@ -1203,19 +1334,23 @@ int main(int argc, char **argv)
                 }
                 uiOk = grouped && hasPrevBtn && !payloadAtZero && maskPayloadOnly == 2;
                 uiDetail = QStringLiteral("group=%1 prev=%2 payload=%3 zero=%4 mask=%5")
-                                   .arg(grouped).arg(hasPrevBtn).arg(hasPayload)
-                                   .arg(payloadAtZero).arg(maskPayloadOnly);
+                               .arg(grouped)
+                               .arg(hasPrevBtn)
+                               .arg(hasPayload)
+                               .arg(payloadAtZero)
+                               .arg(maskPayloadOnly);
                 dlg->grab().save(QDir(outDir).filePath(QStringLiteral("binview_dialog.png")));
                 dlg->close();
                 for (int i = 0; i < 10; ++i)
                     app.processEvents();
             }
             const bool okHex = dlg != nullptr && parsed && hexSize > 0 && uiOk;
-            out << (okHex ? "binview dialog ok" : "BINVIEW FAILED")
-                << " parsed=" << parsed << " size=" << hexSize
-                << " ui=" << (uiOk ? 1 : 0) << " " << uiDetail << "\n";
+            out << (okHex ? "binview dialog ok" : "BINVIEW FAILED") << " parsed=" << parsed
+                << " size=" << hexSize << " ui=" << (uiOk ? 1 : 0) << " " << uiDetail << "\n";
             out.flush();
-        } else {
+        }
+        else
+        {
             out << "binview skipped (no action or no file)\n";
             out.flush();
         }
@@ -1227,7 +1362,8 @@ int main(int argc, char **argv)
             dlg->show();
             bool parsed = false;
             const auto trees = dlg->findChildren<QTreeWidget *>();
-            for (int i = 0; i < 200 && !parsed; ++i) {
+            for (int i = 0; i < 200 && !parsed; ++i)
+            {
                 app.processEvents();
                 QThread::msleep(10);
                 for (QTreeWidget *t : trees)
@@ -1246,30 +1382,37 @@ int main(int argc, char **argv)
         {
             QFile f(image);
             qint64 sosOff = -1;
-            if (f.open(QIODevice::ReadOnly)) {
+            if (f.open(QIODevice::ReadOnly))
+            {
                 const QByteArray all = f.readAll();
                 if (all.startsWith(QByteArray("\xff\xd8", 2)))
                     sosOff = all.indexOf(QByteArray("\xff\xda", 2));
             }
             bool growOk = false;
             QString growDetail;
-            if (sosOff < 0) {
+            if (sosOff < 0)
+            {
                 out << "binview jpeg payload skipped (not jpeg)\n";
                 out.flush();
-            } else {
+            }
+            else
+            {
                 auto *dlg = new BinViewerDialog(image, nullptr);
                 dlg->resize(1200, 780);
                 dlg->show();
                 HexView *hex = dlg->findChild<HexView *>();
                 bool ready = false;
-                for (int i = 0; i < 300 && !ready; ++i) {
+                for (int i = 0; i < 300 && !ready; ++i)
+                {
                     app.processEvents();
                     QThread::msleep(10);
                     ready = hex && hex->fileSize() > 0 && !hex->highlights().isEmpty();
                 }
                 bool fromSos = false, atZero = false;
-                if (hex) {
-                    for (const HexView::Range &rg : hex->highlights()) {
+                if (hex)
+                {
+                    for (const HexView::Range &rg : hex->highlights())
+                    {
                         if (rg.cls != 1)
                             continue;
                         if (rg.start == 0)
@@ -1286,16 +1429,17 @@ int main(int argc, char **argv)
                 dlg->resize(dlg->width() + 260, dlg->height() + 180);
                 for (int i = 0; i < 8; ++i)
                     app.processEvents();
-                const bool grewW = hex && tabs && hex->width() > hex0.width() + 150
-                        && tabs->width() > tabs0.width() + 60;
+                const bool grewW = hex && tabs && hex->width() > hex0.width() + 150 &&
+                                   tabs->width() > tabs0.width() + 60;
                 const bool grewH = hex && hex->height() > hex0.height() + 120;
                 growOk = grewW && grewH;
                 growDetail = QStringLiteral("hex %1x%2→%3x%4 tabs %5→%6")
-                                     .arg(hex0.width()).arg(hex0.height())
-                                     .arg(hex ? hex->width() : -1)
-                                     .arg(hex ? hex->height() : -1)
-                                     .arg(tabs0.width())
-                                     .arg(tabs ? tabs->width() : -1);
+                                 .arg(hex0.width())
+                                 .arg(hex0.height())
+                                 .arg(hex ? hex->width() : -1)
+                                 .arg(hex ? hex->height() : -1)
+                                 .arg(tabs0.width())
+                                 .arg(tabs ? tabs->width() : -1);
                 // 拉伸后的样子留一张评审图（左右两栏都该变宽）
                 dlg->grab().save(QDir(outDir).filePath(QStringLiteral("binview_resized.png")));
                 dlg->resize(1200, 780);
@@ -1304,19 +1448,23 @@ int main(int argc, char **argv)
 
                 // 搜索：下一个 / 上一个 要能来回定位（FF DB 在 JPEG 里有多处）
                 QLineEdit *searchEdit = nullptr;
-                for (QLineEdit *e : dlg->findChildren<QLineEdit *>()) {
+                for (QLineEdit *e : dlg->findChildren<QLineEdit *>())
+                {
                     if (e->placeholderText().contains(QStringLiteral("搜索")))
                         searchEdit = e;
                 }
                 QPushButton *nextBtn = nullptr, *prevBtn = nullptr;
-                for (QPushButton *b : dlg->findChildren<QPushButton *>()) {
+                for (QPushButton *b : dlg->findChildren<QPushButton *>())
+                {
                     if (b->text() == QStringLiteral("下一个"))
                         nextBtn = b;
                     if (b->text() == QStringLiteral("上一个"))
                         prevBtn = b;
                 }
-                auto waitSearch = [&](qint64 from) -> qint64 {
-                    for (int i = 0; i < 300; ++i) {
+                auto waitSearch = [&](qint64 from) -> qint64
+                {
+                    for (int i = 0; i < 300; ++i)
+                    {
                         app.processEvents();
                         QThread::msleep(5);
                         if (hex && hex->selectionStart() != from)
@@ -1326,7 +1474,8 @@ int main(int argc, char **argv)
                 };
                 bool findOk = false;
                 qint64 hit1 = -1, hit2 = -1, back = -1;
-                if (searchEdit && nextBtn && prevBtn && hex) {
+                if (searchEdit && nextBtn && prevBtn && hex)
+                {
                     searchEdit->setText(QStringLiteral("FF DB"));
                     hex->gotoOffset(0);
                     nextBtn->click();
@@ -1341,8 +1490,11 @@ int main(int argc, char **argv)
                 const int hmax = hex ? hex->horizontalScrollBar()->maximum() : -1;
                 const bool noHScroll = hmax == 0;
                 growDetail += QStringLiteral(" find=%1(%2,%3,%4) hscroll=%5")
-                                      .arg(findOk).arg(hit1).arg(hit2).arg(back)
-                                      .arg(hmax);
+                                  .arg(findOk)
+                                  .arg(hit1)
+                                  .arg(hit2)
+                                  .arg(back)
+                                  .arg(hmax);
 
                 // 压到最小尺寸：顶部按钮必须全部留在容器内（曾经搜索行比容器宽，
                 // 「一键诊断」被顶出右边缘）
@@ -1355,11 +1507,12 @@ int main(int argc, char **argv)
                         app.processEvents();
                     int outside = 0;
                     const QRect box = dlg->rect();
-                    for (QWidget *c : dlg->findChildren<QWidget *>()) {
+                    for (QWidget *c : dlg->findChildren<QWidget *>())
+                    {
                         if (!c->isVisible() || c->parentWidget() == dlg)
                             continue;
-                        if (!qobject_cast<QPushButton *>(c) && !qobject_cast<QComboBox *>(c)
-                            && !qobject_cast<QLineEdit *>(c))
+                        if (!qobject_cast<QPushButton *>(c) && !qobject_cast<QComboBox *>(c) &&
+                            !qobject_cast<QLineEdit *>(c))
                             continue;
                         const QRect g(c->mapTo(dlg, QPoint(0, 0)), c->size());
                         if (!box.contains(g))
@@ -1367,11 +1520,11 @@ int main(int argc, char **argv)
                     }
                     fitOk = outside == 0;
                     fitDetail = QStringLiteral("outside=%1").arg(outside);
-                    dlg->grab().save(
-                            QDir(outDir).filePath(QStringLiteral("binview_narrow.png")));
+                    dlg->grab().save(QDir(outDir).filePath(QStringLiteral("binview_narrow.png")));
                 }
                 // 概览条：灰底只铺在中间的色条上，两端的刻度文字落在外面
-                if (auto *ov = dlg->findChild<QWidget *>(QStringLiteral("hexOverview"))) {
+                if (auto *ov = dlg->findChild<QWidget *>(QStringLiteral("hexOverview")))
+                {
                     const QImage img = ov->grab().toImage();
                     // 灰底只出现在中段色条上：两端（刻度文字区）不能是 surfaceAlt，
                     // 拉满整宽时（旧实现）左右两端也会被涂成 surfaceAlt
@@ -1380,20 +1533,21 @@ int main(int argc, char **argv)
                     const QColor mid = img.pixelColor(img.width() / 2, 4);
                     const QColor l = img.pixelColor(2, 4);
                     const QColor r = img.pixelColor(img.width() - 3, 4);
-                    barOk = l.rgb() == r.rgb()
-                            && l.rgb() != theme::tokens().surfaceAlt.rgb()
-                            && mid.rgb() != l.rgb();
+                    barOk = l.rgb() == r.rgb() && l.rgb() != theme::tokens().surfaceAlt.rgb() &&
+                            mid.rgb() != l.rgb();
                     fitDetail += QStringLiteral(" bar=%1(mid=%2 l=%3 r=%4)")
-                                         .arg(barOk)
-                                         .arg(mid.name(), l.name(), r.name());
+                                     .arg(barOk)
+                                     .arg(mid.name(), l.name(), r.name());
                 }
                 dlg->resize(1200, 780);
                 for (int i = 0; i < 6; ++i)
                     app.processEvents();
 
                 // 只勾「载荷」留一张图：文件头那几行不该被染色
-                for (QCheckBox *b : dlg->findChildren<QCheckBox *>()) {
-                    if (b->parent() && b->parent()->objectName() == QStringLiteral("hexFilterGroup"))
+                for (QCheckBox *b : dlg->findChildren<QCheckBox *>())
+                {
+                    if (b->parent() &&
+                        b->parent()->objectName() == QStringLiteral("hexFilterGroup"))
                         b->setChecked(b->text() == QStringLiteral("载荷"));
                 }
                 for (int i = 0; i < 6; ++i)
@@ -1402,11 +1556,10 @@ int main(int argc, char **argv)
                 dlg->close();
                 delete dlg;
                 out << ((fromSos && !atZero && growOk && findOk) ? "binview jpeg payload ok"
-                                                                : "BINVIEW JPEG PAYLOAD FAILED")
+                                                                 : "BINVIEW JPEG PAYLOAD FAILED")
                     << " sos=0x" << QString::number(sosOff, 16) << " fromSos=" << fromSos
                     << " atZero=" << atZero << " grow=" << growOk << " " << growDetail
-                    << " fit=" << fitOk << " " << fitDetail
-                    << "\n";
+                    << " fit=" << fitOk << " " << fitDetail << "\n";
                 out.flush();
             }
         }
@@ -1424,7 +1577,8 @@ int main(int argc, char **argv)
             bool parsed = false;
             // 等首轮解析（识别为 nv12 裸流，提示参数）
             const auto trees = dlg->findChildren<QTreeWidget *>();
-            for (int i = 0; i < 200; ++i) {
+            for (int i = 0; i < 200; ++i)
+            {
                 app.processEvents();
                 QThread::msleep(10);
                 bool any = false;
@@ -1434,20 +1588,22 @@ int main(int argc, char **argv)
                 if (any)
                     break;
             }
-            if (spins.size() >= 4) {
+            if (spins.size() >= 4)
+            {
                 // 宽 2 高 2 stride 2 帧 2 → 每帧 6B，文件 17B → 尾部多 5B 诊断
                 spins.at(0)->setValue(2);
                 spins.at(1)->setValue(2);
                 spins.at(3)->setValue(2);
                 spins.at(2)->setValue(2);
-                for (int i = 0; i < 200 && !parsed; ++i) {
+                for (int i = 0; i < 200 && !parsed; ++i)
+                {
                     app.processEvents();
                     QThread::msleep(10);
                     for (QTreeWidget *t : trees)
                         for (int r = 0; r < t->topLevelItemCount(); ++r)
                             for (int k = 0; k < t->topLevelItem(r)->childCount(); ++k)
                                 if (t->topLevelItem(r)->child(k)->text(0).contains(
-                                            QStringLiteral("帧 #")))
+                                        QStringLiteral("帧 #")))
                                     parsed = true;
                 }
             }
@@ -1455,8 +1611,8 @@ int main(int argc, char **argv)
             dlg->close();
             delete dlg;
             QFile::remove(nv12Path);
-            out << (parsed ? "binview nv12 ok" : "BINVIEW NV12 FAILED")
-                << " spins=" << spins.size() << "\n";
+            out << (parsed ? "binview nv12 ok" : "BINVIEW NV12 FAILED") << " spins=" << spins.size()
+                << "\n";
             out.flush();
         }
     }
@@ -1482,85 +1638,81 @@ int main(int argc, char **argv)
             labels << QStringLiteral("打开") << QStringLiteral("上一张")
                    << QStringLiteral("逆时针旋转") << QStringLiteral("取色器")
                    << QStringLiteral("二进制查看") << QStringLiteral("局域网传图");
-            cats2 << QStringLiteral("文件") << QStringLiteral("查看")
-                  << QStringLiteral("图像") << QStringLiteral("工具")
-                  << QStringLiteral("工具") << QStringLiteral("工具");
+            cats2 << QStringLiteral("文件") << QStringLiteral("查看") << QStringLiteral("图像")
+                  << QStringLiteral("工具") << QStringLiteral("工具") << QStringLiteral("工具");
             dlg.setToolbarButtons(ids, labels, cats2);
             auto *pages = dlg.findChild<QStackedWidget *>(QStringLiteral("settingsPages"));
-            QList<QToolButton *> nav = dlg.findChildren<QToolButton *>(
-                    QStringLiteral("settingsNavBtn"));
+            QList<QToolButton *> nav =
+                dlg.findChildren<QToolButton *>(QStringLiteral("settingsNavBtn"));
             // 导航顺序按基础重要性：外观与窗口 → 文件关联 → 大模型 → 图片 URL（放最后）
-            navOrder = nav.size() == 4
-                    && nav.at(0)->text() == QStringLiteral("外观与窗口")
-                    && nav.at(1)->text() == QStringLiteral("文件关联")
-                    && nav.at(2)->text() == QStringLiteral("大模型")
-                    && nav.at(3)->text() == QStringLiteral("图片 URL");
+            navOrder = nav.size() == 4 && nav.at(0)->text() == QStringLiteral("外观与窗口") &&
+                       nav.at(1)->text() == QStringLiteral("文件关联") &&
+                       nav.at(2)->text() == QStringLiteral("大模型") &&
+                       nav.at(3)->text() == QStringLiteral("图片 URL");
             // 打开设置默认停在「外观与窗口」（首位）
-            defaultValuePage = pages && pages->currentIndex() == 0
-                    && nav.size() == 4 && nav.at(0)->isChecked();
+            defaultValuePage =
+                pages && pages->currentIndex() == 0 && nav.size() == 4 && nav.at(0)->isChecked();
             // 条目是紧凑横排：小图标在左、文字在右、行高接近工具栏密度，
             // 导航栏自身也不再占掉一大块宽度
             auto *navFrame = dlg.findChild<QFrame *>(QStringLiteral("settingsNav"));
-            navCompact = nav.size() == 4 && navFrame != nullptr
-                    && navFrame->width() <= 160
-                    && nav.at(0)->toolButtonStyle() == Qt::ToolButtonTextBesideIcon
-                    && nav.at(0)->iconSize().width() <= 18
-                    && nav.at(0)->minimumHeight() <= 36
-                    && !nav.at(0)->icon().isNull();
+            navCompact = nav.size() == 4 && navFrame != nullptr && navFrame->width() <= 160 &&
+                         nav.at(0)->toolButtonStyle() == Qt::ToolButtonTextBesideIcon &&
+                         nav.at(0)->iconSize().width() <= 18 && nav.at(0)->minimumHeight() <= 36 &&
+                         !nav.at(0)->icon().isNull();
 
             // AI 浮层宽 / 高可调：滑杆改了立即落盘，卡片据此重排
             QSlider *wSlider = dlg.findChild<QSlider *>(QStringLiteral("settingsCardWidth"));
             QSlider *hSlider = dlg.findChild<QSlider *>(QStringLiteral("settingsCardHeight"));
             cardSizeUi = wSlider != nullptr && hSlider != nullptr;
-            if (cardSizeUi) {
+            if (cardSizeUi)
+            {
                 const int oldW = aicard::preferredWidth();
                 const int oldH = aicard::preferredHeightPct();
                 wSlider->setValue(500);
                 hSlider->setValue(74);
-                cardSizeSaved = aicard::preferredWidth() == 500
-                        && aicard::preferredHeightPct() == 74;
+                cardSizeSaved =
+                    aicard::preferredWidth() == 500 && aicard::preferredHeightPct() == 74;
                 // 滑杆也放回去，后面的截图与真实默认值一致
                 wSlider->setValue(oldW);
                 hSlider->setValue(oldH);
             }
 
             // 滚轮防误触：下拉框 / 滑杆上的滚轮要滚页面，不能改值
-            auto *themeCombo = dlg.findChild<QComboBox *>(
-                    QStringLiteral("settingsThemeCombo"));
+            auto *themeCombo = dlg.findChild<QComboBox *>(QStringLiteral("settingsThemeCombo"));
             // 缩小窗口，让外观页真的出现滚动条（否则"滚轮滚页面"无从验证）
             dlg.resize(820, 470);
             for (int i = 0; i < 6; ++i)
                 app.processEvents();
             QScrollArea *pageScroll = nullptr;
-            for (QScrollArea *sa : dlg.findChildren<QScrollArea *>(
-                         QStringLiteral("settingsScroll"))) {
-                if (sa->isVisible()) {
+            for (QScrollArea *sa :
+                 dlg.findChildren<QScrollArea *>(QStringLiteral("settingsScroll")))
+            {
+                if (sa->isVisible())
+                {
                     pageScroll = sa;
                     break;
                 }
             }
-            if (themeCombo && wSlider && pageScroll) {
+            if (themeCombo && wSlider && pageScroll)
+            {
                 QScrollBar *vsb = pageScroll->verticalScrollBar();
                 wheelScrollable = vsb->maximum() > 0;
                 vsb->setValue(0);
                 const int idx0 = themeCombo->currentIndex();
                 const int w0 = wSlider->value();
-                QWheelEvent wheelCombo(QPointF(10, 10),
-                                       QPointF(themeCombo->mapToGlobal(QPoint(10, 10))),
-                                       QPoint(), QPoint(0, -120), Qt::NoButton,
-                                       Qt::NoModifier, Qt::NoScrollPhase, false);
+                QWheelEvent wheelCombo(
+                    QPointF(10, 10), QPointF(themeCombo->mapToGlobal(QPoint(10, 10))), QPoint(),
+                    QPoint(0, -120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
                 QApplication::sendEvent(themeCombo, &wheelCombo);
                 const bool comboKept = themeCombo->currentIndex() == idx0;
-                QWheelEvent wheelSlider(QPointF(10, 10),
-                                        QPointF(wSlider->mapToGlobal(QPoint(10, 10))),
-                                        QPoint(), QPoint(0, -120), Qt::NoButton,
-                                        Qt::NoModifier, Qt::NoScrollPhase, false);
+                QWheelEvent wheelSlider(
+                    QPointF(10, 10), QPointF(wSlider->mapToGlobal(QPoint(10, 10))), QPoint(),
+                    QPoint(0, -120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
                 QApplication::sendEvent(wSlider, &wheelSlider);
                 const bool sliderKept = wSlider->value() == w0;
                 for (int i = 0; i < 4; ++i)
                     app.processEvents();
-                wheelSafe = comboKept && sliderKept && wheelScrollable
-                        && vsb->value() > 0;
+                wheelSafe = comboKept && sliderKept && wheelScrollable && vsb->value() > 0;
                 vsb->setValue(0);
             }
             dlg.resize(880, 640); // 还原，后面的截图用标准尺寸
@@ -1570,12 +1722,12 @@ int main(int argc, char **argv)
             // AI 工作台现在是右侧 Dock 的第三个 Tab；浮层卡挂在画布上
             AiPanel *ai = w.findChild<AiPanel *>();
             auto *dockTabs = w.findChild<QTabWidget *>(QStringLiteral("dockTabs"));
-            const bool aiOk = ai != nullptr && dockTabs != nullptr
-                    && dockTabs->indexOf(ai) >= 0
-                    && w.findChild<AiResultCard *>() != nullptr;
+            const bool aiOk = ai != nullptr && dockTabs != nullptr && dockTabs->indexOf(ai) >= 0 &&
+                              w.findChild<AiResultCard *>() != nullptr;
             // 工具栏自定义：按分类分组的勾选框（带 tbId 属性）
             int tbBoxes = 0;
-            for (QCheckBox *b : dlg.findChildren<QCheckBox *>()) {
+            for (QCheckBox *b : dlg.findChildren<QCheckBox *>())
+            {
                 if (!b->property("tbId").toString().isEmpty())
                     ++tbBoxes;
             }
@@ -1586,12 +1738,16 @@ int main(int argc, char **argv)
             int extCount = 0;
             int groupCount = 0;
             QStringList broken;
-            for (QCheckBox *b : dlg.findChildren<QCheckBox *>()) {
-                if (!b->property("ext").toString().isEmpty()) {
+            for (QCheckBox *b : dlg.findChildren<QCheckBox *>())
+            {
+                if (!b->property("ext").toString().isEmpty())
+                {
                     ++extCount;
                     if (b->text().size() <= 1)
                         broken << b->text();
-                } else if (b->isTristate()) {
+                }
+                else if (b->isTristate())
+                {
                     ++groupCount;
                 }
             }
@@ -1616,29 +1772,35 @@ int main(int argc, char **argv)
                 auto *pub = dlg.findChild<QLineEdit *>(QStringLiteral("settingsUrlPublicBase"));
                 auto *strip = dlg.findChild<QCheckBox *>(QStringLiteral("settingsUrlStripExif"));
                 auto *remember = dlg.findChild<QCheckBox *>(QStringLiteral("settingsUrlRemember"));
-                auto *regenKeep = dlg.findChild<QRadioButton *>(QStringLiteral("settingsUrlRegenKeep"));
-                auto *copyMd = dlg.findChild<QRadioButton *>(QStringLiteral("settingsUrlCopyMarkdown"));
+                auto *regenKeep =
+                    dlg.findChild<QRadioButton *>(QStringLiteral("settingsUrlRegenKeep"));
+                auto *copyMd =
+                    dlg.findChild<QRadioButton *>(QStringLiteral("settingsUrlCopyMarkdown"));
                 auto *clearBtn = dlg.findChild<QPushButton *>(QStringLiteral("settingsUrlClear"));
                 auto *statusLbl = dlg.findChild<QLabel *>(QStringLiteral("urlShareServerStatus"));
-                urlPageUi = expiry && maxSz && port && pub && strip && remember && regenKeep
-                        && copyMd && clearBtn && statusLbl
-                        && expiry->count() == 3 && maxSz->count() == 4
-                        && port->minimum() >= 1024 && port->maximum() <= 65535;
-                if (urlPageUi) {
+                urlPageUi = expiry && maxSz && port && pub && strip && remember && regenKeep &&
+                            copyMd && clearBtn && statusLbl && expiry->count() == 3 &&
+                            maxSz->count() == 4 && port->minimum() >= 1024 &&
+                            port->maximum() <= 65535;
+                if (urlPageUi)
+                {
                     const urlshare::Settings before = urlshare::loadSettings();
                     QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
                     expiry->setCurrentIndex(qMax(0, expiry->findData(168)));
                     for (int i = 0; i < 4; ++i)
                         app.processEvents();
-                    const bool expSaved = st.value(QStringLiteral("urlshare/expiryHours")).toInt() == 168;
+                    const bool expSaved =
+                        st.value(QStringLiteral("urlshare/expiryHours")).toInt() == 168;
                     const bool stripBefore = strip->isChecked();
                     strip->setChecked(!stripBefore);
-                    const bool stripSaved = st.value(QStringLiteral("urlshare/stripExif")).toBool()
-                            == strip->isChecked();
+                    const bool stripSaved =
+                        st.value(QStringLiteral("urlshare/stripExif")).toBool() ==
+                        strip->isChecked();
                     pub->setText(QStringLiteral("http://192.168.1.50:49300/"));
                     emit pub->editingFinished();
-                    const bool baseSaved = st.value(QStringLiteral("urlshare/publicBase")).toString()
-                            == QStringLiteral("http://192.168.1.50:49300");
+                    const bool baseSaved =
+                        st.value(QStringLiteral("urlshare/publicBase")).toString() ==
+                        QStringLiteral("http://192.168.1.50:49300");
                     // 还原控件（信号会写回旧值），再按原始键值还原 QSettings（含未设置过的键）
                     {
                         const QSignalBlocker b1(expiry);
@@ -1651,20 +1813,21 @@ int main(int argc, char **argv)
                     urlshare::saveSettings(before);
                     restoreUrlSettings();
                     urlshare::ShareService::instance().reloadConfig();
-                    urlPageSaved = expSaved && stripSaved && baseSaved
-                            && before.expiryHours != 168;
+                    urlPageSaved = expSaved && stripSaved && baseSaved && before.expiryHours != 168;
                     for (int i = 0; i < 4; ++i)
                         app.processEvents();
                 }
                 dlg.grab().save(QDir(outDir).filePath(QStringLiteral("ui_settings_url.png")));
-                for (QScrollArea *sa : dlg.findChildren<QScrollArea *>(
-                             QStringLiteral("settingsScroll"))) {
-                    if (sa->isVisible()) {
+                for (QScrollArea *sa :
+                     dlg.findChildren<QScrollArea *>(QStringLiteral("settingsScroll")))
+                {
+                    if (sa->isVisible())
+                    {
                         sa->verticalScrollBar()->setValue(sa->verticalScrollBar()->maximum());
                         for (int i = 0; i < 6; ++i)
                             app.processEvents();
-                        dlg.grab().save(QDir(outDir).filePath(
-                                QStringLiteral("ui_settings_url_bottom.png")));
+                        dlg.grab().save(
+                            QDir(outDir).filePath(QStringLiteral("ui_settings_url_bottom.png")));
                         sa->verticalScrollBar()->setValue(0);
                         break;
                     }
@@ -1677,31 +1840,36 @@ int main(int argc, char **argv)
                 QCheckBox *proxyBox = nullptr;
                 QCheckBox *trustBox = nullptr;
                 QLabel *tlsLbl = nullptr;
-                for (QCheckBox *b : dlg.findChildren<QCheckBox *>()) {
+                for (QCheckBox *b : dlg.findChildren<QCheckBox *>())
+                {
                     if (b->text().contains(QStringLiteral("遵循系统代理")))
                         proxyBox = b;
                     if (b->text().contains(QStringLiteral("信任自签名证书")))
                         trustBox = b;
                 }
-                for (QLabel *l : dlg.findChildren<QLabel *>()) {
-                    if (l->text().startsWith(QStringLiteral("HTTPS 可用"))
-                        || l->text().contains(QStringLiteral("缺少 OpenSSL")))
+                for (QLabel *l : dlg.findChildren<QLabel *>())
+                {
+                    if (l->text().startsWith(QStringLiteral("HTTPS 可用")) ||
+                        l->text().contains(QStringLiteral("缺少 OpenSSL")))
                         tlsLbl = l;
                 }
                 bool tlsTextOk = false;
-                if (tlsLbl) {
+                if (tlsLbl)
+                {
                     // 文案必须与实际 TLS 后端状态一致：可用要报版本，不可用要指到 DLL
                     tlsTextOk = ai::tlsAvailable()
-                            ? tlsLbl->text().contains(QStringLiteral("OpenSSL"))
-                            : tlsLbl->text().contains(QStringLiteral("libssl-1_1-x64.dll"));
+                                    ? tlsLbl->text().contains(QStringLiteral("OpenSSL"))
+                                    : tlsLbl->text().contains(QStringLiteral("libssl-1_1-x64.dll"));
                 }
                 aiNetUi = proxyBox && trustBox && tlsTextOk;
 
-                if (proxyBox && trustBox) {
+                if (proxyBox && trustBox)
+                {
                     const ai::Config before = ai::loadConfig();
                     proxyBox->setChecked(true);
                     trustBox->setChecked(true);
-                    for (QPushButton *b : dlg.findChildren<QPushButton *>()) {
+                    for (QPushButton *b : dlg.findChildren<QPushButton *>())
+                    {
                         if (b->text() != QStringLiteral("保存"))
                             continue;
                         b->click();
@@ -1718,23 +1886,26 @@ int main(int argc, char **argv)
                 if (QToolBar *bar = w.findChild<QToolBar *>())
                     for (QAction *a : bar->actions())
                         tbTexts << a->text();
-                tbHasNew = tbTexts.contains(QStringLiteral("二进制查看…"))
-                        && tbTexts.contains(QStringLiteral("局域网传图…"));
-                for (QCheckBox *b : dlg.findChildren<QCheckBox *>()) {
+                tbHasNew = tbTexts.contains(QStringLiteral("二进制查看…")) &&
+                           tbTexts.contains(QStringLiteral("局域网传图…"));
+                for (QCheckBox *b : dlg.findChildren<QCheckBox *>())
+                {
                     const QString id = b->property("tbId").toString();
                     if (id == QStringLiteral("hex") || id == QStringLiteral("lan"))
                         tbConfigurable = true;
                 }
                 bool fileHasAssoc = false, helpHasMermaid = false;
-                for (QAction *top : w.menuBar()->actions()) {
+                for (QAction *top : w.menuBar()->actions())
+                {
                     if (!top->menu())
                         continue;
-                    for (QAction *ia : top->menu()->actions()) {
-                        if (top->text() == QStringLiteral("文件")
-                            && ia->text().contains(QStringLiteral("文件关联")))
+                    for (QAction *ia : top->menu()->actions())
+                    {
+                        if (top->text() == QStringLiteral("文件") &&
+                            ia->text().contains(QStringLiteral("文件关联")))
                             fileHasAssoc = true;
-                        if (top->text() == QStringLiteral("帮助")
-                            && ia->text().contains(QStringLiteral("Mermaid")))
+                        if (top->text() == QStringLiteral("帮助") &&
+                            ia->text().contains(QStringLiteral("Mermaid")))
                             helpHasMermaid = true;
                     }
                 }
@@ -1742,11 +1913,13 @@ int main(int argc, char **argv)
             }
 
             // 「查看」里不该同时有「工具面板」和「AI 结果工作台」（同一个面板）
-            for (QAction *a : w.menuBar()->actions()) {
+            for (QAction *a : w.menuBar()->actions())
+            {
                 if (a->text() != QStringLiteral("查看") || !a->menu())
                     continue;
                 bool hasPanel = false, hasDup = false;
-                for (QAction *ia : a->menu()->actions()) {
+                for (QAction *ia : a->menu()->actions())
+                {
                     if (ia->text() == QStringLiteral("工具面板"))
                         hasPanel = true;
                     if (ia->text() == QStringLiteral("AI 结果工作台"))
@@ -1756,7 +1929,8 @@ int main(int argc, char **argv)
             }
 
             // 顶部「设置」是菜单栏上的直接动作：单击一次就打开，不再先展开菜单
-            for (QAction *a : w.menuBar()->actions()) {
+            for (QAction *a : w.menuBar()->actions())
+            {
                 // 文案就是「设置」，不带省略号（QMenuBar 上不要「设置…」）
                 if (a->text() == QStringLiteral("设置") && a->menu() == nullptr)
                     settingsDirect = true;
@@ -1781,13 +1955,16 @@ int main(int argc, char **argv)
                 QSlider *smallS = dlg.findChild<QSlider *>(QStringLiteral("settingsFontSmall"));
                 QSlider *hintS = dlg.findChild<QSlider *>(QStringLiteral("settingsFontHint"));
                 QSlider *monoS = dlg.findChild<QSlider *>(QStringLiteral("settingsFontMono"));
-                QPushButton *resetBtn = dlg.findChild<QPushButton *>(QStringLiteral("settingsFontReset"));
+                QPushButton *resetBtn =
+                    dlg.findChild<QPushButton *>(QStringLiteral("settingsFontReset"));
                 fontUi = pageS && itemS && bodyS && smallS && hintS && monoS && resetBtn;
-                if (fontUi) {
+                if (fontUi)
+                {
                     const theme::FontSizes cur = theme::fontSizes();
-                    const bool initOk = pageS->value() == cur.page && itemS->value() == cur.item
-                            && bodyS->value() == cur.body && smallS->value() == cur.small
-                            && hintS->value() == cur.hint && monoS->value() == cur.mono;
+                    const bool initOk = pageS->value() == cur.page && itemS->value() == cur.item &&
+                                        bodyS->value() == cur.body &&
+                                        smallS->value() == cur.small &&
+                                        hintS->value() == cur.hint && monoS->value() == cur.mono;
                     dlg.showPage(0);
                     for (int i = 0; i < 8; ++i)
                         app.processEvents();
@@ -1797,29 +1974,31 @@ int main(int argc, char **argv)
                         app.processEvents();
                     const theme::FontSizes now = theme::fontSizes();
                     QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
-                    fontSaved = initOk && now.page == 20 && now.body == 15
-                            && st.value(QStringLiteral("ui/fontPage")).toInt() == 20
-                            && st.value(QStringLiteral("ui/fontBody")).toInt() == 15;
+                    fontSaved = initOk && now.page == 20 && now.body == 15 &&
+                                st.value(QStringLiteral("ui/fontPage")).toInt() == 20 &&
+                                st.value(QStringLiteral("ui/fontBody")).toInt() == 15;
                     int titlePx = -1;
-                    for (QLabel *l : dlg.findChildren<QLabel *>(
-                                 QStringLiteral("settingsPageTitle"))) {
+                    for (QLabel *l :
+                         dlg.findChildren<QLabel *>(QStringLiteral("settingsPageTitle")))
+                    {
                         if (l->isVisible())
                             titlePx = QFontInfo(l->font()).pixelSize();
                     }
-                    fontApplied = titlePx == 20
-                            && qAbs(QApplication::font().pointSizeF() - 11.25) < 0.01;
+                    fontApplied =
+                        titlePx == 20 && qAbs(QApplication::font().pointSizeF() - 11.25) < 0.01;
                     resetBtn->click();
                     for (int i = 0; i < 8; ++i)
                         app.processEvents();
                     const theme::FontSizes back = theme::fontSizes();
-                    fontReset = back.page == 16 && back.item == 14 && back.body == 13
-                            && back.small == 12 && back.hint == 11 && back.mono == 13
-                            && pageS->value() == 16 && bodyS->value() == 13;
+                    fontReset = back.page == 16 && back.item == 14 && back.body == 13 &&
+                                back.small == 12 && back.hint == 11 && back.mono == 13 &&
+                                pageS->value() == 16 && bodyS->value() == 13;
                 }
                 // 还原用例前用户的字号设置，并把样式与基准字体重新套用回去
                 {
                     QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
-                    for (const QString &k : fontKeys) {
+                    for (const QString &k : fontKeys)
+                    {
                         const QVariant v = fontBackup.value(k);
                         if (v.isValid())
                             st.setValue(k, v);
@@ -1833,16 +2012,12 @@ int main(int argc, char **argv)
                     app.processEvents();
             }
 
-            ok = pages != nullptr && nav.size() == 4 && pages->count() == 4
-                    && navOrder && navCompact && defaultValuePage
-                    && urlPageUi && urlPageSaved
-                    && cardSizeUi && cardSizeSaved
-                    && settingsDirect && viewMenuOk && wheelSafe
-                    && tbHasNew && tbConfigurable && menusClean
-                    && aiNetUi && aiNetSaved
-                    && fontUi && fontSaved && fontApplied && fontReset
-                    && aiOk && tbBoxes >= 4 && extCount >= 30 && groupCount >= 6
-                    && broken.isEmpty();
+            ok = pages != nullptr && nav.size() == 4 && pages->count() == 4 && navOrder &&
+                 navCompact && defaultValuePage && urlPageUi && urlPageSaved && cardSizeUi &&
+                 cardSizeSaved && settingsDirect && viewMenuOk && wheelSafe && tbHasNew &&
+                 tbConfigurable && menusClean && aiNetUi && aiNetSaved && fontUi && fontSaved &&
+                 fontApplied && fontReset && aiOk && tbBoxes >= 4 && extCount >= 30 &&
+                 groupCount >= 6 && broken.isEmpty();
             dbgNav = nav.size();
             dbgPages = pages ? pages->count() : -1;
             dbgTb = tbBoxes;
@@ -1850,22 +2025,18 @@ int main(int argc, char **argv)
             dbgGrp = groupCount;
             dbgAiTab = (dockTabs && ai) ? dockTabs->indexOf(ai) : -1;
         }
-        out << (ok ? "settings dialog ok pages=4" : "SETTINGS FAILED")
-            << " nav=" << dbgNav << " pages=" << dbgPages
-            << " order=" << navOrder << " compact=" << navCompact
-            << " defaultPage=" << defaultValuePage
-            << " urlPage=" << urlPageUi << " urlSaved=" << urlPageSaved
-            << " cardSize=" << cardSizeUi << " saved=" << cardSizeSaved
-            << " settingsDirect=" << settingsDirect << " viewMenu=" << viewMenuOk
-            << " wheelSafe=" << wheelSafe << " scrollable=" << wheelScrollable
-            << " tbNew=" << tbHasNew << " tbCfg=" << tbConfigurable
-            << " menusClean=" << menusClean
-            << " aiNet=" << aiNetUi << " aiNetSaved=" << aiNetSaved
-            << " fontUi=" << fontUi << " fontSaved=" << fontSaved
-            << " fontApplied=" << fontApplied << " fontReset=" << fontReset
-            << " tbBoxes=" << dbgTb << " exts=" << dbgExt << " groups=" << dbgGrp
-            << " aiPanel=" << (w.findChild<AiPanel *>() != nullptr)
-            << " aiTab=" << dbgAiTab
+        out << (ok ? "settings dialog ok pages=4" : "SETTINGS FAILED") << " nav=" << dbgNav
+            << " pages=" << dbgPages << " order=" << navOrder << " compact=" << navCompact
+            << " defaultPage=" << defaultValuePage << " urlPage=" << urlPageUi
+            << " urlSaved=" << urlPageSaved << " cardSize=" << cardSizeUi
+            << " saved=" << cardSizeSaved << " settingsDirect=" << settingsDirect
+            << " viewMenu=" << viewMenuOk << " wheelSafe=" << wheelSafe
+            << " scrollable=" << wheelScrollable << " tbNew=" << tbHasNew
+            << " tbCfg=" << tbConfigurable << " menusClean=" << menusClean << " aiNet=" << aiNetUi
+            << " aiNetSaved=" << aiNetSaved << " fontUi=" << fontUi << " fontSaved=" << fontSaved
+            << " fontApplied=" << fontApplied << " fontReset=" << fontReset << " tbBoxes=" << dbgTb
+            << " exts=" << dbgExt << " groups=" << dbgGrp
+            << " aiPanel=" << (w.findChild<AiPanel *>() != nullptr) << " aiTab=" << dbgAiTab
             << "\n";
         out.flush();
     }
@@ -1875,7 +2046,8 @@ int main(int argc, char **argv)
     {
         bool tabFontOk = false, aiHintGoneOk = false;
         auto *dockTabs = w.findChild<QTabWidget *>(QStringLiteral("dockTabs"));
-        if (dockTabs) {
+        if (dockTabs)
+        {
             dockTabs->setCurrentIndex(0); // 信息页
             for (int i = 0; i < 6; ++i)
                 app.processEvents();
@@ -1884,22 +2056,25 @@ int main(int argc, char **argv)
             const style::Tokens &tk = theme::tokens();
             const QString qss = style::stylesheet(tk);
             const int p = qss.indexOf(QStringLiteral("QTabBar::tab"));
-            const QString rule = p >= 0 ? qss.mid(p, qss.indexOf(QLatin1Char('}'), p) - p)
-                                        : QString();
-            tabFontOk = rule.contains(QStringLiteral("font-size: %1px").arg(tk.fontBody))
-                    && rule.contains(QStringLiteral("font-weight: 600"));
+            const QString rule =
+                p >= 0 ? qss.mid(p, qss.indexOf(QLatin1Char('}'), p) - p) : QString();
+            tabFontOk = rule.contains(QStringLiteral("font-size: %1px").arg(tk.fontBody)) &&
+                        rule.contains(QStringLiteral("font-weight: 600"));
             w.grab().save(QDir(outDir).filePath(QStringLiteral("ui_info_panel.png")));
         }
-        if (AiPanel *ai = w.findChild<AiPanel *>()) {
+        if (AiPanel *ai = w.findChild<AiPanel *>())
+        {
             QLabel *status = nullptr;
-            for (QLabel *l : ai->findChildren<QLabel *>()) {
-                if (l->property("aiState").isValid()) {
+            for (QLabel *l : ai->findChildren<QLabel *>())
+            {
+                if (l->property("aiState").isValid())
+                {
                     status = l;
                     break;
                 }
             }
-            aiHintGoneOk = status && !status->isVisible()
-                    && !status->text().contains(QStringLiteral("把图显示在画布上"));
+            aiHintGoneOk = status && !status->isVisible() &&
+                           !status->text().contains(QStringLiteral("把图显示在画布上"));
         }
         out << (tabFontOk && aiHintGoneOk ? "panel typography ok" : "PANEL TYPOGRAPHY FAILED")
             << " tabs=" << tabFontOk << " aiHint=" << aiHintGoneOk << "\n";
@@ -1912,16 +2087,24 @@ int main(int argc, char **argv)
     {
         bool cursorOk = true, hitOk = true;
         HWND hwnd = reinterpret_cast<HWND>(w.winId());
-        if (!hwnd) {
+        if (!hwnd)
+        {
             cursorOk = hitOk = false;
-        } else {
-            struct HitCursor { int hit; LPCSTR idc; } cases[] = {
-                { HTLEFT, IDC_SIZEWE }, { HTRIGHT, IDC_SIZEWE },
-                { HTTOP, IDC_SIZENS }, { HTBOTTOM, IDC_SIZENS },
-                { HTTOPLEFT, IDC_SIZENWSE }, { HTBOTTOMRIGHT, IDC_SIZENWSE },
-                { HTTOPRIGHT, IDC_SIZENESW }, { HTBOTTOMLEFT, IDC_SIZENESW },
+        }
+        else
+        {
+            struct HitCursor
+            {
+                int hit;
+                LPCSTR idc;
+            } cases[] = {
+                {HTLEFT, IDC_SIZEWE},       {HTRIGHT, IDC_SIZEWE},
+                {HTTOP, IDC_SIZENS},        {HTBOTTOM, IDC_SIZENS},
+                {HTTOPLEFT, IDC_SIZENWSE},  {HTBOTTOMRIGHT, IDC_SIZENWSE},
+                {HTTOPRIGHT, IDC_SIZENESW}, {HTBOTTOMLEFT, IDC_SIZENESW},
             };
-            for (const auto &c : cases) {
+            for (const auto &c : cases)
+            {
                 SendMessage(hwnd, WM_SETCURSOR, reinterpret_cast<WPARAM>(hwnd),
                             MAKELPARAM(c.hit, 0));
                 if (GetCursor() != LoadCursor(nullptr, c.idc))
@@ -1929,17 +2112,21 @@ int main(int argc, char **argv)
             }
             const QRect g = w.frameGeometry();
             const int mx = (g.left() + g.right()) / 2, my = (g.top() + g.bottom()) / 2;
-            struct HitPoint { int x, y, expect; } pts[] = {
-                { g.left() + 3, my, HTLEFT },
-                { g.right() - 4, my, HTRIGHT },
-                { mx, g.top() + 3, HTTOP },
-                { mx, g.bottom() - 4, HTBOTTOM },
-                { g.left() + 3, g.top() + 3, HTTOPLEFT },
-                { g.right() - 4, g.top() + 3, HTTOPRIGHT },
-                { g.left() + 3, g.bottom() - 4, HTBOTTOMLEFT },
-                { g.right() - 4, g.bottom() - 4, HTBOTTOMRIGHT },
+            struct HitPoint
+            {
+                int x, y, expect;
+            } pts[] = {
+                {g.left() + 3, my, HTLEFT},
+                {g.right() - 4, my, HTRIGHT},
+                {mx, g.top() + 3, HTTOP},
+                {mx, g.bottom() - 4, HTBOTTOM},
+                {g.left() + 3, g.top() + 3, HTTOPLEFT},
+                {g.right() - 4, g.top() + 3, HTTOPRIGHT},
+                {g.left() + 3, g.bottom() - 4, HTBOTTOMLEFT},
+                {g.right() - 4, g.bottom() - 4, HTBOTTOMRIGHT},
             };
-            for (const auto &p : pts) {
+            for (const auto &p : pts)
+            {
                 if (SendMessage(hwnd, WM_NCHITTEST, 0, MAKELPARAM(p.x, p.y)) != p.expect)
                     hitOk = false;
             }
@@ -1961,14 +2148,17 @@ int main(int argc, char **argv)
         {
             QElapsedTimer lt;
             lt.start();
-            while (w.isLoading() && lt.elapsed() < 10000) {
+            while (w.isLoading() && lt.elapsed() < 10000)
+            {
                 app.processEvents();
                 QThread::msleep(5);
             }
         }
         QAction *urlAct = nullptr;
-        for (QAction *a : w.findChildren<QAction *>()) {
-            if (a->text() == QStringLiteral("图片 URL…")) {
+        for (QAction *a : w.findChildren<QAction *>())
+        {
+            if (a->text() == QStringLiteral("图片 URL…"))
+            {
                 urlAct = a;
                 break;
             }
@@ -1981,13 +2171,15 @@ int main(int argc, char **argv)
         auto *urlPanel = w.findChild<UrlPanel *>();
         auto &svc = urlshare::ShareService::instance();
         const QString canon = QFileInfo(image).canonicalFilePath();
-        const QString key = QStringLiteral("local:")
-                + (canon.isEmpty() ? QFileInfo(image).absoluteFilePath() : canon);
+        const QString key = QStringLiteral("local:") +
+                            (canon.isEmpty() ? QFileInfo(image).absoluteFilePath() : canon);
 
-        const auto waitUntil = [&](auto pred, int ms = 5000) {
+        const auto waitUntil = [&](auto pred, int ms = 5000)
+        {
             QElapsedTimer t;
             t.start();
-            while (t.elapsed() < ms) {
+            while (t.elapsed() < ms)
+            {
                 if (pred())
                     return true;
                 app.processEvents();
@@ -1995,10 +2187,12 @@ int main(int argc, char **argv)
             }
             return pred();
         };
-        const auto findRowPrimary = [&](const QString &text) -> QPushButton * {
+        const auto findRowPrimary = [&](const QString &text) -> QPushButton *
+        {
             if (!urlPanel)
                 return nullptr;
-            for (QFrame *f : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow"))) {
+            for (QFrame *f : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow")))
+            {
                 if (!f->isVisible())
                     continue;
                 auto *b = f->findChild<QPushButton *>(QStringLiteral("urlRowPrimary"));
@@ -2007,33 +2201,36 @@ int main(int argc, char **argv)
             }
             return nullptr;
         };
-        const auto findConfirm = [&](QString *text, QPushButton **btnA,
-                                     QCheckBox **check) -> bool {
+        const auto findConfirm = [&](QString *text, QPushButton **btnA, QCheckBox **check) -> bool
+        {
             if (!urlPanel)
                 return false;
-            for (QFrame *r : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow"))) {
+            for (QFrame *r : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow")))
+            {
                 if (!r->isVisible())
                     continue;
                 auto *cf = r->findChild<QFrame *>(QStringLiteral("urlConfirm"));
                 auto *ca = r->findChild<QPushButton *>(QStringLiteral("urlConfirmA"));
-                if (cf && cf->isVisible() && ca && ca->isVisible()) {
+                if (cf && cf->isVisible() && ca && ca->isVisible())
+                {
                     auto *ct = r->findChild<QLabel *>(QStringLiteral("urlConfirmText"));
                     if (text)
                         *text = ct ? ct->text() : QString();
                     if (btnA)
                         *btnA = ca;
                     if (check)
-                        *check = r->findChild<QCheckBox *>(
-                                QStringLiteral("urlConfirmNoRemind"));
+                        *check = r->findChild<QCheckBox *>(QStringLiteral("urlConfirmNoRemind"));
                     return true;
                 }
             }
             return false;
         };
-        const auto rowStatusText = [&]() -> QString {
+        const auto rowStatusText = [&]() -> QString
+        {
             if (!urlPanel)
                 return QString();
-            for (QFrame *f : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow"))) {
+            for (QFrame *f : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow")))
+            {
                 if (!f->isVisible())
                     continue;
                 auto *c = f->findChild<QLabel *>(QStringLiteral("urlRowLine"));
@@ -2067,52 +2264,62 @@ int main(int argc, char **argv)
 
         // 1) 首次确认：点确认后必须立即消失并进入「生成中」，随后生成成功
         QPushButton *genBtn = findRowPrimary(QStringLiteral("生成链接"));
-        if (genBtn) {
+        if (genBtn)
+        {
             genBtn->click();
             for (int i = 0; i < 6; ++i)
                 app.processEvents();
             QString ctext;
             QPushButton *ca = nullptr;
-            confirmShown = findConfirm(&ctext, &ca, nullptr)
-                    && ctext.contains(QStringLiteral("无需登录"));
+            confirmShown =
+                findConfirm(&ctext, &ca, nullptr) && ctext.contains(QStringLiteral("无需登录"));
             bool busySeen = false, done = false;
-            if (ca) {
+            if (ca)
+            {
                 ca->click();
-                const bool hidden = waitUntil([&]() {
-                    QString t;
-                    return !findConfirm(&t, nullptr, nullptr);
-                }, 600);
-                const bool started = waitUntil([&]() {
-                    const QString stt = rowStatusText();
-                    if (stt.contains(QStringLiteral("正在生成"))
-                        || stt.contains(QStringLiteral("正在移除")))
-                        busySeen = true;
-                    const auto rs = svc.recordsForSource(key);
-                    if (!rs.isEmpty()
-                        && urlshare::ShareService::isActive(rs.first(), svc.nowMs())) {
-                        firstLinkId = rs.first()->id;
-                        done = true;
-                        return true;
-                    }
-                    return false;
-                }, 5000);
+                const bool hidden = waitUntil(
+                    [&]()
+                    {
+                        QString t;
+                        return !findConfirm(&t, nullptr, nullptr);
+                    },
+                    600);
+                const bool started = waitUntil(
+                    [&]()
+                    {
+                        const QString stt = rowStatusText();
+                        if (stt.contains(QStringLiteral("正在生成")) ||
+                            stt.contains(QStringLiteral("正在移除")))
+                            busySeen = true;
+                        const auto rs = svc.recordsForSource(key);
+                        if (!rs.isEmpty() &&
+                            urlshare::ShareService::isActive(rs.first(), svc.nowMs()))
+                        {
+                            firstLinkId = rs.first()->id;
+                            done = true;
+                            return true;
+                        }
+                        return false;
+                    },
+                    5000);
                 for (int i = 0; i < 6; ++i)
                     app.processEvents();
                 QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
                 const bool settingUntouched =
-                        !st.value(QStringLiteral("urlshare/firstConfirmDone"), false).toBool();
-                feedbackOk = hidden && started && done && busySeen
-                        && rowStatusText().contains(QStringLiteral("有效"))
-                        && settingUntouched;
+                    !st.value(QStringLiteral("urlshare/firstConfirmDone"), false).toBool();
+                feedbackOk = hidden && started && done && busySeen &&
+                             rowStatusText().contains(QStringLiteral("有效")) && settingUntouched;
             }
         }
 
         // 2) 未勾「不再提示」：下次仍先弹首次公开提示；勾选后继续走「重新生成」确认
-        if (feedbackOk) {
-            QPushButton *regen = urlPanel
-                    ? urlPanel->findChild<QPushButton *>(QStringLiteral("urlDetailRegen"))
-                    : nullptr;
-            if (regen && regen->isVisible()) {
+        if (feedbackOk)
+        {
+            QPushButton *regen =
+                urlPanel ? urlPanel->findChild<QPushButton *>(QStringLiteral("urlDetailRegen"))
+                         : nullptr;
+            if (regen && regen->isVisible())
+            {
                 const QString oldId = firstLinkId;
                 regen->click();
                 for (int i = 0; i < 6; ++i)
@@ -2120,42 +2327,47 @@ int main(int argc, char **argv)
                 QString ctext;
                 QPushButton *ca = nullptr;
                 QCheckBox *check = nullptr;
-                stillAsksOk = findConfirm(&ctext, &ca, &check) && check
-                        && ctext.contains(QStringLiteral("无需登录")) && !check->isChecked();
-                if (ca && check) {
+                stillAsksOk = findConfirm(&ctext, &ca, &check) && check &&
+                              ctext.contains(QStringLiteral("无需登录")) && !check->isChecked();
+                if (ca && check)
+                {
                     check->setChecked(true);
                     ca->click();
                     for (int i = 0; i < 6; ++i)
                         app.processEvents();
                     QString t2;
                     QPushButton *ca2 = nullptr;
-                    const bool regenConfirm = findConfirm(&t2, &ca2, nullptr)
-                            && t2.contains(QStringLiteral("立即失效"));
+                    const bool regenConfirm =
+                        findConfirm(&t2, &ca2, nullptr) && t2.contains(QStringLiteral("立即失效"));
                     {
                         QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
-                        noRemindSaved = st.value(
-                                QStringLiteral("urlshare/firstConfirmDone")).toBool();
+                        noRemindSaved =
+                            st.value(QStringLiteral("urlshare/firstConfirmDone")).toBool();
                     }
                     chainOk = regenConfirm;
-                    if (ca2) {
-                        const QSet<QString> before = [&]() {
+                    if (ca2)
+                    {
+                        const QSet<QString> before = [&]()
+                        {
                             QSet<QString> ids;
                             for (const urlshare::ShareRecord *r : svc.recordsForSource(key))
                                 ids.insert(r->id);
                             return ids;
                         }();
                         ca2->click();
-                        const bool done = waitUntil([&]() {
-                            const auto rs = svc.recordsForSource(key);
-                            return !rs.isEmpty() && !before.contains(rs.first()->id)
-                                    && urlshare::ShareService::isActive(rs.first(), svc.nowMs());
-                        });
+                        const bool done = waitUntil(
+                            [&]()
+                            {
+                                const auto rs = svc.recordsForSource(key);
+                                return !rs.isEmpty() && !before.contains(rs.first()->id) &&
+                                       urlshare::ShareService::isActive(rs.first(), svc.nowMs());
+                            });
                         for (int i = 0; i < 6; ++i)
                             app.processEvents();
                         const auto rs = svc.recordsForSource(key);
-                        noRemindOk = done && !rs.isEmpty() && rs.first()->id != oldId
-                                && urlshare::ShareService::isActive(rs.first(), svc.nowMs())
-                                && rowStatusText().contains(QStringLiteral("有效"));
+                        noRemindOk = done && !rs.isEmpty() && rs.first()->id != oldId &&
+                                     urlshare::ShareService::isActive(rs.first(), svc.nowMs()) &&
+                                     rowStatusText().contains(QStringLiteral("有效"));
                     }
                 }
             }
@@ -2170,11 +2382,10 @@ int main(int argc, char **argv)
         for (int i = 0; i < 6; ++i)
             app.processEvents();
 
-        const bool ok = confirmShown && feedbackOk && stillAsksOk && chainOk
-                && noRemindSaved && noRemindOk;
-        out << (ok ? "url first confirm ok" : "URL CONFIRM FAILED")
-            << " shown=" << confirmShown << " feedback=" << feedbackOk
-            << " asksAgain=" << stillAsksOk << " chain=" << chainOk
+        const bool ok =
+            confirmShown && feedbackOk && stillAsksOk && chainOk && noRemindSaved && noRemindOk;
+        out << (ok ? "url first confirm ok" : "URL CONFIRM FAILED") << " shown=" << confirmShown
+            << " feedback=" << feedbackOk << " asksAgain=" << stillAsksOk << " chain=" << chainOk
             << " noRemindSaved=" << noRemindSaved << " second=" << noRemindOk << "\n";
         out.flush();
     }
@@ -2191,7 +2402,8 @@ int main(int argc, char **argv)
         {
             QElapsedTimer lt;
             lt.start();
-            while (w.isLoading() && lt.elapsed() < 10000) {
+            while (w.isLoading() && lt.elapsed() < 10000)
+            {
                 app.processEvents();
                 QThread::msleep(5);
             }
@@ -2221,10 +2433,12 @@ int main(int argc, char **argv)
         if (urlPanel)
             urlPanel->refreshFromSettings();
 
-        const auto waitUntil = [&](auto pred, int ms = 5000) {
+        const auto waitUntil = [&](auto pred, int ms = 5000)
+        {
             QElapsedTimer t;
             t.start();
-            while (t.elapsed() < ms) {
+            while (t.elapsed() < ms)
+            {
                 if (pred())
                     return true;
                 app.processEvents();
@@ -2235,59 +2449,59 @@ int main(int argc, char **argv)
 
         // 1) 入口：工具菜单「图片 URL…」+ Ctrl+Shift+U，右侧面板第 4 个页签
         QAction *urlAct = nullptr;
-        for (QAction *a : w.findChildren<QAction *>()) {
-            if (a->text() == QStringLiteral("图片 URL…")) {
+        for (QAction *a : w.findChildren<QAction *>())
+        {
+            if (a->text() == QStringLiteral("图片 URL…"))
+            {
                 urlAct = a;
                 break;
             }
         }
         bool inTools = false;
-        for (QAction *top : w.menuBar()->actions()) {
+        for (QAction *top : w.menuBar()->actions())
+        {
             if (top->text() != QStringLiteral("工具") || !top->menu())
                 continue;
             for (QAction *ia : top->menu()->actions())
                 if (ia == urlAct)
                     inTools = true;
         }
-        QLineEdit *input = urlPanel ? urlPanel->findChild<QLineEdit *>(QStringLiteral("urlInput"))
-                                    : nullptr;
-        QPushButton *loadBtn = urlPanel
-                ? urlPanel->findChild<QPushButton *>(QStringLiteral("urlLoadBtn"))
-                : nullptr;
-        QLabel *hint = urlPanel ? urlPanel->findChild<QLabel *>(QStringLiteral("urlInputHint"))
-                                : nullptr;
+        QLineEdit *input =
+            urlPanel ? urlPanel->findChild<QLineEdit *>(QStringLiteral("urlInput")) : nullptr;
+        QPushButton *loadBtn =
+            urlPanel ? urlPanel->findChild<QPushButton *>(QStringLiteral("urlLoadBtn")) : nullptr;
+        QLabel *hint =
+            urlPanel ? urlPanel->findChild<QLabel *>(QStringLiteral("urlInputHint")) : nullptr;
         bool entryOk = false, activateReuseOk = false, navOk = false, navSwitchOk = false;
         bool navAlignOk = false;
-        if (urlAct && urlPanel && dockTabs && input && loadBtn && hint && dock) {
+        if (urlAct && urlPanel && dockTabs && input && loadBtn && hint && dock)
+        {
             const int tabIdx = dockTabs->indexOf(urlPanel);
-            const bool tabOk = tabIdx >= 0
-                    && dockTabs->tabText(tabIdx) == QStringLiteral("图片 URL");
+            const bool tabOk =
+                tabIdx >= 0 && dockTabs->tabText(tabIdx) == QStringLiteral("图片 URL");
             dockTabs->setCurrentIndex(0);
             urlAct->trigger();
             for (int i = 0; i < 8; ++i)
                 app.processEvents();
-            entryOk = inTools && tabOk && dock->isVisible() && urlPanel->isVisible()
-                    && dockTabs->currentWidget() == urlPanel
-                    && urlAct->shortcut() == QKeySequence(QStringLiteral("Ctrl+Shift+U"))
-                    && (urlPanel->focusWidget() == input || input->hasFocus());
+            entryOk = inTools && tabOk && dock->isVisible() && urlPanel->isVisible() &&
+                      dockTabs->currentWidget() == urlPanel &&
+                      urlAct->shortcut() == QKeySequence(QStringLiteral("Ctrl+Shift+U")) &&
+                      (urlPanel->focusWidget() == input || input->hasFocus());
 
             // 顶部合并导航：四页签 + 关闭同处一行，没有单独的「信息」标题栏，页签条已隐藏
             QWidget *dockNav = w.findChild<QWidget *>(QStringLiteral("dockNav"));
             QList<QToolButton *> navBtns;
             if (dockNav)
-                navBtns = dockNav->findChildren<QToolButton *>(
-                        QStringLiteral("dockNavBtn"));
+                navBtns = dockNav->findChildren<QToolButton *>(QStringLiteral("dockNavBtn"));
             QStringList navTexts;
             for (QToolButton *b : navBtns)
                 navTexts << b->text();
-            navOk = dockNav && navBtns.size() == 4
-                    && navTexts == QStringList({ QStringLiteral("信息"),
-                                                 QStringLiteral("直方图"),
-                                                 QStringLiteral("AI"),
-                                                 QStringLiteral("图片 URL") })
-                    && !dockTabs->tabBar()->isVisible()
-                    && dock->windowTitle() == QStringLiteral("工具面板")
-                    && w.findChild<QLabel *>(QStringLiteral("dockTitleText")) == nullptr;
+            navOk = dockNav && navBtns.size() == 4 &&
+                    navTexts == QStringList({QStringLiteral("信息"), QStringLiteral("直方图"),
+                                             QStringLiteral("AI"), QStringLiteral("图片 URL")}) &&
+                    !dockTabs->tabBar()->isVisible() &&
+                    dock->windowTitle() == QStringLiteral("工具面板") &&
+                    w.findChild<QLabel *>(QStringLiteral("dockTitleText")) == nullptr;
             // 点导航切页：直方图（索引 1）→ 图片 URL（索引 3），选中态跟着走
             for (QToolButton *b : navBtns)
                 if (b->text() == QStringLiteral("直方图"))
@@ -2307,13 +2521,15 @@ int main(int argc, char **argv)
             navSwitchOk = histSwitch && dockTabs->currentWidget() == urlPanel && urlBtnChecked;
 
             // 横向拉宽面板：四个导航按钮保持紧凑靠左（不被拉伸），关闭按钮固定右端
-            if (dockNav && navBtns.size() == 4) {
+            if (dockNav && navBtns.size() == 4)
+            {
                 w.resizeDocks({dock}, {560}, Qt::Horizontal);
                 for (int i = 0; i < 6; ++i)
                     app.processEvents();
                 bool compact = true;
                 int urlRight = 0;
-                for (QToolButton *b : navBtns) {
+                for (QToolButton *b : navBtns)
+                {
                     if (b->width() > b->sizeHint().width() + 1)
                         compact = false;
                     if (b->text() == QStringLiteral("图片 URL"))
@@ -2321,12 +2537,9 @@ int main(int argc, char **argv)
                 }
                 const int firstLeft = navBtns.first()->mapTo(dockNav, QPoint(0, 0)).x();
                 auto *closeBtn = dockNav->findChild<QToolButton *>(QStringLiteral("dockBtn"));
-                const int closeLeft = closeBtn
-                        ? closeBtn->mapTo(dockNav, QPoint(0, 0)).x()
-                        : 9999;
-                navAlignOk = compact && firstLeft <= 8
-                        && urlRight < dockNav->width() / 2
-                        && closeLeft > dockNav->width() - 48;
+                const int closeLeft = closeBtn ? closeBtn->mapTo(dockNav, QPoint(0, 0)).x() : 9999;
+                navAlignOk = compact && firstLeft <= 8 && urlRight < dockNav->width() / 2 &&
+                             closeLeft > dockNav->width() - 48;
                 w.grab().save(QDir(outDir).filePath(QStringLiteral("ui_dock_wide.png")));
                 w.resizeDocks({dock}, {340}, Qt::Horizontal);
                 for (int i = 0; i < 4; ++i)
@@ -2339,9 +2552,9 @@ int main(int argc, char **argv)
             urlAct->trigger();
             for (int i = 0; i < 6; ++i)
                 app.processEvents();
-            activateReuseOk = dockTabs->currentWidget() == urlPanel
-                    && input->hasSelectedText()
-                    && input->selectedText() == QStringLiteral("https://example.com/keep.png");
+            activateReuseOk =
+                dockTabs->currentWidget() == urlPanel && input->hasSelectedText() &&
+                input->selectedText() == QStringLiteral("https://example.com/keep.png");
             input->clear();
             app.processEvents();
         }
@@ -2362,16 +2575,18 @@ int main(int argc, char **argv)
 
         // 3) 输入校验：非 http(s) 禁用加载；Markdown 语法自动提取
         bool validateOk = false;
-        if (input && loadBtn && hint) {
+        if (input && loadBtn && hint)
+        {
             input->setText(QStringLiteral("ftp://example.com/a.png"));
             app.processEvents();
-            const bool ftpBlocked = !loadBtn->isEnabled() && hint->isVisible()
-                    && hint->text().contains(QStringLiteral("仅支持 http / https"));
+            const bool ftpBlocked = !loadBtn->isEnabled() && hint->isVisible() &&
+                                    hint->text().contains(QStringLiteral("仅支持 http / https"));
             input->setText(QStringLiteral("![x](https://example.com/pic.png)"));
             app.processEvents();
-            const bool mdExtracted = loadBtn->isEnabled()
-                    && input->text() == QStringLiteral("https://example.com/pic.png")
-                    && hint->text().contains(QStringLiteral("提取"));
+            const bool mdExtracted =
+                loadBtn->isEnabled() &&
+                input->text() == QStringLiteral("https://example.com/pic.png") &&
+                hint->text().contains(QStringLiteral("提取"));
             input->setText(QStringLiteral("https://"));
             app.processEvents();
             const bool badBlocked = !loadBtn->isEnabled();
@@ -2382,18 +2597,21 @@ int main(int argc, char **argv)
 
         // 4) 生成链接 → 复制（纯链接 / Markdown）→ 重新生成 → 撤销 → 再生成
         const QString canon = QFileInfo(image).canonicalFilePath();
-        const QString key = QStringLiteral("local:")
-                + (canon.isEmpty() ? QFileInfo(image).absoluteFilePath() : canon);
+        const QString key = QStringLiteral("local:") +
+                            (canon.isEmpty() ? QFileInfo(image).absoluteFilePath() : canon);
         const bool rowOk = urlPanel && urlPanel->rowKeys().contains(key);
 
-        const auto findRowPrimary = [&](const QString &text, QFrame **outRow) -> QPushButton * {
+        const auto findRowPrimary = [&](const QString &text, QFrame **outRow) -> QPushButton *
+        {
             if (!urlPanel)
                 return nullptr;
-            for (QFrame *f : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow"))) {
+            for (QFrame *f : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow")))
+            {
                 if (!f->isVisible())
                     continue;
                 auto *b = f->findChild<QPushButton *>(QStringLiteral("urlRowPrimary"));
-                if (b && b->isVisible() && (text.isEmpty() || b->text() == text)) {
+                if (b && b->isVisible() && (text.isEmpty() || b->text() == text))
+                {
                     if (outRow)
                         *outRow = f;
                     return b;
@@ -2401,15 +2619,18 @@ int main(int argc, char **argv)
             }
             return nullptr;
         };
-        const auto findConfirm = [&](QString *text, QPushButton **btnA) -> bool {
+        const auto findConfirm = [&](QString *text, QPushButton **btnA) -> bool
+        {
             if (!urlPanel)
                 return false;
-            for (QFrame *r : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow"))) {
+            for (QFrame *r : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow")))
+            {
                 if (!r->isVisible())
                     continue;
                 auto *cf = r->findChild<QFrame *>(QStringLiteral("urlConfirm"));
                 auto *ca = r->findChild<QPushButton *>(QStringLiteral("urlConfirmA"));
-                if (cf && cf->isVisible() && ca && ca->isVisible()) {
+                if (cf && cf->isVisible() && ca && ca->isVisible())
+                {
                     auto *ct = r->findChild<QLabel *>(QStringLiteral("urlConfirmText"));
                     if (text)
                         *text = ct ? ct->text() : QString();
@@ -2420,10 +2641,12 @@ int main(int argc, char **argv)
             }
             return false;
         };
-        const auto rowStatusText = [&]() -> QString {
+        const auto rowStatusText = [&]() -> QString
+        {
             if (!urlPanel)
                 return QString();
-            for (QFrame *f : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow"))) {
+            for (QFrame *f : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow")))
+            {
                 if (!f->isVisible())
                     continue;
                 auto *c = f->findChild<QLabel *>(QStringLiteral("urlRowLine"));
@@ -2435,19 +2658,22 @@ int main(int argc, char **argv)
 
         bool genBusySeen = false, genOk = false, copyOk = false, copyMdOk = false;
         QString linkUrl, linkId;
-        if (rowOk) {
+        if (rowOk)
+        {
             QFrame *f = nullptr;
             QPushButton *b = findRowPrimary(QStringLiteral("生成链接"), &f);
-            if (b) {
+            if (b)
+            {
                 b->click();
                 QElapsedTimer gt;
                 gt.start();
-                while (gt.elapsed() < 4000) {
+                while (gt.elapsed() < 4000)
+                {
                     app.processEvents();
                     QThread::msleep(5);
                     const QString stt = rowStatusText();
-                    if (stt.contains(QStringLiteral("正在生成"))
-                        || stt.contains(QStringLiteral("正在移除")))
+                    if (stt.contains(QStringLiteral("正在生成")) ||
+                        stt.contains(QStringLiteral("正在移除")))
                         genBusySeen = true;
                     if (!svc.recordsForSource(key).isEmpty())
                         break;
@@ -2455,21 +2681,24 @@ int main(int argc, char **argv)
                 for (int i = 0; i < 6; ++i)
                     app.processEvents();
                 const auto recs = svc.recordsForSource(key);
-                genOk = recs.size() == 1
-                        && urlshare::ShareService::isActive(recs.first(), svc.nowMs())
-                        && genBusySeen && svc.serverRunning()
-                        && recs.first()->url.startsWith(QStringLiteral("http://"));
-                if (!recs.isEmpty()) {
+                genOk = recs.size() == 1 &&
+                        urlshare::ShareService::isActive(recs.first(), svc.nowMs()) &&
+                        genBusySeen && svc.serverRunning() &&
+                        recs.first()->url.startsWith(QStringLiteral("http://"));
+                if (!recs.isEmpty())
+                {
                     linkUrl = recs.first()->url;
                     linkId = recs.first()->id;
                 }
             }
         }
-        if (genOk) {
+        if (genOk)
+        {
             QFrame *f = nullptr;
             QPushButton *b = findRowPrimary(QString(), &f);
             const bool statusValid = rowStatusText().contains(QStringLiteral("有效 · 剩"));
-            if (b) {
+            if (b)
+            {
                 b->click();
                 app.processEvents();
                 copyOk = QApplication::clipboard()->text() == linkUrl && statusValid;
@@ -2485,8 +2714,8 @@ int main(int argc, char **argv)
                     b->click();
                 app.processEvents();
                 const QString md = QApplication::clipboard()->text();
-                copyMdOk = md.startsWith(QStringLiteral("![")) && md.contains(linkUrl)
-                        && md.endsWith(QStringLiteral("](%1)").arg(linkUrl));
+                copyMdOk = md.startsWith(QStringLiteral("![")) && md.contains(linkUrl) &&
+                           md.endsWith(QStringLiteral("](%1)").arg(linkUrl));
                 {
                     QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
                     st.setValue(QStringLiteral("urlshare/markdownCopy"), false);
@@ -2497,23 +2726,25 @@ int main(int argc, char **argv)
         }
 
         // 5) 访客页 / 原始图 / 不存在 / 过期（服务端语义）
-        const auto httpGet = [&](const QString &path, const QByteArray &accept,
-                                 QByteArray *head, QByteArray *body) -> bool {
+        const auto httpGet = [&](const QString &path, const QByteArray &accept, QByteArray *head,
+                                 QByteArray *body) -> bool
+        {
             *head = *body = QByteArray();
             QTcpSocket s;
             s.connectToHost(QHostAddress::LocalHost, quint16(svc.serverPort()));
             if (!s.waitForConnected(1500))
                 return false;
-            s.write("GET " + path.toUtf8()
-                    + " HTTP/1.1\r\nHost: 127.0.0.1\r\nAccept: " + accept
-                    + "\r\nConnection: close\r\n\r\n");
+            s.write("GET " + path.toUtf8() + " HTTP/1.1\r\nHost: 127.0.0.1\r\nAccept: " + accept +
+                    "\r\nConnection: close\r\n\r\n");
             s.flush();
             QByteArray all;
             QElapsedTimer t;
             t.start();
-            while (t.elapsed() < 3000) {
+            while (t.elapsed() < 3000)
+            {
                 app.processEvents();
-                if (s.state() == QAbstractSocket::UnconnectedState) {
+                if (s.state() == QAbstractSocket::UnconnectedState)
+                {
                     all += s.readAll();
                     break;
                 }
@@ -2531,36 +2762,41 @@ int main(int argc, char **argv)
         const auto statusOf = [](const QByteArray &head) { return head.mid(9, 3).toInt(); };
 
         bool viewerOk = false, rawOk = false, unknownOk = false, expiredOk = false;
-        if (genOk) {
+        if (genOk)
+        {
             QByteArray h, b;
-            if (httpGet(QStringLiteral("/s/") + linkId, "text/html", &h, &b)) {
-                viewerOk = statusOf(h) == 200
-                        && b.contains("<img src=\"/s/" + linkId.toLatin1() + "/raw\"")
-                        && b.contains("ImgLooking");
+            if (httpGet(QStringLiteral("/s/") + linkId, "text/html", &h, &b))
+            {
+                viewerOk = statusOf(h) == 200 &&
+                           b.contains("<img src=\"/s/" + linkId.toLatin1() + "/raw\"") &&
+                           b.contains("ImgLooking");
             }
             QByteArray h2, b2;
-            if (httpGet(QStringLiteral("/s/") + linkId + QStringLiteral("/raw"), "image/*",
-                        &h2, &b2)) {
-                rawOk = statusOf(h2) == 200
-                        && urlshare::sniffMime(b2).startsWith(QStringLiteral("image/"));
+            if (httpGet(QStringLiteral("/s/") + linkId + QStringLiteral("/raw"), "image/*", &h2,
+                        &b2))
+            {
+                rawOk = statusOf(h2) == 200 &&
+                        urlshare::sniffMime(b2).startsWith(QStringLiteral("image/"));
             }
             QByteArray h3, b3;
-            if (httpGet(QStringLiteral("/s/0123456789abcdef0123456789abcdef"), "text/html",
-                        &h3, &b3)) {
+            if (httpGet(QStringLiteral("/s/0123456789abcdef0123456789abcdef"), "text/html", &h3,
+                        &b3))
+            {
                 unknownOk = statusOf(h3) == 404 && b3.contains("链接不存在");
             }
         }
         {
             QFile f(image);
-            if (f.open(QIODevice::ReadOnly)) {
+            if (f.open(QIODevice::ReadOnly))
+            {
                 const QByteArray bytes = f.readAll();
                 QString err;
                 const qint64 past = svc.nowMs() - 5000;
                 urlshare::ShareRecord *exp = svc.createLink(
-                        bytes, QStringLiteral("local:__expired_test__"),
-                        QStringLiteral("expired.png"), QImage(), 10, 10, QString(), QString(),
-                        &err, past);
-                if (exp) {
+                    bytes, QStringLiteral("local:__expired_test__"), QStringLiteral("expired.png"),
+                    QImage(), 10, 10, QString(), QString(), &err, past);
+                if (exp)
+                {
                     QByteArray h, b;
                     if (httpGet(QStringLiteral("/s/") + exp->id, "text/html", &h, &b))
                         expiredOk = statusOf(h) == 410 && b.contains("链接已过期");
@@ -2570,15 +2806,16 @@ int main(int argc, char **argv)
         }
 
         // 6) 重复生成（确认文案随 keepOld 变）→ 旧链接立即失效 → 撤销
-        QPushButton *detailRegen = urlPanel
-                ? urlPanel->findChild<QPushButton *>(QStringLiteral("urlDetailRegen"))
-                : nullptr;
-        QPushButton *detailRevoke = urlPanel
-                ? urlPanel->findChild<QPushButton *>(QStringLiteral("urlDetailRevoke"))
-                : nullptr;
+        QPushButton *detailRegen =
+            urlPanel ? urlPanel->findChild<QPushButton *>(QStringLiteral("urlDetailRegen"))
+                     : nullptr;
+        QPushButton *detailRevoke =
+            urlPanel ? urlPanel->findChild<QPushButton *>(QStringLiteral("urlDetailRevoke"))
+                     : nullptr;
         bool regenConfirmOk = false, regenOk = false, revokedByRegenOk = false;
         QString link2Url;
-        if (genOk && detailRegen && detailRegen->isVisible()) {
+        if (genOk && detailRegen && detailRegen->isVisible())
+        {
             detailRegen->click();
             for (int i = 0; i < 6; ++i)
                 app.processEvents();
@@ -2586,17 +2823,21 @@ int main(int argc, char **argv)
             QPushButton *ca = nullptr;
             const bool confirmShown = findConfirm(&ctext, &ca);
             regenConfirmOk = confirmShown && ctext.contains(QStringLiteral("立即失效"));
-            if (ca) {
+            if (ca)
+            {
                 ca->click();
-                waitUntil([&]() {
-                    const auto rs = svc.recordsForSource(key);
-                    return rs.size() >= 2 && rs.first()->id != linkId
-                            && urlshare::ShareService::isActive(rs.first(), svc.nowMs());
-                });
+                waitUntil(
+                    [&]()
+                    {
+                        const auto rs = svc.recordsForSource(key);
+                        return rs.size() >= 2 && rs.first()->id != linkId &&
+                               urlshare::ShareService::isActive(rs.first(), svc.nowMs());
+                    });
                 for (int i = 0; i < 6; ++i)
                     app.processEvents();
                 const auto rs = svc.recordsForSource(key);
-                if (rs.size() >= 2) {
+                if (rs.size() >= 2)
+                {
                     link2Url = rs.first()->url;
                     const urlshare::ShareRecord *oldRec = svc.record(linkId);
                     regenOk = regenConfirmOk && link2Url != linkUrl && oldRec && oldRec->revoked;
@@ -2608,7 +2849,8 @@ int main(int argc, char **argv)
         }
 
         bool revokeConfirmOk = false, revokeOk = false;
-        if (regenOk && detailRevoke && detailRevoke->isVisible()) {
+        if (regenOk && detailRevoke && detailRevoke->isVisible())
+        {
             detailRevoke->click();
             for (int i = 0; i < 6; ++i)
                 app.processEvents();
@@ -2616,69 +2858,81 @@ int main(int argc, char **argv)
             QPushButton *ca = nullptr;
             const bool confirmShown = findConfirm(&ctext, &ca);
             revokeConfirmOk = confirmShown && ctext.contains(QStringLiteral("无法恢复"));
-            if (ca) {
+            if (ca)
+            {
                 ca->click();
-                waitUntil([&]() {
-                    const auto rs = svc.recordsForSource(key);
-                    return !rs.isEmpty() && rs.first()->id != linkId && rs.first()->revoked;
-                });
+                waitUntil(
+                    [&]()
+                    {
+                        const auto rs = svc.recordsForSource(key);
+                        return !rs.isEmpty() && rs.first()->id != linkId && rs.first()->revoked;
+                    });
                 for (int i = 0; i < 6; ++i)
                     app.processEvents();
                 const auto rs = svc.recordsForSource(key);
                 bool allRevoked = false;
                 QString newestId;
                 for (const urlshare::ShareRecord *r : rs)
-                    if (r->id != linkId) {
+                    if (r->id != linkId)
+                    {
                         newestId = r->id;
                         allRevoked = r->revoked;
                         break;
                     }
                 bool gone = false;
-                if (!newestId.isEmpty()) {
+                if (!newestId.isEmpty())
+                {
                     QByteArray h, b;
                     if (httpGet(QStringLiteral("/s/") + newestId, "text/html", &h, &b))
                         gone = statusOf(h) == 410 && b.contains("链接已失效");
                 }
-                revokeOk = revokeConfirmOk && allRevoked && gone
-                        && rowStatusText().contains(QStringLiteral("已撤销"));
+                revokeOk = revokeConfirmOk && allRevoked && gone &&
+                           rowStatusText().contains(QStringLiteral("已撤销"));
             }
         }
 
         bool regenAgainOk = false;
         QString link3Url, link3Id;
-        if (revokeOk) {
+        if (revokeOk)
+        {
             QFrame *f = nullptr;
             QPushButton *b = findRowPrimary(QStringLiteral("重新生成"), &f);
-            if (b) {
-                const QSet<QString> beforeIds = [&]() {
+            if (b)
+            {
+                const QSet<QString> beforeIds = [&]()
+                {
                     QSet<QString> ids;
                     for (const urlshare::ShareRecord *r : svc.recordsForSource(key))
                         ids.insert(r->id);
                     return ids;
                 }();
                 b->click();
-                waitUntil([&]() {
-                    const auto rs = svc.recordsForSource(key);
-                    return !rs.isEmpty() && !beforeIds.contains(rs.first()->id)
-                            && urlshare::ShareService::isActive(rs.first(), svc.nowMs());
-                });
+                waitUntil(
+                    [&]()
+                    {
+                        const auto rs = svc.recordsForSource(key);
+                        return !rs.isEmpty() && !beforeIds.contains(rs.first()->id) &&
+                               urlshare::ShareService::isActive(rs.first(), svc.nowMs());
+                    });
                 for (int i = 0; i < 6; ++i)
                     app.processEvents();
                 const auto rs = svc.recordsForSource(key);
-                if (!rs.isEmpty() && !beforeIds.contains(rs.first()->id)
-                    && urlshare::ShareService::isActive(rs.first(), svc.nowMs())) {
+                if (!rs.isEmpty() && !beforeIds.contains(rs.first()->id) &&
+                    urlshare::ShareService::isActive(rs.first(), svc.nowMs()))
+                {
                     link3Url = rs.first()->url;
                     link3Id = rs.first()->id;
                     const qint64 remain = rs.first()->expiresAt - svc.nowMs();
-                    regenAgainOk = link3Url != linkUrl && link3Url != link2Url
-                            && remain > 23 * 3600 * 1000;
+                    regenAgainOk =
+                        link3Url != linkUrl && link3Url != link2Url && remain > 23 * 3600 * 1000;
                 }
             }
         }
 
         // 7) keepOldOnRegen=true：旧链接保留至过期（确认文案也随之变化）
         bool keepOldUiOk = false;
-        if (regenAgainOk && detailRegen) {
+        if (regenAgainOk && detailRegen)
+        {
             {
                 QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
                 st.setValue(QStringLiteral("urlshare/keepOld"), true);
@@ -2693,21 +2947,24 @@ int main(int argc, char **argv)
             QPushButton *ca = nullptr;
             const bool confirmShown = findConfirm(&ctext, &ca);
             const bool textOk = confirmShown && ctext.contains(QStringLiteral("旧链接仍可使用"));
-            if (ca) {
+            if (ca)
+            {
                 ca->click();
-                waitUntil([&]() {
-                    const auto rs = svc.recordsForSource(key);
-                    return rs.size() >= 2 && rs.first()->id != link3Id
-                            && urlshare::ShareService::isActive(rs.first(), svc.nowMs());
-                });
+                waitUntil(
+                    [&]()
+                    {
+                        const auto rs = svc.recordsForSource(key);
+                        return rs.size() >= 2 && rs.first()->id != link3Id &&
+                               urlshare::ShareService::isActive(rs.first(), svc.nowMs());
+                    });
                 for (int i = 0; i < 6; ++i)
                     app.processEvents();
                 const int active = svc.activeCountForSource(key);
                 const urlshare::ShareRecord *old3 = svc.record(link3Id);
                 QByteArray h, b;
-                const bool oldStillOpen = httpGet(QStringLiteral("/s/") + link3Id,
-                                                  "text/html", &h, &b)
-                        && statusOf(h) == 200;
+                const bool oldStillOpen =
+                    httpGet(QStringLiteral("/s/") + link3Id, "text/html", &h, &b) &&
+                    statusOf(h) == 200;
                 keepOldUiOk = textOk && active == 2 && old3 && !old3->revoked && oldStillOpen;
             }
             {
@@ -2722,22 +2979,26 @@ int main(int argc, char **argv)
         // 8) 粘贴分享链接加载：列表出现「来自链接」行，主视图切到该图（不抢焦点路径已由
         //    viewTempImageRequested 的 startedFromPath 判定，这里验证正常加载）
         bool remoteLoadOk = false;
-        if (regenAgainOk && input && loadBtn) {
+        if (regenAgainOk && input && loadBtn)
+        {
             const QString loadUrl = link3Url;
             input->setText(loadUrl);
             app.processEvents();
             loadBtn->click();
             const QString norm = urlshare::checkUrlInput(loadUrl).normalized;
             const QString rkey = QStringLiteral("url:") + norm;
-            const bool loaded = waitUntil([&]() {
-                return urlPanel->rowKeys().contains(rkey)
-                        && w.windowTitle().contains(QStringLiteral("链接图片"));
-            }, 8000);
+            const bool loaded = waitUntil(
+                [&]()
+                {
+                    return urlPanel->rowKeys().contains(rkey) &&
+                           w.windowTitle().contains(QStringLiteral("链接图片"));
+                },
+                8000);
             for (int i = 0; i < 10; ++i)
                 app.processEvents();
-            remoteLoadOk = loaded && canvas && !canvas->image().isNull()
-                    && w.windowTitle().contains(QStringLiteral("链接图片"))
-                    && urlPanel->rowKeys().contains(rkey);
+            remoteLoadOk = loaded && canvas && !canvas->image().isNull() &&
+                           w.windowTitle().contains(QStringLiteral("链接图片")) &&
+                           urlPanel->rowKeys().contains(rkey);
             w.grab().save(QDir(outDir).filePath(QStringLiteral("ui_url_panel.png")));
         }
 
@@ -2746,15 +3007,18 @@ int main(int argc, char **argv)
         bool detailVisibleOk = false, detailCopyOk = false, narrowOk = false, listFitOk = false;
         bool dockBottomOk = false;
         bool fontOk = false;
-        if (urlPanel && dock) {
-            for (QFrame *f : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow"))) {
+        if (urlPanel && dock)
+        {
+            for (QFrame *f : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow")))
+            {
                 if (!f->isVisible())
                     continue;
                 auto *pb = f->findChild<QPushButton *>(QStringLiteral("urlRowPrimary"));
-                if (pb && pb->text() == QStringLiteral("复制")) {
+                if (pb && pb->text() == QStringLiteral("复制"))
+                {
                     QMouseEvent press(QEvent::MouseButtonPress, QPoint(5, 5),
-                                      f->mapToGlobal(QPoint(5, 5)), Qt::LeftButton,
-                                      Qt::LeftButton, Qt::NoModifier);
+                                      f->mapToGlobal(QPoint(5, 5)), Qt::LeftButton, Qt::LeftButton,
+                                      Qt::NoModifier);
                     QApplication::sendEvent(f, &press);
                     break;
                 }
@@ -2763,27 +3027,27 @@ int main(int argc, char **argv)
                 app.processEvents();
             auto *detail = urlPanel->findChild<QFrame *>(QStringLiteral("urlDetail"));
             auto *linkEdit = urlPanel->findChild<QLineEdit *>(QStringLiteral("urlLinkEdit"));
-            auto *detailCopy = urlPanel
-                    ? urlPanel->findChild<QPushButton *>(QStringLiteral("urlDetailCopy"))
-                    : nullptr;
-            detailVisibleOk = detail && detail->isVisible() && linkEdit
-                    && linkEdit->text().startsWith(QStringLiteral("http://"))
-                    && detailCopy && detailCopy->isVisible();
+            auto *detailCopy =
+                urlPanel ? urlPanel->findChild<QPushButton *>(QStringLiteral("urlDetailCopy"))
+                         : nullptr;
+            detailVisibleOk = detail && detail->isVisible() && linkEdit &&
+                              linkEdit->text().startsWith(QStringLiteral("http://")) &&
+                              detailCopy && detailCopy->isVisible();
             // 统一字号自检：URL 面板各角色落到统一阶梯（正文/元信息/详情说明 13、
             // 行名称 14、徽标 11、等宽 13、按钮 13），不再整段写死 11–12px
             {
                 const style::Tokens &tk = theme::tokens();
-                const auto visLabel = [&](const char *name) -> QLabel * {
-                    for (QLabel *l : urlPanel->findChildren<QLabel *>(
-                                 QLatin1String(name))) {
+                const auto visLabel = [&](const char *name) -> QLabel *
+                {
+                    for (QLabel *l : urlPanel->findChildren<QLabel *>(QLatin1String(name)))
+                    {
                         if (l->isVisible())
                             return l;
                     }
                     return nullptr;
                 };
-                const auto px = [](const QWidget *wd) {
-                    return wd ? QFontInfo(wd->font()).pixelSize() : -1;
-                };
+                const auto px = [](const QWidget *wd)
+                { return wd ? QFontInfo(wd->font()).pixelSize() : -1; };
                 QLabel *listTitle = visLabel("urlListTitle");
                 QLabel *rowName = visLabel("urlRowName");
                 QLabel *badge = visLabel("urlBadge");
@@ -2792,49 +3056,55 @@ int main(int argc, char **argv)
                 QLabel *detailMeta = visLabel("urlDetailMeta");
                 QPushButton *primary = nullptr;
                 QPushButton *settingsBtn = nullptr;
-                for (QPushButton *b : urlPanel->findChildren<QPushButton *>(
-                             QStringLiteral("urlRowPrimary"))) {
-                    if (b->isVisible()) {
+                for (QPushButton *b :
+                     urlPanel->findChildren<QPushButton *>(QStringLiteral("urlRowPrimary")))
+                {
+                    if (b->isVisible())
+                    {
                         primary = b;
                         break;
                     }
                 }
-                for (QPushButton *b : urlPanel->findChildren<QPushButton *>(
-                             QStringLiteral("urlSettingsBtn"))) {
-                    if (b->isVisible()) {
+                for (QPushButton *b :
+                     urlPanel->findChildren<QPushButton *>(QStringLiteral("urlSettingsBtn")))
+                {
+                    if (b->isVisible())
+                    {
                         settingsBtn = b;
                         break;
                     }
                 }
-                fontOk = listTitle && rowName && badge && meta && line && detailMeta
-                        && primary && settingsBtn
-                        && px(listTitle) == tk.fontBody && px(rowName) == tk.fontItem
-                        && px(badge) == tk.fontHint && px(meta) == tk.fontBody
-                        && px(line) == tk.fontBody && px(detailMeta) == tk.fontBody
-                        && px(linkEdit) == tk.fontMono && px(primary) == tk.fontBody
-                        && px(settingsBtn) == tk.fontBody;
+                fontOk = listTitle && rowName && badge && meta && line && detailMeta && primary &&
+                         settingsBtn && px(listTitle) == tk.fontBody &&
+                         px(rowName) == tk.fontItem && px(badge) == tk.fontHint &&
+                         px(meta) == tk.fontBody && px(line) == tk.fontBody &&
+                         px(detailMeta) == tk.fontBody && px(linkEdit) == tk.fontMono &&
+                         px(primary) == tk.fontBody && px(settingsBtn) == tk.fontBody;
             }
             w.resizeDocks({dock}, {340}, Qt::Horizontal);
             for (int i = 0; i < 8; ++i)
                 app.processEvents();
-            if (auto *sc = urlPanel->findChild<QScrollArea *>(QStringLiteral("urlScroll"))) {
+            if (auto *sc = urlPanel->findChild<QScrollArea *>(QStringLiteral("urlScroll")))
+            {
                 // 列表区填满列表头与详情卡之间的空间：高度不小于内容理想高度，
                 // 内容少时也不出现纵向滚动条；底部紧邻详情卡（只隔 10px 间距）
-                listFitOk = sc->verticalScrollBar()->maximum() == 0
-                        && sc->height() >= sc->sizeHint().height();
+                listFitOk = sc->verticalScrollBar()->maximum() == 0 &&
+                            sc->height() >= sc->sizeHint().height();
                 // 详情卡贴在面板底部、不与列表重叠；行高不被压扁（内容按真实宽度换行）
                 bool rowsOk = true;
-                for (QFrame *f : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow"))) {
+                for (QFrame *f : urlPanel->findChildren<QFrame *>(QStringLiteral("urlRow")))
+                {
                     if (!f->isVisible())
                         continue;
                     if (f->height() + 1 < f->heightForWidth(f->width()))
                         rowsOk = false;
                 }
-                if (detail && detail->isVisible()) {
+                if (detail && detail->isVisible())
+                {
                     const int bottomGap = urlPanel->height() - (detail->y() + detail->height());
                     const int listGap = detail->y() - (sc->y() + sc->height());
-                    dockBottomOk = rowsOk && listGap >= 0 && listGap <= 14
-                            && bottomGap >= 0 && bottomGap <= 24;
+                    dockBottomOk = rowsOk && listGap >= 0 && listGap <= 14 && bottomGap >= 0 &&
+                                   bottomGap <= 24;
                 }
             }
             urlPanel->grab().save(QDir(outDir).filePath(QStringLiteral("ui_url_detail.png")));
@@ -2843,21 +3113,22 @@ int main(int argc, char **argv)
             for (int i = 0; i < 8; ++i)
                 app.processEvents();
             auto *scroll = urlPanel->findChild<QScrollArea *>(QStringLiteral("urlScroll"));
-            narrowOk = scroll && scroll->horizontalScrollBar()->maximum() == 0
-                    && urlPanel->width() <= 320;
+            narrowOk =
+                scroll && scroll->horizontalScrollBar()->maximum() == 0 && urlPanel->width() <= 320;
             urlPanel->grab().save(QDir(outDir).filePath(QStringLiteral("ui_url_narrow.png")));
             w.resizeDocks({dock}, {340}, Qt::Horizontal);
             for (int i = 0; i < 6; ++i)
                 app.processEvents();
 
             // 地址框里的复制图标：写入剪贴板并切换为「已复制」提示
-            if (detailVisibleOk) {
+            if (detailVisibleOk)
+            {
                 QApplication::clipboard()->clear();
                 detailCopy->click();
                 for (int i = 0; i < 5; ++i)
                     app.processEvents();
-                detailCopyOk = QApplication::clipboard()->text() == linkEdit->text()
-                        && detailCopy->toolTip() == QStringLiteral("已复制");
+                detailCopyOk = QApplication::clipboard()->text() == linkEdit->text() &&
+                               detailCopy->toolTip() == QStringLiteral("已复制");
             }
         }
 
@@ -2872,29 +3143,25 @@ int main(int argc, char **argv)
         if (urlPanel)
             urlPanel->refreshFromSettings();
 
-        const bool ok = entryOk && activateReuseOk && navOk && navSwitchOk && navAlignOk
-                && emptyOk && validateOk && rowOk
-                && genOk && genBusySeen && copyOk && copyMdOk
-                && viewerOk && rawOk && unknownOk && expiredOk
-                && regenOk && revokedByRegenOk && revokeOk && regenAgainOk
-                && keepOldUiOk && remoteLoadOk && detailVisibleOk && detailCopyOk && narrowOk
-                && listFitOk && dockBottomOk && fontOk;
-        out << (ok ? "url panel ok" : "URL PANEL FAILED")
-            << " entry=" << entryOk << " reuse=" << activateReuseOk
-            << " nav=" << navOk << " navSwitch=" << navSwitchOk << " navAlign=" << navAlignOk
-            << " empty=" << emptyOk << " validate=" << validateOk << " row=" << rowOk
-            << " gen=" << genOk << " busy=" << genBusySeen
-            << " copy=" << copyOk << " copyMd=" << copyMdOk
-            << " viewer=" << viewerOk << " raw=" << rawOk
+        const bool ok = entryOk && activateReuseOk && navOk && navSwitchOk && navAlignOk &&
+                        emptyOk && validateOk && rowOk && genOk && genBusySeen && copyOk &&
+                        copyMdOk && viewerOk && rawOk && unknownOk && expiredOk && regenOk &&
+                        revokedByRegenOk && revokeOk && regenAgainOk && keepOldUiOk &&
+                        remoteLoadOk && detailVisibleOk && detailCopyOk && narrowOk && listFitOk &&
+                        dockBottomOk && fontOk;
+        out << (ok ? "url panel ok" : "URL PANEL FAILED") << " entry=" << entryOk
+            << " reuse=" << activateReuseOk << " nav=" << navOk << " navSwitch=" << navSwitchOk
+            << " navAlign=" << navAlignOk << " empty=" << emptyOk << " validate=" << validateOk
+            << " row=" << rowOk << " gen=" << genOk << " busy=" << genBusySeen << " copy=" << copyOk
+            << " copyMd=" << copyMdOk << " viewer=" << viewerOk << " raw=" << rawOk
             << " unknown=" << unknownOk << " expired=" << expiredOk
             << " regenConfirm=" << regenConfirmOk << " regen=" << regenOk
             << " oldGone=" << revokedByRegenOk << " revokeConfirm=" << revokeConfirmOk
             << " revoke=" << revokeOk << " regenAgain=" << regenAgainOk
             << " keepOld=" << keepOldUiOk << " remoteLoad=" << remoteLoadOk
             << " detail=" << detailVisibleOk << " detailCopy=" << detailCopyOk
-            << " narrow=" << narrowOk << " listFit=" << listFitOk
-            << " dockBottom=" << dockBottomOk << " font=" << fontOk
-            << " records=" << svc.records().size() << "\n";
+            << " narrow=" << narrowOk << " listFit=" << listFitOk << " dockBottom=" << dockBottomOk
+            << " font=" << fontOk << " records=" << svc.records().size() << "\n";
         out.flush();
     }
 
@@ -2925,18 +3192,22 @@ int main(int argc, char **argv)
         ai::Session::Request last;
         ai::Callback pending;
         int calls = 0;
-        if (session) {
-            session->setBackend([&](const ai::Session::Request &r, ai::Callback cb) {
-                last = r;
-                pending = cb;
-                ++calls;
-            });
+        if (session)
+        {
+            session->setBackend(
+                [&](const ai::Session::Request &r, ai::Callback cb)
+                {
+                    last = r;
+                    pending = cb;
+                    ++calls;
+                });
         }
 
         // 1) 触发识图：卡片出现，画布尺寸不变（这是方案 E 的核心承诺）
         const QImage img = canvas ? canvas->image() : QImage();
         const QString key = ai::Session::imageKey(QStringLiteral("test.png"), img);
-        if (session) {
+        if (session)
+        {
             session->setCurrentImage(img, key, QStringLiteral("test.png"));
             session->runOcr(img, key, QStringLiteral("test.png"));
             card->present();
@@ -2948,11 +3219,12 @@ int main(int argc, char **argv)
 
         // 滚轮停在浮层上时不能穿透到画布（画布滚轮 = 缩放图片）
         const double scaleBefore = canvas ? canvas->scale() : 0.0;
-        if (card) {
+        if (card)
+        {
             const QPoint cp = card->rect().center();
             QWheelEvent wheel(QPointF(cp), QPointF(card->mapToGlobal(cp)), QPoint(),
-                              QPoint(0, -120), Qt::NoButton, Qt::NoModifier,
-                              Qt::NoScrollPhase, false);
+                              QPoint(0, -120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase,
+                              false);
             QApplication::sendEvent(card, &wheel);
             for (int i = 0; i < 3; ++i)
                 app.processEvents();
@@ -2971,10 +3243,10 @@ int main(int argc, char **argv)
         for (int i = 0; i < 6; ++i)
             app.processEvents();
         const bool gotSource = session && session->sourceText() == QStringLiteral("HELLO 123");
-        QLabel *cardTitle = card ? card->findChild<QLabel *>(QStringLiteral("aiCardTitle"))
-                                 : nullptr;
-        const bool titleShowsFile = cardTitle
-                && cardTitle->text().contains(QStringLiteral("test.png"));
+        QLabel *cardTitle =
+            card ? card->findChild<QLabel *>(QStringLiteral("aiCardTitle")) : nullptr;
+        const bool titleShowsFile =
+            cardTitle && cardTitle->text().contains(QStringLiteral("test.png"));
         // 2b) 高度设置对短文本也必须生效：旧实现只把百分比当上限，
         //     短结果的 sizeHint 顶不到上限，滑杆看起来失灵
         const int heightAt74 = card ? card->height() : 0;
@@ -2995,62 +3267,67 @@ int main(int argc, char **argv)
             w.grab().save(QDir(outDir).filePath(QStringLiteral("ui_ai_card.png")));
 
         // 3) 失败保留上次结果
-        if (session) {
+        if (session)
+        {
             session->runOcr(img, key, QStringLiteral("test.png"));
             if (pending)
                 pending(false, QStringLiteral("网络抖动"));
         }
-        const bool keptOnFailure = session
-                && session->sourceText() == QStringLiteral("HELLO 123")
-                && session->state() == ai::Session::State::Failed;
+        const bool keptOnFailure = session &&
+                                   session->sourceText() == QStringLiteral("HELLO 123") &&
+                                   session->state() == ai::Session::State::Failed;
 
         // 4) 翻译不覆盖原文；5) 重试基于原文而不是译文
-        if (session) {
+        if (session)
+        {
             session->runTranslate();
             if (pending)
                 pending(true, QStringLiteral("你好 123"));
         }
-        const bool transSeparate = session
-                && session->sourceText() == QStringLiteral("HELLO 123")
-                && session->translatedText() == QStringLiteral("你好 123");
+        const bool transSeparate = session &&
+                                   session->sourceText() == QStringLiteral("HELLO 123") &&
+                                   session->translatedText() == QStringLiteral("你好 123");
 
         // 4b) 翻译结果在浮层里只呈现译文：正文里不能再出现「【原文】/【译文】」标签
         auto *cardBody = card ? card->findChild<QPlainTextEdit *>() : nullptr;
         const QString cardBodyText = cardBody ? cardBody->toPlainText() : QString();
         const bool cardOnlyTrans = cardBodyText == QStringLiteral("你好 123");
 
-        if (session) {
+        if (session)
+        {
             session->retryOcr(QStringLiteral("第二行数字有误"));
-            const bool prevIsSource = last.previous == QStringLiteral("HELLO 123")
-                    && last.correction == QStringLiteral("第二行数字有误");
+            const bool prevIsSource = last.previous == QStringLiteral("HELLO 123") &&
+                                      last.correction == QStringLiteral("第二行数字有误");
             if (pending)
                 pending(true, QStringLiteral("HELLO 124"));
-            const bool retried = prevIsSource && session->sourceText() == QStringLiteral("HELLO 124")
-                    && !session->hasTranslation();
+            const bool retried = prevIsSource &&
+                                 session->sourceText() == QStringLiteral("HELLO 124") &&
+                                 !session->hasTranslation();
             ok = ok && retried;
         }
 
         // 6) 取消后迟到的回调被丢弃
         bool cancelOk = false;
-        if (session) {
+        if (session)
+        {
             session->runOcr(img, key, QStringLiteral("test.png"));
             ai::Callback stale = pending;
             session->cancel();
             if (stale)
                 stale(true, QStringLiteral("迟到的结果"));
-            cancelOk = !session->busy()
-                    && session->sourceText() == QStringLiteral("HELLO 124");
+            cancelOk = !session->busy() && session->sourceText() == QStringLiteral("HELLO 124");
         }
 
         // 7) 切图：结果转为「属于另一张图」，卡片给出归属提示
         QLabel *badge = card ? card->findChild<QLabel *>(QStringLiteral("aiCardBadge")) : nullptr;
         bool ownerHint = false;
-        if (session) {
+        if (session)
+        {
             QImage other(48, 48, QImage::Format_RGB32);
             other.fill(Qt::red);
-            session->setCurrentImage(
-                    other, ai::Session::imageKey(QStringLiteral("other.png"), other),
-                    QStringLiteral("other.png"));
+            session->setCurrentImage(other,
+                                     ai::Session::imageKey(QStringLiteral("other.png"), other),
+                                     QStringLiteral("other.png"));
             card->present();
             for (int i = 0; i < 6; ++i)
                 app.processEvents();
@@ -3061,21 +3338,23 @@ int main(int argc, char **argv)
 
         // 8) 拖动标题行：卡片位移应严格等于鼠标位移（不偏移、不跳）
         bool dragOk = false;
-        if (card && card->isVisible()) {
+        if (card && card->isVisible())
+        {
             QWidget *head = card->findChild<QWidget *>(QStringLiteral("aiCardHead"));
-            if (head) {
+            if (head)
+            {
                 const QPoint before = card->pos();
                 const QPoint g0 = head->mapToGlobal(QPoint(12, 12));
-                QMouseEvent press(QEvent::MouseButtonPress, QPoint(12, 12), g0,
-                                  Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                QMouseEvent press(QEvent::MouseButtonPress, QPoint(12, 12), g0, Qt::LeftButton,
+                                  Qt::LeftButton, Qt::NoModifier);
                 QApplication::sendEvent(head, &press);
                 const QPoint delta(-80, -60);
                 const QPoint g1 = g0 + delta;
-                QMouseEvent move(QEvent::MouseMove, QPoint(12, 12), g1,
-                                 Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+                QMouseEvent move(QEvent::MouseMove, QPoint(12, 12), g1, Qt::NoButton,
+                                 Qt::LeftButton, Qt::NoModifier);
                 QApplication::sendEvent(head, &move);
-                QMouseEvent release(QEvent::MouseButtonRelease, QPoint(12, 12), g1,
-                                    Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                QMouseEvent release(QEvent::MouseButtonRelease, QPoint(12, 12), g1, Qt::LeftButton,
+                                    Qt::NoButton, Qt::NoModifier);
                 QApplication::sendEvent(head, &release);
                 for (int i = 0; i < 4; ++i)
                     app.processEvents();
@@ -3085,7 +3364,8 @@ int main(int argc, char **argv)
 
         // 9) Esc 收卡片
         bool escClosed = false;
-        if (card && card->isVisible()) {
+        if (card && card->isVisible())
+        {
             QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
             QApplication::sendEvent(&w, &esc);
             for (int i = 0; i < 4; ++i)
@@ -3095,8 +3375,10 @@ int main(int argc, char **argv)
 
         // 9) 点卡片上的「展开」→ 右侧工作台 AI Tab（验证按钮真的连着）
         bool expandOk = false;
-        if (card && dockTabs && panel) {
-            for (QPushButton *b : card->findChildren<QPushButton *>()) {
+        if (card && dockTabs && panel)
+        {
+            for (QPushButton *b : card->findChildren<QPushButton *>())
+            {
                 if (b->text() != QStringLiteral("展开"))
                     continue;
                 b->click();
@@ -3110,10 +3392,11 @@ int main(int argc, char **argv)
 
         // 10) 工作台已打开时再出结果，只能更新工作台，不能再叠一层浮层卡
         bool noDup = false, cardWhenClosed = false;
-        if (card && panel && dockTabs) {
+        if (card && panel && dockTabs)
+        {
             card->dismiss();
-            bool invoked = QMetaObject::invokeMethod(&w, "showAiResultSurface",
-                                                     Qt::DirectConnection);
+            bool invoked =
+                QMetaObject::invokeMethod(&w, "showAiResultSurface", Qt::DirectConnection);
             for (int i = 0; i < 4; ++i)
                 app.processEvents();
             noDup = invoked && !card->isVisible();
@@ -3121,8 +3404,7 @@ int main(int argc, char **argv)
             // 反过来：工作台不在前台（切到信息页）时仍用浮层卡
             dockTabs->setCurrentIndex(0);
             card->dismiss();
-            invoked = QMetaObject::invokeMethod(&w, "showAiResultSurface",
-                                                Qt::DirectConnection);
+            invoked = QMetaObject::invokeMethod(&w, "showAiResultSurface", Qt::DirectConnection);
             for (int i = 0; i < 4; ++i)
                 app.processEvents();
             cardWhenClosed = invoked && card->isVisible();
@@ -3132,7 +3414,8 @@ int main(int argc, char **argv)
 
         // 11) 浮出 / 停靠回侧栏
         bool floatOk = false, dockBack = false;
-        if (panel) {
+        if (panel)
+        {
             for (QPushButton *b : panel->findChildren<QPushButton *>())
                 if (b->text() == QStringLiteral("浮出"))
                     b->click();
@@ -3153,34 +3436,31 @@ int main(int argc, char **argv)
             session->setBackend({});
         aicard::setPreferredSize(savedCardW, savedCardH); // 还原用户设置
 
-        ok = ok && cardHiddenAtStart && aiTabOk && cardShown && cardWidthOk && cardHeightOk
-                && wheelNoZoom
-                && canvasIntact
-                && running && cancelVisible && gotSource && titleShowsFile && keptOnFailure
-                && transSeparate && cardOnlyTrans && cancelOk && ownerHint && dragOk && escClosed
-                && expandOk && noDup && cardWhenClosed && floatOk && dockBack;
+        ok = ok && cardHiddenAtStart && aiTabOk && cardShown && cardWidthOk && cardHeightOk &&
+             wheelNoZoom && canvasIntact && running && cancelVisible && gotSource &&
+             titleShowsFile && keptOnFailure && transSeparate && cardOnlyTrans && cancelOk &&
+             ownerHint && dragOk && escClosed && expandOk && noDup && cardWhenClosed && floatOk &&
+             dockBack;
 
-        out << (ok ? "ai card+workbench ok" : "AI CARD FAILED")
-            << " hidden=" << cardHiddenAtStart << " tab=" << aiTabOk
-            << " shown=" << cardShown << " width=" << cardWidthOk
+        out << (ok ? "ai card+workbench ok" : "AI CARD FAILED") << " hidden=" << cardHiddenAtStart
+            << " tab=" << aiTabOk << " shown=" << cardShown << " width=" << cardWidthOk
             << " cardH74=" << heightAt74 << " cardH85=" << heightAt85
             << " heightGrows=" << cardHeightOk << " wheelNoZoom=" << wheelNoZoom
-            << " canvasIntact=" << canvasIntact
-            << " busy=" << running << " cancelBtn=" << cancelVisible
-            << " source=" << gotSource << " title=" << titleShowsFile
-            << " kept=" << keptOnFailure << " trans=" << transSeparate
-            << " cardOnlyTrans=" << cardOnlyTrans
-            << " cancel=" << cancelOk << " owner=" << ownerHint
-            << " drag=" << dragOk << " esc=" << escClosed << " expand=" << expandOk
-            << " noDup=" << noDup << " cardWhenClosed=" << cardWhenClosed
-            << " float=" << floatOk << " dockBack=" << dockBack
-            << " calls=" << calls << "\n";
+            << " canvasIntact=" << canvasIntact << " busy=" << running
+            << " cancelBtn=" << cancelVisible << " source=" << gotSource
+            << " title=" << titleShowsFile << " kept=" << keptOnFailure
+            << " trans=" << transSeparate << " cardOnlyTrans=" << cardOnlyTrans
+            << " cancel=" << cancelOk << " owner=" << ownerHint << " drag=" << dragOk
+            << " esc=" << escClosed << " expand=" << expandOk << " noDup=" << noDup
+            << " cardWhenClosed=" << cardWhenClosed << " float=" << floatOk
+            << " dockBack=" << dockBack << " calls=" << calls << "\n";
         out.flush();
     }
 
     // 工具栏图标对照图：原样放 3 倍，方便人工核对「格式转换 / 局域网传图」
     // 这类小图标在 20px 下是否真能分辨
-    if (auto *bar = w.findChild<QToolBar *>()) {
+    if (auto *bar = w.findChild<QToolBar *>())
+    {
         bar->grab()
             .scaled(bar->width() * 3, bar->height() * 3, Qt::IgnoreAspectRatio,
                     Qt::FastTransformation)

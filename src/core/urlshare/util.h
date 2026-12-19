@@ -5,13 +5,14 @@
 
 // 图片 URL 功能的纯工具函数：输入校验、图片类型识别、元数据剥离、
 // 人类可读的时长/大小文本。全部不依赖界面，便于单测。
-namespace urlshare {
+namespace urlshare
+{
 
 struct UrlCheckResult
 {
     bool ok = false;
-    QString normalized; // 可请求的地址（规整后）
-    QString error;      // 不合法时给用户看的说明
+    QString normalized;     // 可请求的地址（规整后）
+    QString error;          // 不合法时给用户看的说明
     bool extracted = false; // 是否从粘贴的整段文字（如 Markdown）里抽出的链接
 };
 

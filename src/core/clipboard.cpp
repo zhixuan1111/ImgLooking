@@ -8,8 +8,10 @@
 #include <QStandardPaths>
 #include <QStringList>
 
-namespace clipboard {
-namespace {
+namespace clipboard
+{
+namespace
+{
 
 // 关键词 → 是否要求后面紧跟分隔符。graph/flowchart 后面会带方向（graph TD），
 // 其他类型后面允许行尾、空白或冒号（gitGraph:）
@@ -19,35 +21,35 @@ struct Signature
 };
 
 const Signature kSignatures[] = {
-    { "graph" },
-    { "flowchart" },
-    { "sequenceDiagram" },
-    { "classDiagram" },
-    { "classDiagram-v2" },
-    { "stateDiagram" },
-    { "stateDiagram-v2" },
-    { "erDiagram" },
-    { "journey" },
-    { "gantt" },
-    { "pie" },
-    { "quadrantChart" },
-    { "requirementDiagram" },
-    { "gitGraph" },
-    { "C4Context" },
-    { "C4Container" },
-    { "C4Component" },
-    { "C4Dynamic" },
-    { "C4Deployment" },
-    { "mindmap" },
-    { "timeline" },
-    { "zenuml" },
-    { "sankey-beta" },
-    { "xychart-beta" },
-    { "block-beta" },
-    { "packet-beta" },
-    { "architecture-beta" },
-    { "kanban" },
-    { "radar-beta" },
+    {"graph"},
+    {"flowchart"},
+    {"sequenceDiagram"},
+    {"classDiagram"},
+    {"classDiagram-v2"},
+    {"stateDiagram"},
+    {"stateDiagram-v2"},
+    {"erDiagram"},
+    {"journey"},
+    {"gantt"},
+    {"pie"},
+    {"quadrantChart"},
+    {"requirementDiagram"},
+    {"gitGraph"},
+    {"C4Context"},
+    {"C4Container"},
+    {"C4Component"},
+    {"C4Dynamic"},
+    {"C4Deployment"},
+    {"mindmap"},
+    {"timeline"},
+    {"zenuml"},
+    {"sankey-beta"},
+    {"xychart-beta"},
+    {"block-beta"},
+    {"packet-beta"},
+    {"architecture-beta"},
+    {"kanban"},
+    {"radar-beta"},
 };
 
 // 关键词后面必须是行尾 / 空白 / 冒号，避免 "graphics" 之类被误判
@@ -65,9 +67,10 @@ bool looksLikeSvg(const QString &text)
     if (t.startsWith(QLatin1String("<svg"), Qt::CaseInsensitive))
         return true;
     // 带 XML 声明 / DOCTYPE / 注释头的 SVG：头部里有 <svg 就算
-    if (t.startsWith(QLatin1String("<?xml"), Qt::CaseInsensitive)
-        || t.startsWith(QLatin1String("<!DOCTYPE"), Qt::CaseInsensitive)
-        || t.startsWith(QLatin1String("<!--"))) {
+    if (t.startsWith(QLatin1String("<?xml"), Qt::CaseInsensitive) ||
+        t.startsWith(QLatin1String("<!DOCTYPE"), Qt::CaseInsensitive) ||
+        t.startsWith(QLatin1String("<!--")))
+    {
         return t.left(4096).contains(QLatin1String("<svg"), Qt::CaseInsensitive);
     }
     return false;
@@ -98,17 +101,21 @@ QString mermaidType(const QString &text)
     const QStringList lines = stripFences(text).split(QLatin1Char('\n'));
     bool inFrontMatter = false;
     bool frontMatterDone = false;
-    for (const QString &rawLine : lines) {
+    for (const QString &rawLine : lines)
+    {
         const QString line = rawLine.trimmed();
         if (line.isEmpty())
             continue;
         // YAML front matter（--- title: xxx ---）跳过
-        if (!frontMatterDone && line == QLatin1String("---") && !inFrontMatter) {
+        if (!frontMatterDone && line == QLatin1String("---") && !inFrontMatter)
+        {
             inFrontMatter = true;
             continue;
         }
-        if (inFrontMatter) {
-            if (line == QLatin1String("---")) {
+        if (inFrontMatter)
+        {
+            if (line == QLatin1String("---"))
+            {
                 inFrontMatter = false;
                 frontMatterDone = true;
             }
@@ -117,10 +124,11 @@ QString mermaidType(const QString &text)
         // 注释与 init / theme 指令
         if (line.startsWith(QLatin1String("%%")))
             continue;
-        for (const Signature &sig : kSignatures) {
+        for (const Signature &sig : kSignatures)
+        {
             const QLatin1String kw(sig.keyword);
-            if (line.startsWith(kw, Qt::CaseInsensitive)
-                && keywordBoundary(line, kw.size())) {
+            if (line.startsWith(kw, Qt::CaseInsensitive) && keywordBoundary(line, kw.size()))
+            {
                 return QString::fromLatin1(sig.keyword);
             }
         }
@@ -162,25 +170,29 @@ bool writeTemp(const QByteArray &data, const QString &fileName, QString *path, Q
     const QString file = tempDir() + QLatin1Char('/') + fileName;
 
     QFile f(file);
-    if (f.open(QIODevice::ReadOnly)) {
+    if (f.open(QIODevice::ReadOnly))
+    {
         const bool same = f.readAll() == data;
         f.close();
-        if (same) {
+        if (same)
+        {
             if (path)
                 *path = file;
             return true; // 内容没变：不刷新修改时间，让下游缓存继续命中
         }
     }
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+    {
         if (error)
             *error = f.errorString().isEmpty()
-                    ? QStringLiteral("无法写入临时文件 %1").arg(QDir::toNativeSeparators(file))
-                    : f.errorString();
+                         ? QStringLiteral("无法写入临时文件 %1").arg(QDir::toNativeSeparators(file))
+                         : f.errorString();
         return false;
     }
     const bool ok = f.write(data) == data.size();
     f.close();
-    if (!ok) {
+    if (!ok)
+    {
         if (error)
             *error = QStringLiteral("写入临时文件失败");
         return false;
@@ -205,9 +217,9 @@ int cleanupTempFiles(int daysOld)
         return 0;
     const QDateTime cutoff = QDateTime::currentDateTime().addDays(-daysOld);
     int removed = 0;
-    const QFileInfoList entries =
-            dir.entryInfoList(QDir::Files, QDir::Time);
-    for (const QFileInfo &fi : entries) {
+    const QFileInfoList entries = dir.entryInfoList(QDir::Files, QDir::Time);
+    for (const QFileInfo &fi : entries)
+    {
         if (fi.lastModified() < cutoff && QFile::remove(fi.absoluteFilePath()))
             ++removed;
     }

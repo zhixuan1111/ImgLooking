@@ -8,8 +8,10 @@
 #include <QUrl>
 #include <QUdpSocket>
 
-namespace urlshare {
-namespace {
+namespace urlshare
+{
+namespace
+{
 
 bool looksLikeSvg(const QByteArray &data)
 {
@@ -23,18 +25,26 @@ bool looksLikeSvg(const QByteArray &data)
 QString extOfMime(const QString &mime)
 {
     const QString m = mime.toLower();
-    if (m == QLatin1String("image/png")) return QStringLiteral("png");
-    if (m == QLatin1String("image/jpeg")) return QStringLiteral("jpg");
-    if (m == QLatin1String("image/gif")) return QStringLiteral("gif");
-    if (m == QLatin1String("image/webp")) return QStringLiteral("webp");
-    if (m == QLatin1String("image/bmp")) return QStringLiteral("bmp");
-    if (m == QLatin1String("image/tiff")) return QStringLiteral("tif");
+    if (m == QLatin1String("image/png"))
+        return QStringLiteral("png");
+    if (m == QLatin1String("image/jpeg"))
+        return QStringLiteral("jpg");
+    if (m == QLatin1String("image/gif"))
+        return QStringLiteral("gif");
+    if (m == QLatin1String("image/webp"))
+        return QStringLiteral("webp");
+    if (m == QLatin1String("image/bmp"))
+        return QStringLiteral("bmp");
+    if (m == QLatin1String("image/tiff"))
+        return QStringLiteral("tif");
     if (m == QLatin1String("image/x-icon") || m == QLatin1String("image/vnd.microsoft.icon"))
         return QStringLiteral("ico");
-    if (m == QLatin1String("image/svg+xml")) return QStringLiteral("svg");
+    if (m == QLatin1String("image/svg+xml"))
+        return QStringLiteral("svg");
     if (m == QLatin1String("image/heic") || m == QLatin1String("image/heif"))
         return QStringLiteral("heic");
-    if (m == QLatin1String("image/avif")) return QStringLiteral("avif");
+    if (m == QLatin1String("image/avif"))
+        return QStringLiteral("avif");
     return QStringLiteral("img");
 }
 
@@ -45,8 +55,10 @@ bool findJpegExif(const QByteArray &b, int *tiffOff, int *tiffLen)
     if (b.size() < 4 || (quint8)b.at(0) != 0xFF || (quint8)b.at(1) != 0xD8)
         return false;
     int i = 2;
-    while (i + 4 <= b.size()) {
-        if ((quint8)b.at(i) != 0xFF) {
+    while (i + 4 <= b.size())
+    {
+        if ((quint8)b.at(i) != 0xFF)
+        {
             ++i;
             continue;
         }
@@ -68,8 +80,8 @@ bool findJpegExif(const QByteArray &b, int *tiffOff, int *tiffLen)
             return false;
         const int payload = i + 2;
         const int payloadLen = segLen - 2;
-        if (marker == 0xE1 && payloadLen > 6
-            && b.mid(payload, 6) == QByteArray("Exif\0\0", 6)) {
+        if (marker == 0xE1 && payloadLen > 6 && b.mid(payload, 6) == QByteArray("Exif\0\0", 6))
+        {
             if (tiffOff)
                 *tiffOff = payload + 6;
             if (tiffLen)
@@ -91,17 +103,19 @@ bool tiffHasGps(const QByteArray &b, int off, int len)
     const bool big = t.startsWith("MM");
     if (!little && !big)
         return false;
-    auto u16 = [&](int p) -> int {
+    auto u16 = [&](int p) -> int
+    {
         const auto *d = reinterpret_cast<const unsigned char *>(t.constData());
         return little ? (d[p] | (d[p + 1] << 8)) : ((d[p] << 8) | d[p + 1]);
     };
-    auto u32 = [&](int p) -> quint32 {
+    auto u32 = [&](int p) -> quint32
+    {
         const auto *d = reinterpret_cast<const unsigned char *>(t.constData());
         if (little)
-            return quint32(d[p]) | (quint32(d[p + 1]) << 8) | (quint32(d[p + 2]) << 16)
-                    | (quint32(d[p + 3]) << 24);
-        return (quint32(d[p]) << 24) | (quint32(d[p + 1]) << 16) | (quint32(d[p + 2]) << 8)
-                | quint32(d[p + 3]);
+            return quint32(d[p]) | (quint32(d[p + 1]) << 8) | (quint32(d[p + 2]) << 16) |
+                   (quint32(d[p + 3]) << 24);
+        return (quint32(d[p]) << 24) | (quint32(d[p + 1]) << 16) | (quint32(d[p + 2]) << 8) |
+               quint32(d[p + 3]);
     };
     if (u16(2) != 42)
         return false;
@@ -109,11 +123,13 @@ bool tiffHasGps(const QByteArray &b, int off, int len)
     if (ifd > quint32(t.size() - 2))
         return false;
     const int n = u16(int(ifd));
-    for (int i = 0; i < n; ++i) {
+    for (int i = 0; i < n; ++i)
+    {
         const int e = int(ifd) + 2 + i * 12;
         if (e + 12 > t.size())
             break;
-        if (u16(e) == 0x8825) {
+        if (u16(e) == 0x8825)
+        {
             // GPS IFD 偏移非 0 才算真的带定位
             const quint32 gpsOff = u32(e + 8);
             return gpsOff != 0;
@@ -128,17 +144,20 @@ bool pngExifChunk(const QByteArray &b, int *dataOff, int *dataLen)
     if (b.size() < 8 || memcmp(b.constData(), sig, 8) != 0)
         return false;
     int i = 8;
-    while (i + 12 <= b.size()) {
-        auto be32 = [&](int p) -> quint32 {
+    while (i + 12 <= b.size())
+    {
+        auto be32 = [&](int p) -> quint32
+        {
             const auto *d = reinterpret_cast<const unsigned char *>(b.constData());
-            return (quint32(d[p]) << 24) | (quint32(d[p + 1]) << 16) | (quint32(d[p + 2]) << 8)
-                    | quint32(d[p + 3]);
+            return (quint32(d[p]) << 24) | (quint32(d[p + 1]) << 16) | (quint32(d[p + 2]) << 8) |
+                   quint32(d[p + 3]);
         };
         const quint32 len = be32(i);
         const QByteArray type = b.mid(i + 4, 4);
         if (len > quint32(b.size())) // 防御损坏文件
             return false;
-        if (type == "eXIf") {
+        if (type == "eXIf")
+        {
             if (dataOff)
                 *dataOff = i + 8;
             if (dataLen)
@@ -158,7 +177,8 @@ UrlCheckResult checkUrlInput(const QString &raw)
 {
     UrlCheckResult r;
     QString t = raw.trimmed();
-    if (t.isEmpty()) {
+    if (t.isEmpty())
+    {
         r.error = QStringLiteral("请粘贴图片 URL");
         return r;
     }
@@ -166,16 +186,18 @@ UrlCheckResult checkUrlInput(const QString &raw)
     // 整段是 Markdown 图片 / 链接（![alt](url)、[text](url)）或成对包裹的链接时，抽出 URL。
     // 只认「整段恰好被一种包裹语法包住」的输入，避免把带空格的普通句子误当链接。
     static const QRegularExpression mdRx(
-            QStringLiteral("^!?\\[[^\\]]*\\]\\(\\s*(https?://[^\\s\\)]+)\\s*\\)$"),
-            QRegularExpression::CaseInsensitiveOption);
+        QStringLiteral("^!?\\[[^\\]]*\\]\\(\\s*(https?://[^\\s\\)]+)\\s*\\)$"),
+        QRegularExpression::CaseInsensitiveOption);
     QRegularExpressionMatch mm = mdRx.match(t);
-    if (mm.hasMatch()) {
+    if (mm.hasMatch())
+    {
         t = mm.captured(1);
         r.extracted = true;
     }
     // 去成对引号 / 尖括号
     t = t.trimmed();
-    auto stripPair = [&](QChar a, QChar b) {
+    auto stripPair = [&](QChar a, QChar b)
+    {
         if (t.size() >= 2 && t.startsWith(a) && t.endsWith(b))
             t = t.mid(1, t.size() - 2).trimmed();
     };
@@ -186,14 +208,16 @@ UrlCheckResult checkUrlInput(const QString &raw)
     stripPair(QChar(0x300C), QChar(0x300D));
     stripPair(QLatin1Char('<'), QLatin1Char('>'));
 
-    if (t.contains(QLatin1Char(' ')) || t.contains(QLatin1Char('\t'))
-        || t.contains(QLatin1Char('\n'))) {
+    if (t.contains(QLatin1Char(' ')) || t.contains(QLatin1Char('\t')) ||
+        t.contains(QLatin1Char('\n')))
+    {
         r.error = QStringLiteral("链接格式不正确，请检查是否复制完整");
         return r;
     }
 
     const int colon = t.indexOf(QLatin1String("://"));
-    if (colon <= 0 || t.contains(QLatin1Char(' '))) {
+    if (colon <= 0 || t.contains(QLatin1Char(' ')))
+    {
         // 可能带了别的协议（file: / ftp: / data: …）或根本不是链接
         static const QRegularExpression schemeRx(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]*:"));
         if (schemeRx.match(t).hasMatch())
@@ -203,13 +227,15 @@ UrlCheckResult checkUrlInput(const QString &raw)
         return r;
     }
     const QString scheme = t.left(colon).toLower();
-    if (scheme != QLatin1String("http") && scheme != QLatin1String("https")) {
+    if (scheme != QLatin1String("http") && scheme != QLatin1String("https"))
+    {
         r.error = QStringLiteral("仅支持 http / https 链接");
         return r;
     }
 
     QUrl url(t, QUrl::StrictMode);
-    if (!url.isValid() || url.host().isEmpty() || url.host().contains(QLatin1Char(' '))) {
+    if (!url.isValid() || url.host().isEmpty() || url.host().contains(QLatin1Char(' ')))
+    {
         r.error = QStringLiteral("链接格式不正确，请检查是否复制完整");
         return r;
     }
@@ -225,8 +251,8 @@ QString sniffMime(const QByteArray &data, const QString &fallbackContentType)
         return QString();
     const auto *d = reinterpret_cast<const unsigned char *>(data.constData());
     const int n = data.size();
-    if (n >= 8 && d[0] == 0x89 && d[1] == 0x50 && d[2] == 0x4E && d[3] == 0x47
-        && d[4] == 0x0D && d[5] == 0x0A && d[6] == 0x1A && d[7] == 0x0A)
+    if (n >= 8 && d[0] == 0x89 && d[1] == 0x50 && d[2] == 0x4E && d[3] == 0x47 && d[4] == 0x0D &&
+        d[5] == 0x0A && d[6] == 0x1A && d[7] == 0x0A)
         return QStringLiteral("image/png");
     if (n >= 3 && d[0] == 0xFF && d[1] == 0xD8 && d[2] == 0xFF)
         return QStringLiteral("image/jpeg");
@@ -242,7 +268,8 @@ QString sniffMime(const QByteArray &data, const QString &fallbackContentType)
         return QStringLiteral("image/tiff");
     if (n >= 4 && d[0] == 0x00 && d[1] == 0x00 && d[2] == 0x01 && d[3] == 0x00)
         return QStringLiteral("image/x-icon");
-    if (n >= 12 && data.mid(4, 4) == "ftyp") {
+    if (n >= 12 && data.mid(4, 4) == "ftyp")
+    {
         const QByteArray brand = data.mid(8, 4).toLower();
         if (brand == "avif" || brand == "avis")
             return QStringLiteral("image/avif");
@@ -255,16 +282,25 @@ QString sniffMime(const QByteArray &data, const QString &fallbackContentType)
     // 魔数没认出来：交给 Qt 的图片嗅探（QImageReader 支持的一些冷门格式）
     QBuffer buf;
     buf.setData(data);
-    if (buf.open(QIODevice::ReadOnly)) {
+    if (buf.open(QIODevice::ReadOnly))
+    {
         const QByteArray fmt = QImageReader::imageFormat(&buf).toLower();
-        if (fmt == "png") return QStringLiteral("image/png");
-        if (fmt == "jpeg" || fmt == "jpg") return QStringLiteral("image/jpeg");
-        if (fmt == "gif") return QStringLiteral("image/gif");
-        if (fmt == "webp") return QStringLiteral("image/webp");
-        if (fmt == "bmp") return QStringLiteral("image/bmp");
-        if (fmt == "tiff") return QStringLiteral("image/tiff");
-        if (fmt == "ico") return QStringLiteral("image/x-icon");
-        if (fmt == "svg") return QStringLiteral("image/svg+xml");
+        if (fmt == "png")
+            return QStringLiteral("image/png");
+        if (fmt == "jpeg" || fmt == "jpg")
+            return QStringLiteral("image/jpeg");
+        if (fmt == "gif")
+            return QStringLiteral("image/gif");
+        if (fmt == "webp")
+            return QStringLiteral("image/webp");
+        if (fmt == "bmp")
+            return QStringLiteral("image/bmp");
+        if (fmt == "tiff")
+            return QStringLiteral("image/tiff");
+        if (fmt == "ico")
+            return QStringLiteral("image/x-icon");
+        if (fmt == "svg")
+            return QStringLiteral("image/svg+xml");
     }
 
     // 最后才看服务器给的 Content-Type，但只认 image/*（不把网页当图片）
@@ -301,14 +337,17 @@ bool hasGps(const QByteArray &bytes)
 QByteArray stripMetadata(const QByteArray &bytes)
 {
     // —— JPEG：删掉 APP1 Exif 段，其余原样保留 ——
-    if (bytes.size() >= 4 && (quint8)bytes.at(0) == 0xFF && (quint8)bytes.at(1) == 0xD8) {
+    if (bytes.size() >= 4 && (quint8)bytes.at(0) == 0xFF && (quint8)bytes.at(1) == 0xD8)
+    {
         QByteArray out;
         out.reserve(bytes.size());
         out.append(char(0xFF));
         out.append(char(0xD8));
         int i = 2;
-        while (i + 4 <= bytes.size()) {
-            if ((quint8)bytes.at(i) != 0xFF) {
+        while (i + 4 <= bytes.size())
+        {
+            if ((quint8)bytes.at(i) != 0xFF)
+            {
                 // 结构异常：放弃剥离，原样返回，绝不冒险改坏图片
                 return bytes;
             }
@@ -319,15 +358,18 @@ QByteArray stripMetadata(const QByteArray &bytes)
                 return bytes;
             const int marker = (quint8)bytes.at(i);
             ++i;
-            if (marker == 0xD9) { // EOI
+            if (marker == 0xD9)
+            { // EOI
                 out.append(bytes.mid(markerStart));
                 return out;
             }
-            if (marker == 0xDA) { // SOS：剩余全部是压缩数据
+            if (marker == 0xDA)
+            { // SOS：剩余全部是压缩数据
                 out.append(bytes.mid(markerStart));
                 return out;
             }
-            if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) {
+            if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7))
+            {
                 out.append(char(0xFF));
                 out.append(char(marker));
                 continue;
@@ -338,8 +380,8 @@ QByteArray stripMetadata(const QByteArray &bytes)
             if (segLen < 2 || i + segLen > bytes.size())
                 return bytes;
             const int payload = i + 2;
-            const bool isExif = marker == 0xE1 && segLen - 2 > 6
-                    && bytes.mid(payload, 6) == QByteArray("Exif\0\0", 6);
+            const bool isExif = marker == 0xE1 && segLen - 2 > 6 &&
+                                bytes.mid(payload, 6) == QByteArray("Exif\0\0", 6);
             if (!isExif)
                 out.append(bytes.mid(markerStart, (i + segLen) - markerStart));
             i += segLen;
@@ -349,15 +391,17 @@ QByteArray stripMetadata(const QByteArray &bytes)
 
     // —— PNG：删掉 eXIf 块 ——
     static const char sig[8] = {'\x89', 'P', 'N', 'G', '\r', '\n', '\x1a', '\n'};
-    if (bytes.size() >= 8 && memcmp(bytes.constData(), sig, 8) == 0) {
+    if (bytes.size() >= 8 && memcmp(bytes.constData(), sig, 8) == 0)
+    {
         QByteArray out;
         out.reserve(bytes.size());
         out.append(bytes.left(8));
         int i = 8;
-        while (i + 12 <= bytes.size()) {
+        while (i + 12 <= bytes.size())
+        {
             const auto *d = reinterpret_cast<const unsigned char *>(bytes.constData());
-            const quint32 len = (quint32(d[i]) << 24) | (quint32(d[i + 1]) << 16)
-                    | (quint32(d[i + 2]) << 8) | quint32(d[i + 3]);
+            const quint32 len = (quint32(d[i]) << 24) | (quint32(d[i + 1]) << 16) |
+                                (quint32(d[i + 2]) << 8) | quint32(d[i + 3]);
             if (len > quint32(bytes.size()) || i + 12 + qint64(len) > bytes.size())
                 return bytes;
             const QByteArray type = bytes.mid(i + 4, 4);
@@ -379,17 +423,20 @@ QString localIPv4()
     {
         QUdpSocket probe;
         probe.connectToHost(QHostAddress(QStringLiteral("8.8.8.8")), 53);
-        if (probe.state() == QAbstractSocket::ConnectedState) {
+        if (probe.state() == QAbstractSocket::ConnectedState)
+        {
             const QHostAddress la = probe.localAddress();
             if (la.protocol() == QAbstractSocket::IPv4Protocol && !la.isNull() && !la.isLoopback())
                 return la.toString();
         }
     }
     const auto ifaces = QNetworkInterface::allInterfaces();
-    for (const QNetworkInterface &ni : ifaces) {
+    for (const QNetworkInterface &ni : ifaces)
+    {
         if (!(ni.flags() & QNetworkInterface::IsUp) || ni.flags() & QNetworkInterface::IsLoopBack)
             continue;
-        for (const QNetworkAddressEntry &e : ni.addressEntries()) {
+        for (const QNetworkAddressEntry &e : ni.addressEntries())
+        {
             const QHostAddress ip = e.ip();
             if (ip.protocol() == QAbstractSocket::IPv4Protocol && !ip.isLoopback())
                 return ip.toString();
@@ -422,7 +469,8 @@ QString remainingText(qint64 msRemaining)
     if (min < 60)
         return QStringLiteral("%1 分钟").arg(min);
     const qint64 hour = min / 60;
-    if (hour < 24) {
+    if (hour < 24)
+    {
         const qint64 remMin = min % 60;
         return remMin > 0 ? QStringLiteral("%1 小时 %2 分钟").arg(hour).arg(remMin)
                           : QStringLiteral("%1 小时").arg(hour);
@@ -438,19 +486,24 @@ QString fileNameFromResponse(const QString &url, const QString &contentDispositi
     QString name;
     // Content-Disposition: attachment; filename*=UTF-8''xxx 或 filename="xxx"
     const QString cd = contentDisposition;
-    if (!cd.isEmpty()) {
+    if (!cd.isEmpty())
+    {
         QRegularExpression rx(QStringLiteral("filename\\*\\s*=\\s*(?:UTF-8|utf-8)''([^;]+)"));
         auto m = rx.match(cd);
-        if (m.hasMatch()) {
+        if (m.hasMatch())
+        {
             name = QUrl::fromPercentEncoding(m.captured(1).trimmed().toUtf8());
-        } else {
+        }
+        else
+        {
             QRegularExpression rx2(QStringLiteral("filename\\s*=\\s*\"?([^\";]+)\"?"));
             m = rx2.match(cd);
             if (m.hasMatch())
                 name = m.captured(1).trimmed();
         }
     }
-    if (name.isEmpty()) {
+    if (name.isEmpty())
+    {
         const QUrl u(url);
         name = QUrl::fromPercentEncoding(u.fileName(QUrl::FullyEncoded).toUtf8());
     }

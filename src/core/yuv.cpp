@@ -10,7 +10,8 @@
 #include <cmath>
 #include <cstring>
 
-namespace yuv {
+namespace yuv
+{
 
 // ---------------------------------------------------------------------------
 // 格式表
@@ -48,7 +49,8 @@ const QVector<Format> &formats()
 const Format &format(const QString &key)
 {
     const QString k = key.toUpper();
-    for (const Format &f : formats()) {
+    for (const Format &f : formats())
+    {
         if (f.key == k)
             return f;
     }
@@ -58,7 +60,8 @@ const Format &format(const QString &key)
 const QStringList &formatKeys()
 {
     static QStringList keys;
-    if (keys.isEmpty()) {
+    if (keys.isEmpty())
+    {
         for (const Format &f : formats())
             keys << f.key;
     }
@@ -69,7 +72,8 @@ int frameSize(int width, int height, const Format &f)
 {
     const int cw = (width + f.sx - 1) / f.sx;
     const int ch = (height + f.sy - 1) / f.sy;
-    switch (f.layout) {
+    switch (f.layout)
+    {
     case Layout::Grey:
         return width * height;
     case Layout::Planar:
@@ -94,29 +98,31 @@ const QVector<ColorMatrix> &matrices()
 ColorMatrix resolveMatrix(const QString &key)
 {
     const QString k = key.toLower();
-    for (const ColorMatrix &m : matrices()) {
+    for (const ColorMatrix &m : matrices())
+    {
         if (m.key == k)
             return m;
     }
     return matrices().first();
 }
 
-namespace {
+namespace
+{
 
 // 格式 key ↔ 文件扩展名 的唯一映射表（yuvExtensions / isRgbExtension 共用）
 const QHash<QString, QString> &rgbExtMap()
 {
     static const QHash<QString, QString> m = {
-        {QStringLiteral("RGB888"),   QStringLiteral("rgb")},
-        {QStringLiteral("BGR888"),   QStringLiteral("bgr")},
+        {QStringLiteral("RGB888"), QStringLiteral("rgb")},
+        {QStringLiteral("BGR888"), QStringLiteral("bgr")},
         {QStringLiteral("RGBA8888"), QStringLiteral("rgba")},
         {QStringLiteral("BGRA8888"), QStringLiteral("bgra")},
         {QStringLiteral("ARGB8888"), QStringLiteral("argb")},
         {QStringLiteral("ABGR8888"), QStringLiteral("abgr")},
-        {QStringLiteral("RGB565"),   QStringLiteral("rgb565")},
-        {QStringLiteral("BGR565"),   QStringLiteral("bgr565")},
-        {QStringLiteral("RGB555"),   QStringLiteral("rgb555")},
-        {QStringLiteral("BGR555"),   QStringLiteral("bgr555")},
+        {QStringLiteral("RGB565"), QStringLiteral("rgb565")},
+        {QStringLiteral("BGR565"), QStringLiteral("bgr565")},
+        {QStringLiteral("RGB555"), QStringLiteral("rgb555")},
+        {QStringLiteral("BGR555"), QStringLiteral("bgr555")},
     };
     return m;
 }
@@ -125,8 +131,8 @@ const QHash<QString, QString> &rgbExtMap()
 
 QStringList yuvExtensions()
 {
-    QStringList exts = {QStringLiteral("yuv"), QStringLiteral("y4m"), QStringLiteral("raw"),
-                        QStringLiteral("i420"), QStringLiteral("nv12"), QStringLiteral("yuyv"),
+    QStringList exts = {QStringLiteral("yuv"),  QStringLiteral("y4m"),    QStringLiteral("raw"),
+                        QStringLiteral("i420"), QStringLiteral("nv12"),   QStringLiteral("yuyv"),
                         QStringLiteral("uyvy"), QStringLiteral("yuv420p")};
     // 裸 RGB 像素流也走同一条"需要宽高参数"的管线
     for (const QString &e : rgbExtMap())
@@ -156,14 +162,16 @@ qint64 fileByteSize(const QString &path)
 // 查找表
 // ---------------------------------------------------------------------------
 
-namespace {
+namespace
+{
 
 inline uchar clamp8(int v)
 {
     return static_cast<uchar>(v < 0 ? 0 : (v > 255 ? 255 : v));
 }
 
-struct Luts {
+struct Luts
+{
     std::array<int, 256> yt{};
     std::array<int, 256> rv{};
     std::array<int, 256> bu{};
@@ -179,7 +187,8 @@ Luts buildLuts(const ColorMatrix &m, bool fullRange)
     const double kr = m.kr, kb = m.kb, kg = m.kg();
 
     Luts t;
-    for (int i = 0; i < 256; ++i) {
+    for (int i = 0; i < 256; ++i)
+    {
         t.yt[i] = clamp8(static_cast<int>(std::lround((i - yOff) * ys)));
         const double c = i - 128.0;
         t.rv[i] = static_cast<int>(std::lround(2.0 * (1.0 - kr) * c * cs));
@@ -195,7 +204,8 @@ const int *clipTable()
 {
     static int table[1024];
     static bool ready = false;
-    if (!ready) {
+    if (!ready)
+    {
         for (int i = 0; i < 1024; ++i)
             table[i] = clamp8(i - 512);
         ready = true;
@@ -213,7 +223,8 @@ inline int clip(int v)
     return t[v + 512];
 }
 
-struct Planes {
+struct Planes
+{
     const uchar *y = nullptr;
     const uchar *u = nullptr;
     const uchar *v = nullptr;
@@ -230,23 +241,32 @@ Planes splitPlanes(const QByteArray &data, int w, int h, const Format &f)
     p.cw = (w + f.sx - 1) / f.sx;
     p.ch = (h + f.sy - 1) / f.sy;
 
-    if (f.layout == Layout::Planar) {
+    if (f.layout == Layout::Planar)
+    {
         const uchar *c0 = base + w * h;
         const uchar *c1 = c0 + p.cw * p.ch;
-        if (f.order == Order::YVU) {
+        if (f.order == Order::YVU)
+        {
             p.v = c0;
             p.u = c1;
-        } else {
+        }
+        else
+        {
             p.u = c0;
             p.v = c1;
         }
-    } else if (f.layout == Layout::Semi) {
+    }
+    else if (f.layout == Layout::Semi)
+    {
         const uchar *c = base + w * h;
         p.step = 2;
-        if (f.order == Order::VU) {
+        if (f.order == Order::VU)
+        {
             p.v = c;
             p.u = c + 1;
-        } else {
+        }
+        else
+        {
             p.u = c;
             p.v = c + 1;
         }
@@ -268,7 +288,8 @@ QImage Frame::toImage() const
     const int need = frameSize(width, height, fmt);
     QByteArray padded;
     const QByteArray *src = &data;
-    if (data.size() < need) {
+    if (data.size() < need)
+    {
         padded = data;
         padded.append(QByteArray(need - data.size(), '\0'));
         src = &padded;
@@ -278,11 +299,14 @@ QImage Frame::toImage() const
     QImage img(width, height, QImage::Format_RGB888);
     const uchar *bytes = reinterpret_cast<const uchar *>(src->constData());
 
-    if (fmt.layout == Layout::Grey) {
-        for (int j = 0; j < height; ++j) {
+    if (fmt.layout == Layout::Grey)
+    {
+        for (int j = 0; j < height; ++j)
+        {
             uchar *line = img.scanLine(j);
             const uchar *row = bytes + j * width;
-            for (int i = 0; i < width; ++i) {
+            for (int i = 0; i < width; ++i)
+            {
                 const int yy = t.yt[row[i]];
                 line[i * 3] = static_cast<uchar>(yy);
                 line[i * 3 + 1] = static_cast<uchar>(yy);
@@ -292,20 +316,37 @@ QImage Frame::toImage() const
         return img;
     }
 
-    if (fmt.layout == Layout::Packed) {
+    if (fmt.layout == Layout::Packed)
+    {
         const Order order = fmt.order;
-        for (int j = 0; j < height; ++j) {
+        for (int j = 0; j < height; ++j)
+        {
             uchar *line = img.scanLine(j);
             const uchar *row = bytes + j * width * 2;
-            for (int i = 0; i < width; i += 2) {
+            for (int i = 0; i < width; i += 2)
+            {
                 const uchar *p = row + i * 2;
                 uchar y0, y1, uu, vv;
-                if (order == Order::YUYV) {
-                    y0 = p[0]; uu = p[1]; y1 = p[2]; vv = p[3];
-                } else if (order == Order::UYVY) {
-                    uu = p[0]; y0 = p[1]; vv = p[2]; y1 = p[3];
-                } else { // YVYU
-                    y0 = p[0]; vv = p[1]; y1 = p[2]; uu = p[3];
+                if (order == Order::YUYV)
+                {
+                    y0 = p[0];
+                    uu = p[1];
+                    y1 = p[2];
+                    vv = p[3];
+                }
+                else if (order == Order::UYVY)
+                {
+                    uu = p[0];
+                    y0 = p[1];
+                    vv = p[2];
+                    y1 = p[3];
+                }
+                else
+                { // YVYU
+                    y0 = p[0];
+                    vv = p[1];
+                    y1 = p[2];
+                    uu = p[3];
                 }
                 const int rv = t.rv[vv], bu = t.bu[uu];
                 const int gy = t.gu[uu] + t.gv[vv];
@@ -322,12 +363,14 @@ QImage Frame::toImage() const
     }
 
     const Planes p = splitPlanes(*src, width, height, fmt);
-    for (int j = 0; j < height; ++j) {
+    for (int j = 0; j < height; ++j)
+    {
         uchar *line = img.scanLine(j);
         const uchar *yrow = p.y + j * width;
         const uchar *urow = p.u + qint64(j / fmt.sy) * p.cw * p.step;
         const uchar *vrow = p.v + qint64(j / fmt.sy) * p.cw * p.step;
-        for (int i = 0; i < width; ++i) {
+        for (int i = 0; i < width; ++i)
+        {
             const int c = (i / fmt.sx) * p.step;
             const int rv = t.rv[vrow[c]];
             const int bu = t.bu[urow[c]];
@@ -345,8 +388,8 @@ QImage Frame::toImage() const
 // 读取
 // ---------------------------------------------------------------------------
 
-Frame readFrame(const QString &path, int width, int height, const QString &fmtKey,
-                int index, const QString &matrix, bool fullRange)
+Frame readFrame(const QString &path, int width, int height, const QString &fmtKey, int index,
+                const QString &matrix, bool fullRange)
 {
     Frame f;
     f.width = width;
@@ -386,16 +429,23 @@ bool parseY4mHeader(const QString &path, Y4mHeader *out)
     Y4mHeader hdr;
     hdr.dataOffset = end + 1;
     const QList<QByteArray> tokens = head.left(end).split(' ');
-    for (int i = 1; i < tokens.size(); ++i) {
+    for (int i = 1; i < tokens.size(); ++i)
+    {
         const QByteArray &tok = tokens.at(i);
         if (tok.size() < 2)
             continue;
         const char tag = tok.at(0);
         const QByteArray val = tok.mid(1);
-        switch (tag) {
-        case 'W': hdr.width = val.toInt(); break;
-        case 'H': hdr.height = val.toInt(); break;
-        case 'F': {
+        switch (tag)
+        {
+        case 'W':
+            hdr.width = val.toInt();
+            break;
+        case 'H':
+            hdr.height = val.toInt();
+            break;
+        case 'F':
+        {
             const QList<QByteArray> parts = val.split(':');
             hdr.fpsNum = parts.value(0).toInt();
             hdr.fpsDen = parts.size() > 1 ? parts.value(1).toInt() : 1;
@@ -403,8 +453,11 @@ bool parseY4mHeader(const QString &path, Y4mHeader *out)
                 hdr.fpsDen = 1;
             break;
         }
-        case 'C': hdr.colorspace = QString::fromLatin1(val); break;
-        default: break;
+        case 'C':
+            hdr.colorspace = QString::fromLatin1(val);
+            break;
+        default:
+            break;
         }
     }
     if (hdr.width <= 0 || hdr.height <= 0)
@@ -426,8 +479,8 @@ QString y4mFormatKey(const Y4mHeader &hdr)
     return QStringLiteral("I420");
 }
 
-Frame readY4mFrame(const QString &path, const Y4mHeader &hdr, int index,
-                   const QString &matrix, bool fullRange)
+Frame readY4mFrame(const QString &path, const Y4mHeader &hdr, int index, const QString &matrix,
+                   bool fullRange)
 {
     Frame f;
     f.width = hdr.width;
@@ -446,12 +499,15 @@ Frame readY4mFrame(const QString &path, const Y4mHeader &hdr, int index,
         return f;
 
     int seen = 0;
-    while (!file.atEnd()) {
+    while (!file.atEnd())
+    {
         const QByteArray marker = file.readLine(256);
         if (marker.isEmpty())
             break;
-        if (marker.startsWith("FRAME")) {
-            if (seen == index) {
+        if (marker.startsWith("FRAME"))
+        {
+            if (seen == index)
+            {
                 f.data = file.read(fs);
                 f.index = index;
                 return f;
@@ -468,19 +524,20 @@ Frame readY4mFrame(const QString &path, const Y4mHeader &hdr, int index,
 QVector<QPair<QPair<int, int>, int>> guessSizes(qint64 fileSize, const Format &f, int limit)
 {
     static const QVector<QPair<int, int>> common = {
-        {320, 240},   {352, 288},   {640, 360},   {640, 480},   {720, 480},
-        {720, 576},   {800, 600},   {1024, 576},  {1024, 768},  {1280, 720},
-        {1280, 800},  {1280, 1024}, {1440, 1080}, {1600, 900},  {1600, 1200},
-        {1920, 1080}, {1920, 1200}, {2048, 1080}, {2560, 1440}, {2560, 1600},
-        {3840, 2160}, {4096, 2160}, {7680, 4320},
+        {320, 240},   {352, 288},   {640, 360},   {640, 480},   {720, 480},   {720, 576},
+        {800, 600},   {1024, 576},  {1024, 768},  {1280, 720},  {1280, 800},  {1280, 1024},
+        {1440, 1080}, {1600, 900},  {1600, 1200}, {1920, 1080}, {1920, 1200}, {2048, 1080},
+        {2560, 1440}, {2560, 1600}, {3840, 2160}, {4096, 2160}, {7680, 4320},
     };
 
     QVector<QPair<QPair<int, int>, int>> out;
     if (fileSize <= 0)
         return out;
-    for (const auto &wh : common) {
+    for (const auto &wh : common)
+    {
         const int fs = frameSize(wh.first, wh.second, f);
-        if (fs > 0 && fileSize % fs == 0) {
+        if (fs > 0 && fileSize % fs == 0)
+        {
             out.append(qMakePair(wh, static_cast<int>(fileSize / fs)));
             if (out.size() >= limit)
                 break;
@@ -511,7 +568,8 @@ QByteArray encodeRgb888(const uchar *rgb, int width, int height, const QString &
     std::array<int, 256> yR{}, yG{}, yB{}, uR{}, uG{}, uB{}, vR{}, vG{}, vB{};
     const double ku = cs / (2.0 * (1.0 - kb));
     const double kv = cs / (2.0 * (1.0 - kr));
-    for (int i = 0; i < 256; ++i) {
+    for (int i = 0; i < 256; ++i)
+    {
         const double v = i / 255.0;
         yR[i] = static_cast<int>(std::lround(kr * ys * v)) + yBase;
         yG[i] = static_cast<int>(std::lround(kg * ys * v));
@@ -532,7 +590,8 @@ QByteArray encodeRgb888(const uchar *rgb, int width, int height, const QString &
     uchar *up = reinterpret_cast<uchar *>(uFull.data());
     uchar *vp = reinterpret_cast<uchar *>(vFull.data());
 
-    for (int i = 0; i < n; ++i) {
+    for (int i = 0; i < n; ++i)
+    {
         const int r = rgb[i * 3], g = rgb[i * 3 + 1], b = rgb[i * 3 + 2];
         yp[i] = static_cast<uchar>(clip(yR[r] + yG[g] + yB[b]));
         up[i] = static_cast<uchar>(clip(uR[r] + uG[g] + uB[b]));
@@ -551,12 +610,16 @@ QByteArray encodeRgb888(const uchar *rgb, int width, int height, const QString &
     uchar *uc = reinterpret_cast<uchar *>(uPlane.data());
     uchar *vc = reinterpret_cast<uchar *>(vPlane.data());
     const int count = f.sx * f.sy;
-    for (int j = 0; j < ch; ++j) {
-        for (int i = 0; i < cw; ++i) {
+    for (int j = 0; j < ch; ++j)
+    {
+        for (int i = 0; i < cw; ++i)
+        {
             int su = 0, sv = 0;
-            for (int dy = 0; dy < f.sy; ++dy) {
+            for (int dy = 0; dy < f.sy; ++dy)
+            {
                 const int yy = std::min(height - 1, j * f.sy + dy);
-                for (int dx = 0; dx < f.sx; ++dx) {
+                for (int dx = 0; dx < f.sx; ++dx)
+                {
                     const int xx = std::min(width - 1, i * f.sx + dx);
                     const int idx = yy * width + xx;
                     su += up[idx];
@@ -568,27 +631,37 @@ QByteArray encodeRgb888(const uchar *rgb, int width, int height, const QString &
         }
     }
 
-    switch (f.layout) {
-    case Layout::Planar: {
+    switch (f.layout)
+    {
+    case Layout::Planar:
+    {
         QByteArray out = yPlane;
-        if (f.order == Order::YVU) {
+        if (f.order == Order::YVU)
+        {
             out += vPlane;
             out += uPlane;
-        } else {
+        }
+        else
+        {
             out += uPlane;
             out += vPlane;
         }
         return out;
     }
-    case Layout::Semi: {
+    case Layout::Semi:
+    {
         QByteArray out = yPlane;
         QByteArray inter(cw * ch * 2, '\0');
         uchar *p = reinterpret_cast<uchar *>(inter.data());
-        for (int k = 0; k < cw * ch; ++k) {
-            if (f.order == Order::VU) {
+        for (int k = 0; k < cw * ch; ++k)
+        {
+            if (f.order == Order::VU)
+            {
                 p[k * 2] = vc[k];
                 p[k * 2 + 1] = uc[k];
-            } else {
+            }
+            else
+            {
                 p[k * 2] = uc[k];
                 p[k * 2 + 1] = vc[k];
             }
@@ -596,22 +669,39 @@ QByteArray encodeRgb888(const uchar *rgb, int width, int height, const QString &
         out += inter;
         return out;
     }
-    case Layout::Packed: {
+    case Layout::Packed:
+    {
         QByteArray out(width * height * 2, '\0');
         uchar *p = reinterpret_cast<uchar *>(out.data());
-        for (int j = 0; j < height; ++j) {
-            for (int i = 0; i < width; i += 2) {
+        for (int j = 0; j < height; ++j)
+        {
+            for (int i = 0; i < width; i += 2)
+            {
                 const int k = (j * width + i) * 2;
                 const uchar y0 = yp[j * width + i];
                 const uchar y1 = yp[j * width + i + 1];
                 const uchar uu = uc[j * cw + i / 2];
                 const uchar vv = vc[j * cw + i / 2];
-                if (f.order == Order::YUYV) {
-                    p[k] = y0; p[k + 1] = uu; p[k + 2] = y1; p[k + 3] = vv;
-                } else if (f.order == Order::UYVY) {
-                    p[k] = uu; p[k + 1] = y0; p[k + 2] = vv; p[k + 3] = y1;
-                } else {
-                    p[k] = y0; p[k + 1] = vv; p[k + 2] = y1; p[k + 3] = uu;
+                if (f.order == Order::YUYV)
+                {
+                    p[k] = y0;
+                    p[k + 1] = uu;
+                    p[k + 2] = y1;
+                    p[k + 3] = vv;
+                }
+                else if (f.order == Order::UYVY)
+                {
+                    p[k] = uu;
+                    p[k + 1] = y0;
+                    p[k + 2] = vv;
+                    p[k + 3] = y1;
+                }
+                else
+                {
+                    p[k] = y0;
+                    p[k + 1] = vv;
+                    p[k + 2] = y1;
+                    p[k + 3] = uu;
                 }
             }
         }
@@ -630,16 +720,26 @@ QByteArray encodeRgb888(const uchar *rgb, int width, int height, const QString &
 const QVector<RgbFormat> &rgbFormats()
 {
     static const QVector<RgbFormat> v = {
-        {QStringLiteral("RGB888"),  QStringLiteral("RGB  8-8-8（3 字节/像素）"), 3, false, false, false},
-        {QStringLiteral("BGR888"),  QStringLiteral("BGR  8-8-8（3 字节/像素）"), 3, false, true,  false},
-        {QStringLiteral("RGBA8888"), QStringLiteral("RGBA 8-8-8-8（4 字节/像素）"), 4, true, false, false},
-        {QStringLiteral("BGRA8888"), QStringLiteral("BGRA 8-8-8-8（4 字节/像素）"), 4, true, true,  false},
-        {QStringLiteral("ARGB8888"), QStringLiteral("ARGB 8-8-8-8（alpha 在前）"), 4, true, false, true},
-        {QStringLiteral("ABGR8888"), QStringLiteral("ABGR 8-8-8-8（alpha 在前）"), 4, true, true,  true},
-        {QStringLiteral("RGB565"),   QStringLiteral("RGB  5-6-5（2 字节/像素，低字节在前）"), 2, false, false, false},
-        {QStringLiteral("BGR565"),   QStringLiteral("BGR  5-6-5（2 字节/像素，低字节在前）"), 2, false, true, false},
-        {QStringLiteral("RGB555"),   QStringLiteral("RGB  5-5-5（2 字节/像素，16bit）"), 2, false, false, false},
-        {QStringLiteral("BGR555"),   QStringLiteral("BGR  5-5-5（2 字节/像素，16bit）"), 2, false, true, false},
+        {QStringLiteral("RGB888"), QStringLiteral("RGB  8-8-8（3 字节/像素）"), 3, false, false,
+         false},
+        {QStringLiteral("BGR888"), QStringLiteral("BGR  8-8-8（3 字节/像素）"), 3, false, true,
+         false},
+        {QStringLiteral("RGBA8888"), QStringLiteral("RGBA 8-8-8-8（4 字节/像素）"), 4, true, false,
+         false},
+        {QStringLiteral("BGRA8888"), QStringLiteral("BGRA 8-8-8-8（4 字节/像素）"), 4, true, true,
+         false},
+        {QStringLiteral("ARGB8888"), QStringLiteral("ARGB 8-8-8-8（alpha 在前）"), 4, true, false,
+         true},
+        {QStringLiteral("ABGR8888"), QStringLiteral("ABGR 8-8-8-8（alpha 在前）"), 4, true, true,
+         true},
+        {QStringLiteral("RGB565"), QStringLiteral("RGB  5-6-5（2 字节/像素，低字节在前）"), 2,
+         false, false, false},
+        {QStringLiteral("BGR565"), QStringLiteral("BGR  5-6-5（2 字节/像素，低字节在前）"), 2,
+         false, true, false},
+        {QStringLiteral("RGB555"), QStringLiteral("RGB  5-5-5（2 字节/像素，16bit）"), 2, false,
+         false, false},
+        {QStringLiteral("BGR555"), QStringLiteral("BGR  5-5-5（2 字节/像素，16bit）"), 2, false,
+         true, false},
     };
     return v;
 }
@@ -652,12 +752,12 @@ const RgbFormat &rgbFormat(const QString &key)
         k = k.mid(4);
     // 支持简写：rgba / bgr / 565 之类，宽松匹配，避免静默回退成 RGB888
     static const QHash<QString, QString> alias = {
-        {QStringLiteral("rgb"),   QStringLiteral("RGB888")},
-        {QStringLiteral("bgr"),   QStringLiteral("BGR888")},
-        {QStringLiteral("rgba"),  QStringLiteral("RGBA8888")},
-        {QStringLiteral("bgra"),  QStringLiteral("BGRA8888")},
-        {QStringLiteral("argb"),  QStringLiteral("ARGB8888")},
-        {QStringLiteral("abgr"),  QStringLiteral("ABGR8888")},
+        {QStringLiteral("rgb"), QStringLiteral("RGB888")},
+        {QStringLiteral("bgr"), QStringLiteral("BGR888")},
+        {QStringLiteral("rgba"), QStringLiteral("RGBA8888")},
+        {QStringLiteral("bgra"), QStringLiteral("BGRA8888")},
+        {QStringLiteral("argb"), QStringLiteral("ARGB8888")},
+        {QStringLiteral("abgr"), QStringLiteral("ABGR8888")},
         {QStringLiteral("rgb565"), QStringLiteral("RGB565")},
         {QStringLiteral("bgr565"), QStringLiteral("BGR565")},
         {QStringLiteral("rgb555"), QStringLiteral("RGB555")},
@@ -667,12 +767,14 @@ const RgbFormat &rgbFormat(const QString &key)
     if (alias.contains(low))
         k = alias.value(low);
 
-    for (const RgbFormat &f : rgbFormats()) {
+    for (const RgbFormat &f : rgbFormats())
+    {
         if (f.key.compare(k, Qt::CaseInsensitive) == 0)
             return f;
     }
     // 再宽松一层：允许 "rgba8888" / "RGBA" 这类前后缀差异
-    for (const RgbFormat &f : rgbFormats()) {
+    for (const RgbFormat &f : rgbFormats())
+    {
         if (f.key.startsWith(k, Qt::CaseInsensitive) || k.startsWith(f.key, Qt::CaseInsensitive))
             return f;
     }
@@ -682,14 +784,16 @@ const RgbFormat &rgbFormat(const QString &key)
 const QStringList &rgbFormatKeys()
 {
     static QStringList keys;
-    if (keys.isEmpty()) {
+    if (keys.isEmpty())
+    {
         for (const RgbFormat &f : rgbFormats())
             keys << f.key;
     }
     return keys;
 }
 
-namespace {
+namespace
+{
 
 // 把格式名解析成 R/G/B/(A) 各通道在字节里的位置，3 字节与 4 字节共用
 struct RgbLayout
@@ -702,12 +806,17 @@ RgbLayout layoutOf(const RgbFormat &f)
     RgbLayout l;
     const QString k = f.key.toUpper();
     const int scan = qMin(4, k.size());
-    for (int i = 0; i < scan; ++i) {
+    for (int i = 0; i < scan; ++i)
+    {
         const QChar c = k.at(i);
-        if (c == QLatin1Char('R')) l.ri = i;
-        else if (c == QLatin1Char('G')) l.gi = i;
-        else if (c == QLatin1Char('B')) l.bi = i;
-        else if (c == QLatin1Char('A')) l.ai = i;
+        if (c == QLatin1Char('R'))
+            l.ri = i;
+        else if (c == QLatin1Char('G'))
+            l.gi = i;
+        else if (c == QLatin1Char('B'))
+            l.bi = i;
+        else if (c == QLatin1Char('A'))
+            l.ai = i;
     }
     return l;
 }
@@ -731,51 +840,68 @@ QImage decodeRgb(const QByteArray &raw, int width, int height, const QString &fm
     uchar *dst = img.bits();
     const int bpl = img.bytesPerLine();
 
-    if (f.bytesPerPixel == 3) {
-        for (int y = 0; y < height; ++y) {
+    if (f.bytesPerPixel == 3)
+    {
+        for (int y = 0; y < height; ++y)
+        {
             const uchar *s = src + qint64(y) * width * 3;
             uchar *d = dst + qint64(y) * bpl;
-            if (!f.bgr) {
+            if (!f.bgr)
+            {
                 memcpy(d, s, size_t(width) * 3);
-            } else {
-                for (int x = 0; x < width; ++x, s += 3, d += 3) {
+            }
+            else
+            {
+                for (int x = 0; x < width; ++x, s += 3, d += 3)
+                {
                     d[0] = s[2];
                     d[1] = s[1];
                     d[2] = s[0];
                 }
             }
         }
-    } else if (f.bytesPerPixel == 4) {
+    }
+    else if (f.bytesPerPixel == 4)
+    {
         // 通道顺序直接由格式名决定（RGBA / BGRA / ARGB / ABGR），
         // 从 key 里查出每个通道落在第几个字节（见 layoutOf）。
         const RgbLayout l = layoutOf(f);
         const int ri = l.ri, gi = l.gi, bi = l.bi;
-        for (int y = 0; y < height; ++y) {
+        for (int y = 0; y < height; ++y)
+        {
             const uchar *s = src + qint64(y) * width * 4;
             uchar *d = dst + qint64(y) * bpl;
-            for (int x = 0; x < width; ++x, s += 4, d += 3) {
+            for (int x = 0; x < width; ++x, s += 4, d += 3)
+            {
                 d[0] = s[ri];
                 d[1] = s[gi];
                 d[2] = s[bi];
             }
         }
-    } else if (f.bytesPerPixel == 2) {
+    }
+    else if (f.bytesPerPixel == 2)
+    {
         const bool is565 = f.key.endsWith(QLatin1String("565"));
-        for (int y = 0; y < height; ++y) {
+        for (int y = 0; y < height; ++y)
+        {
             const uchar *s = src + qint64(y) * width * 2;
             uchar *d = dst + qint64(y) * bpl;
-            for (int x = 0; x < width; ++x, s += 2, d += 3) {
+            for (int x = 0; x < width; ++x, s += 2, d += 3)
+            {
                 // 小端：低字节在前
                 const quint16 v = quint16(s[0]) | (quint16(s[1]) << 8);
                 int r, g, b;
-                if (is565) {
+                if (is565)
+                {
                     r = (v >> 11) & 0x1F;
                     g = (v >> 5) & 0x3F;
                     b = v & 0x1F;
                     r = r * 255 / 31;
                     g = g * 255 / 63;
                     b = b * 255 / 31;
-                } else {
+                }
+                else
+                {
                     r = (v >> 10) & 0x1F;
                     g = (v >> 5) & 0x1F;
                     b = v & 0x1F;
@@ -783,11 +909,14 @@ QImage decodeRgb(const QByteArray &raw, int width, int height, const QString &fm
                     g = g * 255 / 31;
                     b = b * 255 / 31;
                 }
-                if (f.bgr) {
+                if (f.bgr)
+                {
                     d[0] = uchar(b);
                     d[1] = uchar(g);
                     d[2] = uchar(r);
-                } else {
+                }
+                else
+                {
                     d[0] = uchar(r);
                     d[1] = uchar(g);
                     d[2] = uchar(b);
@@ -811,30 +940,36 @@ QByteArray encodeRgb(const uchar *rgb, int width, int height, const QString &fmt
     uchar *dst = reinterpret_cast<uchar *>(out.data());
     const bool is565 = f.key.endsWith(QLatin1String("565"));
 
-    for (int i = 0, n = width * height; i < n; ++i) {
+    for (int i = 0, n = width * height; i < n; ++i)
+    {
         const uchar r = rgb[i * 3 + 0];
         const uchar g = rgb[i * 3 + 1];
         const uchar b = rgb[i * 3 + 2];
         uchar *d = dst + qint64(i) * bpp;
-        if (bpp == 3) {
+        if (bpp == 3)
+        {
             d[l.ri] = r;
             d[l.gi] = g;
             d[l.bi] = b;
-        } else if (bpp == 4) {
+        }
+        else if (bpp == 4)
+        {
             d[l.ri] = r;
             d[l.gi] = g;
             d[l.bi] = b;
             if (l.ai >= 0)
                 d[l.ai] = 255; // 无源 alpha，按不透明写出
-        } else {
+        }
+        else
+        {
             // 16bit：RGB 与 BGR 的差别只在位域的排列顺序
             const int r5 = r >> 3;
             const int b5 = b >> 3;
             const int gBits = is565 ? (g >> 2) : (g >> 3);
             const int gShift = is565 ? 5 : 5;
             const int hiShift = is565 ? 11 : 10;
-            const int hiBits = f.bgr ? b5 : r5;   // 高位字段
-            const int loBits = f.bgr ? r5 : b5;   // 低位字段
+            const int hiBits = f.bgr ? b5 : r5; // 高位字段
+            const int loBits = f.bgr ? r5 : b5; // 低位字段
             quint16 v = quint16((hiBits << hiShift) | (gBits << gShift) | loBits);
             // 小端：低字节在前（与 decodeRgb 一致）
             d[0] = uchar(v & 0xFF);

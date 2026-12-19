@@ -16,7 +16,8 @@
 
 #include <algorithm>
 
-namespace {
+namespace
+{
 
 bool isY4m(const QString &path)
 {
@@ -26,8 +27,7 @@ bool isY4m(const QString &path)
 bool isHeif(const QString &path)
 {
     const QString s = QFileInfo(path).suffix().toLower();
-    return s == QLatin1String("heic") || s == QLatin1String("heif")
-            || s == QLatin1String("hif");
+    return s == QLatin1String("heic") || s == QLatin1String("heif") || s == QLatin1String("hif");
 }
 
 bool isSvgFile(const QString &path)
@@ -67,27 +67,31 @@ LoadedImage loadYuv(const QString &path, const YuvSpec *spec, bool withHistogram
     out.fileSize = yuv::fileByteSize(path);
 
     // 裸 RGB / RGBA 像素流：不走 YUV 管线，这里直接解包
-    if (spec && spec->isRgb) {
+    if (spec && spec->isRgb)
+    {
         const yuv::RgbFormat &rf = yuv::rgbFormat(spec->fmt);
         const qint64 frameBytes = qint64(spec->width) * spec->height * rf.bytesPerPixel;
-        if (frameBytes <= 0) {
+        if (frameBytes <= 0)
+        {
             out.error = QStringLiteral("RGB 参数无效");
             return out;
         }
         QFile f(path);
-        if (!f.open(QIODevice::ReadOnly)) {
+        if (!f.open(QIODevice::ReadOnly))
+        {
             out.error = QStringLiteral("无法读取文件");
             return out;
         }
         const qint64 total = std::max<qint64>(1, out.fileSize / frameBytes);
         const int idx = int(qBound<qint64>(0, spec->frame, total - 1));
-        if (!f.seek(idx * frameBytes)) {
+        if (!f.seek(idx * frameBytes))
+        {
             out.error = QStringLiteral("帧定位失败");
             return out;
         }
-        const QImage img = yuv::decodeRgb(f.read(frameBytes), spec->width, spec->height,
-                                          spec->fmt);
-        if (img.isNull()) {
+        const QImage img = yuv::decodeRgb(f.read(frameBytes), spec->width, spec->height, spec->fmt);
+        if (img.isNull())
+        {
             out.error = QStringLiteral("RGB 解码失败（文件大小不足或宽高不对）");
             return out;
         }
@@ -107,25 +111,32 @@ LoadedImage loadYuv(const QString &path, const YuvSpec *spec, bool withHistogram
     }
 
     yuv::Frame frame;
-    if (isY4m(path)) {
+    if (isY4m(path))
+    {
         yuv::Y4mHeader hdr;
-        if (!yuv::parseY4mHeader(path, &hdr)) {
+        if (!yuv::parseY4mHeader(path, &hdr))
+        {
             out.error = QStringLiteral("Y4M 文件头解析失败");
             return out;
         }
         const int idx = spec ? spec->frame : 0;
-        frame = yuv::readY4mFrame(path, hdr, idx,
-                                  spec ? spec->matrix : QStringLiteral("auto"),
+        frame = yuv::readY4mFrame(path, hdr, idx, spec ? spec->matrix : QStringLiteral("auto"),
                                   spec ? spec->fullRange : false);
         out.formatName = QStringLiteral("y4m");
-        out.spec = {hdr.width, hdr.height, yuv::y4mFormatKey(hdr),
+        out.spec = {hdr.width,
+                    hdr.height,
+                    yuv::y4mFormatKey(hdr),
                     spec ? spec->matrix : QStringLiteral("auto"),
-                    spec ? spec->fullRange : false, idx};
+                    spec ? spec->fullRange : false,
+                    idx};
         const int fs = yuv::frameSize(hdr.width, hdr.height, yuv::format(out.spec.fmt));
-        out.frameCount = fs > 0 ? int(std::max<qint64>(1, (out.fileSize - hdr.dataOffset) / (fs + 6)))
-                                : 1;
-    } else {
-        if (!spec) {
+        out.frameCount =
+            fs > 0 ? int(std::max<qint64>(1, (out.fileSize - hdr.dataOffset) / (fs + 6))) : 1;
+    }
+    else
+    {
+        if (!spec)
+        {
             out.error = QStringLiteral("NEED_YUV_SPEC");
             return out;
         }
@@ -137,14 +148,16 @@ LoadedImage loadYuv(const QString &path, const YuvSpec *spec, bool withHistogram
         out.frameCount = fs > 0 ? int(std::max<qint64>(1, out.fileSize / fs)) : 1;
     }
 
-    if (frame.data.isEmpty()) {
+    if (frame.data.isEmpty())
+    {
         out.error = QStringLiteral("无法读取 YUV 帧数据");
         return out;
     }
 
     out.image = frame.toImage();
     out.thumbnail = makeThumb(out.image, QSize(208, 156));
-    if (out.image.isNull()) {
+    if (out.image.isNull())
+    {
         out.error = QStringLiteral("YUV 解码失败");
         return out;
     }
@@ -190,14 +203,16 @@ bool isSvgPath(const QString &path)
 QImage renderSvg(const QString &path, const QSize &target, QString *error)
 {
     QSvgRenderer renderer(path);
-    if (!renderer.isValid()) {
+    if (!renderer.isValid())
+    {
         if (error)
             *error = QStringLiteral("SVG 解析失败（文件损坏或含不支持的 SVG 特性）");
         return QImage();
     }
 
     QSize natural = renderer.defaultSize();
-    if (natural.isEmpty()) {
+    if (natural.isEmpty())
+    {
         const QRectF vb = renderer.viewBoxF();
         if (vb.isValid())
             natural = vb.size().toSize();
@@ -206,10 +221,13 @@ QImage renderSvg(const QString &path, const QSize &target, QString *error)
         natural = QSize(512, 512);
 
     QSize size;
-    if (target.isValid() && !target.isEmpty()) {
+    if (target.isValid() && !target.isEmpty())
+    {
         // 缩略图等场景：按目标框等比缩放
         size = natural.scaled(target, Qt::KeepAspectRatio);
-    } else {
+    }
+    else
+    {
         // 查看大图：小图标放大到 1024、中等尺寸到 2048，大图保持原尺寸。
         // 矢量放大不损失信息，只为「缩放到 100% 以上」留出余量。
         const int side = qMax(natural.width(), natural.height());
@@ -219,7 +237,8 @@ QImage renderSvg(const QString &path, const QSize &target, QString *error)
     size = size.expandedTo(QSize(1, 1));
 
     QImage img(size, QImage::Format_ARGB32_Premultiplied);
-    if (img.isNull()) {
+    if (img.isNull())
+    {
         if (error)
             *error = QStringLiteral("SVG 栅格化失败：内存不足");
         return QImage();
@@ -234,7 +253,8 @@ QImage renderSvg(const QString &path, const QSize &target, QString *error)
     return img;
 }
 
-namespace {
+namespace
+{
 
 // SVG 走「先栅格化、再复用通用流程」，因此直方图/胶片条/格式转换全都自动支持
 LoadedImage loadSvg(const QString &path, bool withHistogram)
@@ -245,7 +265,8 @@ LoadedImage loadSvg(const QString &path, bool withHistogram)
 
     QString error;
     const QImage img = renderSvg(path, QSize(), &error);
-    if (img.isNull()) {
+    if (img.isNull())
+    {
         out.error = error.isEmpty() ? QStringLiteral("SVG 读取失败") : error;
         return out;
     }
@@ -272,13 +293,15 @@ LoadedImage loadMermaid(const QString &path, bool withHistogram)
 
     QString pngPath;
     QString error;
-    if (!mermaid::renderForDisplay(path, &pngPath, &error)) {
+    if (!mermaid::renderForDisplay(path, &pngPath, &error))
+    {
         out.error = error; // NEED_MMDC 由界面翻成安装指引
         return out;
     }
     QImageReader reader(pngPath);
     const QImage img = reader.read();
-    if (img.isNull()) {
+    if (img.isNull())
+    {
         out.error = QStringLiteral("Mermaid 渲染结果读取失败");
         return out;
     }
@@ -311,7 +334,8 @@ LoadedImage loadAnnexB(const QString &path, const YuvSpec *spec, bool withHistog
     out.fileSize = QFileInfo(path).size();
 
     QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) {
+    if (!f.open(QIODevice::ReadOnly))
+    {
         out.error = QStringLiteral("无法读取文件");
         return out;
     }
@@ -321,20 +345,21 @@ LoadedImage loadAnnexB(const QString &path, const YuvSpec *spec, bool withHistog
     const QString sfx = QFileInfo(path).suffix().toLower();
     h264::Kind kind = h264::Kind::H264;
     bool kindOk = true;
-    if (sfx == QLatin1String("265") || sfx == QLatin1String("h265")
-        || sfx == QLatin1String("hevc"))
+    if (sfx == QLatin1String("265") || sfx == QLatin1String("h265") || sfx == QLatin1String("hevc"))
         kind = h264::Kind::H265;
     else if (sfx == QLatin1String("264") || sfx == QLatin1String("h264"))
         kind = h264::Kind::H264;
     else
         kind = h264::sniff(data, &kindOk);
-    if (!kindOk) {
+    if (!kindOk)
+    {
         out.error = QStringLiteral("无法识别 264/265 码流（没有 Annex-B 起始码）");
         return out;
     }
 
     const QVector<QByteArray> frames = h264::extractIDRFrames(data, kind);
-    if (frames.isEmpty()) {
+    if (frames.isEmpty())
+    {
         out.error = QStringLiteral("没有找到 I 帧数据（本程序只解 IDR 帧）");
         return out;
     }
@@ -344,14 +369,17 @@ LoadedImage loadAnnexB(const QString &path, const YuvSpec *spec, bool withHistog
     QImage img;
     QString err;
     int idx = -1;
-    for (int pass = 0; pass < 2 && img.isNull(); ++pass) {
-        for (int attempt = 0; attempt < frames.size() && img.isNull(); ++attempt) {
+    for (int pass = 0; pass < 2 && img.isNull(); ++pass)
+    {
+        for (int attempt = 0; attempt < frames.size() && img.isNull(); ++attempt)
+        {
             idx = (start + attempt) % frames.size();
             err.clear();
             img = h264::decodeFrame(frames.at(idx), kind, &err, pass == 1);
         }
     }
-    if (img.isNull()) {
+    if (img.isNull())
+    {
         out.error = err.isEmpty() ? QStringLiteral("解码失败") : err;
         return out;
     }
@@ -360,8 +388,8 @@ LoadedImage loadAnnexB(const QString &path, const YuvSpec *spec, bool withHistog
     out.width = img.width();
     out.height = img.height();
     out.frameCount = frames.size();
-    out.formatName = kind == h264::Kind::H265 ? QStringLiteral("H.265 I 帧")
-                                              : QStringLiteral("H.264 I 帧");
+    out.formatName =
+        kind == h264::Kind::H265 ? QStringLiteral("H.265 I 帧") : QStringLiteral("H.264 I 帧");
     out.bitDepth = 8;
     out.ok = true;
     out.thumbnail = makeThumb(img, QSize(208, 156));
@@ -374,49 +402,74 @@ LoadedImage loadAnnexB(const QString &path, const YuvSpec *spec, bool withHistog
     ExifGroup stream;
     stream.name = QStringLiteral("码流信息");
     if (meta.qp >= 0)
-        stream.entries << ExifEntry { QStringLiteral("量化参数 (QP)"),
-                                      QString::number(meta.qp) };
-    if (meta.profile >= 0) {
+        stream.entries << ExifEntry{QStringLiteral("量化参数 (QP)"), QString::number(meta.qp)};
+    if (meta.profile >= 0)
+    {
         QString name;
-        if (kind == h264::Kind::H264) {
-            switch (meta.profile) {
-            case 66: name = QStringLiteral("Baseline"); break;
-            case 77: name = QStringLiteral("Main"); break;
-            case 88: name = QStringLiteral("Extended"); break;
-            case 100: name = QStringLiteral("High"); break;
-            case 110: name = QStringLiteral("High 10"); break;
-            case 122: name = QStringLiteral("High 4:2:2"); break;
-            case 244: name = QStringLiteral("High 4:4:4"); break;
-            default: break;
-            }
-        } else {
-            switch (meta.profile) {
-            case 1: name = QStringLiteral("Main"); break;
-            case 2: name = QStringLiteral("Main 10"); break;
-            case 3: name = QStringLiteral("Main Still"); break;
-            default: break;
+        if (kind == h264::Kind::H264)
+        {
+            switch (meta.profile)
+            {
+            case 66:
+                name = QStringLiteral("Baseline");
+                break;
+            case 77:
+                name = QStringLiteral("Main");
+                break;
+            case 88:
+                name = QStringLiteral("Extended");
+                break;
+            case 100:
+                name = QStringLiteral("High");
+                break;
+            case 110:
+                name = QStringLiteral("High 10");
+                break;
+            case 122:
+                name = QStringLiteral("High 4:2:2");
+                break;
+            case 244:
+                name = QStringLiteral("High 4:4:4");
+                break;
+            default:
+                break;
             }
         }
-        stream.entries << ExifEntry {
-            QStringLiteral("Profile"),
-            name.isEmpty() ? QString::number(meta.profile)
-                           : QStringLiteral("%1 (%2)").arg(name).arg(meta.profile)
-        };
+        else
+        {
+            switch (meta.profile)
+            {
+            case 1:
+                name = QStringLiteral("Main");
+                break;
+            case 2:
+                name = QStringLiteral("Main 10");
+                break;
+            case 3:
+                name = QStringLiteral("Main Still");
+                break;
+            default:
+                break;
+            }
+        }
+        stream.entries << ExifEntry{QStringLiteral("Profile"),
+                                    name.isEmpty()
+                                        ? QString::number(meta.profile)
+                                        : QStringLiteral("%1 (%2)").arg(name).arg(meta.profile)};
     }
-    if (meta.level >= 0) {
+    if (meta.level >= 0)
+    {
         // 264 的 level_idc 直接是级别×10；265 同样（如 120 → 4.0）
-        stream.entries << ExifEntry {
+        stream.entries << ExifEntry{
             QStringLiteral("Level"),
-            QStringLiteral("%1 (%2)").arg(meta.level).arg(meta.level / 30.0, 0, 'f', 1)
-        };
+            QStringLiteral("%1 (%2)").arg(meta.level).arg(meta.level / 30.0, 0, 'f', 1)};
     }
-    stream.entries << ExifEntry { QStringLiteral("I 帧序号"),
-                                  QStringLiteral("%1 / %2").arg(idx + 1)
-                                      .arg(frames.size()) };
-    stream.entries << ExifEntry { QStringLiteral("I 帧数据"),
-                                  QStringLiteral("%1（含 %2 个 NAL 单元）")
-                                      .arg(annexbHumanSize(meta.frameBytes))
-                                      .arg(meta.nalCount) };
+    stream.entries << ExifEntry{QStringLiteral("I 帧序号"),
+                                QStringLiteral("%1 / %2").arg(idx + 1).arg(frames.size())};
+    stream.entries << ExifEntry{QStringLiteral("I 帧数据"),
+                                QStringLiteral("%1（含 %2 个 NAL 单元）")
+                                    .arg(annexbHumanSize(meta.frameBytes))
+                                    .arg(meta.nalCount)};
     out.exif.append(stream);
     return out;
 }
@@ -431,13 +484,13 @@ QStringList listImages(const QString &dir)
     const QStringList exts = imageExtensions();
     QStringList out;
     const QFileInfoList entries = d.entryInfoList(QDir::Files | QDir::Readable, QDir::NoSort);
-    for (const QFileInfo &fi : entries) {
+    for (const QFileInfo &fi : entries)
+    {
         if (exts.contains(fi.suffix().toLower()))
             out << fi.absoluteFilePath();
     }
-    std::sort(out.begin(), out.end(), [](const QString &a, const QString &b) {
-        return QString::compare(a, b, Qt::CaseInsensitive) < 0;
-    });
+    std::sort(out.begin(), out.end(), [](const QString &a, const QString &b)
+              { return QString::compare(a, b, Qt::CaseInsensitive) < 0; });
     return out;
 }
 
@@ -450,8 +503,8 @@ QImage makeThumb(const QImage &image, const QSize &box)
     // 大图先按 4 倍箱式快速缩一次（每像素只采样一次，几乎不值一提），
     // 再做一次平滑缩放，比直接对几千万像素做平滑缩放快一个数量级。
     const QImage reduced = (image.width() > box.width() * 4 || image.height() > box.height() * 4)
-            ? image.scaled(box * 2, Qt::KeepAspectRatio, Qt::FastTransformation)
-            : image;
+                               ? image.scaled(box * 2, Qt::KeepAspectRatio, Qt::FastTransformation)
+                               : image;
     return reduced.scaled(box, Qt::KeepAspectRatio, Qt::SmoothTransformation);
 }
 
@@ -473,9 +526,10 @@ QVector<int> computeHistogram(const QImage &image)
 
     QImage img = image;
     const QImage::Format fmt = img.format();
-    if (fmt != QImage::Format_RGB32 && fmt != QImage::Format_ARGB32
-        && fmt != QImage::Format_ARGB32_Premultiplied && fmt != QImage::Format_RGB888
-        && fmt != QImage::Format_Grayscale8) {
+    if (fmt != QImage::Format_RGB32 && fmt != QImage::Format_ARGB32 &&
+        fmt != QImage::Format_ARGB32_Premultiplied && fmt != QImage::Format_RGB888 &&
+        fmt != QImage::Format_Grayscale8)
+    {
         img = image.convertToFormat(QImage::Format_RGB32);
     }
 
@@ -487,34 +541,41 @@ QVector<int> computeHistogram(const QImage &image)
     const int w = img.width();
     const int h = img.height();
 
-    auto add = [&](int r, int g, int b) {
+    auto add = [&](int r, int g, int b)
+    {
         hr[r] += weight;
         hg[g] += weight;
         hb[b] += weight;
         hl[(r * 299 + g * 587 + b * 114) / 1000] += weight;
     };
 
-    switch (img.format()) {
+    switch (img.format())
+    {
     case QImage::Format_RGB888:
-        for (int y = 0; y < h; y += step) {
+        for (int y = 0; y < h; y += step)
+        {
             const uchar *line = img.constScanLine(y);
             for (int x = 0; x < w; x += step)
                 add(line[x * 3], line[x * 3 + 1], line[x * 3 + 2]);
         }
         break;
     case QImage::Format_Grayscale8:
-        for (int y = 0; y < h; y += step) {
+        for (int y = 0; y < h; y += step)
+        {
             const uchar *line = img.constScanLine(y);
-            for (int x = 0; x < w; x += step) {
+            for (int x = 0; x < w; x += step)
+            {
                 const int v = line[x];
                 add(v, v, v);
             }
         }
         break;
     default: // 32 位/像素：直接按字节取，省掉 qRed/qGreen/qBlue 的调用开销
-        for (int y = 0; y < h; y += step) {
+        for (int y = 0; y < h; y += step)
+        {
             const uchar *line = img.constScanLine(y);
-            for (int x = 0; x < w; x += step) {
+            for (int x = 0; x < w; x += step)
+            {
                 const uchar *p = line + x * 4;
                 add(p[2], p[1], p[0]);
             }
@@ -543,9 +604,11 @@ LoadedImage loadImage(const QString &path, const YuvSpec *spec, bool withHistogr
     reader.setAutoTransform(true);
     QImage img;
     QString readError;
-    if (reader.canRead()) {
+    if (reader.canRead())
+    {
         img = reader.read();
-        if (img.isNull()) {
+        if (img.isNull())
+        {
             readError = reader.errorString();
             if (readError.isEmpty())
                 readError = QStringLiteral("读取失败");
@@ -554,9 +617,9 @@ LoadedImage loadImage(const QString &path, const YuvSpec *spec, bool withHistogr
     // Qt 没有内置 HEIF 插件，交给系统 WIC（Windows HEIF 图像扩展）
     if (img.isNull() && isHeif(path))
         img = wic::load(path, &readError);
-    if (img.isNull()) {
-        out.error = readError.isEmpty() ? QStringLiteral("不支持的文件格式或文件损坏")
-                                        : readError;
+    if (img.isNull())
+    {
+        out.error = readError.isEmpty() ? QStringLiteral("不支持的文件格式或文件损坏") : readError;
         return out;
     }
 
@@ -570,8 +633,8 @@ LoadedImage loadImage(const QString &path, const YuvSpec *spec, bool withHistogr
     out.hasAlpha = img.hasAlphaChannel();
     const QColorSpace cs = img.colorSpace();
     if (cs.isValid())
-        out.colorSpace = (cs == QColorSpace(QColorSpace::SRgb)) ? QStringLiteral("sRGB")
-                                                                : QStringLiteral("ICC");
+        out.colorSpace =
+            (cs == QColorSpace(QColorSpace::SRgb)) ? QStringLiteral("sRGB") : QStringLiteral("ICC");
     out.ok = true;
     out.thumbnail = makeThumb(img, QSize(208, 156));
     out.exif = readExif(path);
@@ -580,7 +643,8 @@ LoadedImage loadImage(const QString &path, const YuvSpec *spec, bool withHistogr
     return out;
 }
 
-namespace {
+namespace
+{
 
 QString fmtFromExtension(const QString &path)
 {
@@ -615,8 +679,11 @@ QString thumbKey(const QString &path, int size, const YuvSpec *spec)
     QString key = QStringLiteral("%1|%2|%3").arg(path).arg(size).arg(QFileInfo(path).size());
     if (spec && spec->width > 0)
         key += QStringLiteral("|%1x%2|%3|%4|%5")
-                   .arg(spec->width).arg(spec->height).arg(spec->fmt)
-                   .arg(spec->matrix).arg(spec->fullRange ? 1 : 0);
+                   .arg(spec->width)
+                   .arg(spec->height)
+                   .arg(spec->fmt)
+                   .arg(spec->matrix)
+                   .arg(spec->fullRange ? 1 : 0);
     return key;
 }
 
@@ -624,50 +691,57 @@ QString thumbKey(const QString &path, int size, const YuvSpec *spec)
 
 static QImage decodeThumbnail(const QString &path, int size, const YuvSpec *spec)
 {
-    if (h264::isAnnexBPath(path)) {
+    if (h264::isAnnexBPath(path))
+    {
         // I 帧缩略图：解码首帧（首帧永远是 IDR，不解错）
         const LoadedImage li = loadAnnexB(path, nullptr, false);
         if (!li.ok || li.image.isNull())
             return QImage();
         return li.image.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     }
-    if (yuv::isYuvPath(path)) {
+    if (yuv::isYuvPath(path))
+    {
         YuvSpec local;
-        if (isY4m(path)) {
+        if (isY4m(path))
+        {
             yuv::Y4mHeader hdr;
             if (!yuv::parseY4mHeader(path, &hdr))
                 return QImage();
-            local = {hdr.width, hdr.height, yuv::y4mFormatKey(hdr),
-                     QStringLiteral("auto"), false, 0};
-        } else if (spec && spec->width > 0 && spec->height > 0) {
+            local = {hdr.width, hdr.height, yuv::y4mFormatKey(hdr), QStringLiteral("auto"),
+                     false,     0};
+        }
+        else if (spec && spec->width > 0 && spec->height > 0)
+        {
             local = *spec;
             local.frame = 0;
             // 只有当文件大小能被「当前参数的帧大小」整除时才可信；
             // 否则尝试扩展名命名的格式，仍不行就放弃（宁可占位也不猜错）
             const qint64 total = yuv::fileByteSize(path);
-            if (total % yuv::frameSize(local.width, local.height, yuv::format(local.fmt)) != 0) {
+            if (total % yuv::frameSize(local.width, local.height, yuv::format(local.fmt)) != 0)
+            {
                 const QString extFmt = fmtFromExtension(path);
-                if (extFmt.isEmpty()
-                    || total % yuv::frameSize(local.width, local.height,
-                                              yuv::format(extFmt)) != 0)
+                if (extFmt.isEmpty() ||
+                    total % yuv::frameSize(local.width, local.height, yuv::format(extFmt)) != 0)
                     return QImage();
                 local.fmt = extFmt;
             }
-        } else {
+        }
+        else
+        {
             return QImage();
         }
         const yuv::Frame f = yuv::readFrame(path, local.width, local.height, local.fmt, 0,
                                             local.matrix, local.fullRange);
         if (f.data.isEmpty())
             return QImage();
-        return f.toImage().scaled(size, size, Qt::KeepAspectRatio,
-                                  Qt::SmoothTransformation);
+        return f.toImage().scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     }
 
     if (isSvgFile(path))
         return renderSvg(path, QSize(size, size));
 
-    if (mermaid::isMermaidPath(path)) {
+    if (mermaid::isMermaidPath(path))
+    {
         QString pngPath;
         if (!mermaid::renderForDisplay(path, &pngPath, nullptr))
             return QImage();
@@ -684,12 +758,14 @@ static QImage decodeThumbnail(const QString &path, int size, const YuvSpec *spec
     QImageReader reader(path);
     reader.setAutoTransform(true);
     const QSize src = reader.size();
-    if (src.isValid()) {
+    if (src.isValid())
+    {
         const QSize target = src.scaled(size, size, Qt::KeepAspectRatio);
         reader.setScaledSize(target);
     }
     QImage img = reader.read();
-    if (img.isNull() && isHeif(path)) {
+    if (img.isNull() && isHeif(path))
+    {
         img = wic::load(path);
         if (!img.isNull())
             return img.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
@@ -707,7 +783,8 @@ QImage readThumbnail(const QString &path, int size, const YuvSpec *spec)
     }
 
     const QImage thumb = decodeThumbnail(path, size, spec);
-    if (!thumb.isNull()) {
+    if (!thumb.isNull())
+    {
         QMutexLocker lock(&thumbMutex());
         thumbCache().insert(key, new QImage(thumb));
     }

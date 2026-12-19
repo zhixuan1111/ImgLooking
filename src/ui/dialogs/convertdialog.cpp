@@ -26,8 +26,7 @@
 // ---------------------------------------------------------------------------
 
 ConvertWorker::ConvertWorker(const QStringList &files, const ConvertOptions &opts)
-    : m_files(files)
-    , m_opts(opts)
+    : m_files(files), m_opts(opts)
 {
 }
 
@@ -38,17 +37,21 @@ void ConvertWorker::run()
     QStringList errors;
     QStringList written;
     const int total = m_files.size();
-    for (int i = 0; i < total; ++i) {
+    for (int i = 0; i < total; ++i)
+    {
         if (m_cancel)
             break;
         const QString &src = m_files.at(i);
         emit progress(i + 1, total, QFileInfo(src).fileName());
         QString err;
         const QString dst = convertOne(src, m_opts, &err);
-        if (dst.isEmpty()) {
+        if (dst.isEmpty())
+        {
             ++failed;
             errors << QStringLiteral("%1：%2").arg(QFileInfo(src).fileName(), err);
-        } else {
+        }
+        else
+        {
             ++ok;
             written << dst;
         }
@@ -62,25 +65,23 @@ void ConvertWorker::run()
 
 ConvertDialog::ConvertDialog(const QString &currentPath, const QStringList &siblings,
                              const YuvSpec &yuvSpec, bool hasSpec, QWidget *parent)
-    : FramelessDialog(parent)
-    , m_current(currentPath)
-    , m_siblings(siblings)
-    , m_spec(yuvSpec)
-    , m_hasSpec(hasSpec)
+    : FramelessDialog(parent), m_current(currentPath), m_siblings(siblings), m_spec(yuvSpec),
+      m_hasSpec(hasSpec)
 {
     setTitleText(QStringLiteral("格式转换"));
 
     auto *root = bodyLayout();
 
-    auto *head = new QLabel(QStringLiteral("<b>源文件</b>　%1")
-                                .arg(QFileInfo(currentPath).fileName()));
+    auto *head =
+        new QLabel(QStringLiteral("<b>源文件</b>　%1").arg(QFileInfo(currentPath).fileName()));
     head->setTextInteractionFlags(Qt::TextSelectableByMouse);
     root->addWidget(head);
 
     auto *scope = new QGroupBox(QStringLiteral("转换范围"), this);
     auto *scopeRow = new QHBoxLayout(scope);
     m_single = new QRadioButton(QStringLiteral("仅当前图片"), scope);
-    m_batch = new QRadioButton(QStringLiteral("当前文件夹全部（%1 张）").arg(siblings.size()), scope);
+    m_batch =
+        new QRadioButton(QStringLiteral("当前文件夹全部（%1 张）").arg(siblings.size()), scope);
     m_single->setChecked(true);
     if (siblings.size() <= 1)
         m_batch->setEnabled(false);
@@ -141,7 +142,8 @@ ConvertDialog::ConvertDialog(const QString &currentPath, const QStringList &sibl
     yuvForm->setSpacing(8);
 
     m_yuvFmt = new QComboBox(m_yuvGroup);
-    for (const QString &key : yuvExportFormats()) {
+    for (const QString &key : yuvExportFormats())
+    {
         const yuv::Format &f = yuv::format(key);
         m_yuvFmt->addItem(QStringLiteral("%1   ·   %2").arg(f.key, f.label), f.key);
     }
@@ -158,8 +160,9 @@ ConvertDialog::ConvertDialog(const QString &currentPath, const QStringList &sibl
     m_yuvRange->addItem(QStringLiteral("Full 0-255（与图像一致）"), 1);
     yuvForm->addRow(QStringLiteral("量化范围"), m_yuvRange);
 
-    auto *note = new QLabel(QStringLiteral(
-        "导出的是单帧裸流，没有文件头；再次打开时需填同样的宽高与像素格式。"), m_yuvGroup);
+    auto *note = new QLabel(
+        QStringLiteral("导出的是单帧裸流，没有文件头；再次打开时需填同样的宽高与像素格式。"),
+        m_yuvGroup);
     note->setWordWrap(true);
     note->setProperty("role", QStringLiteral("hint"));
     yuvForm->addRow(note);
@@ -194,16 +197,16 @@ ConvertDialog::ConvertDialog(const QString &currentPath, const QStringList &sibl
     connect(browse, &QPushButton::clicked, this, &ConvertDialog::chooseDir);
     connect(m_ok, &QPushButton::clicked, this, &ConvertDialog::startConvert);
     connect(close, &QPushButton::clicked, this, &QDialog::reject);
-    connect(m_format, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, &ConvertDialog::onFormatChanged);
-    connect(m_yuvFmt, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, &ConvertDialog::updatePreview);
-    connect(m_yuvMatrix, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, &ConvertDialog::updatePreview);
-    connect(m_yuvRange, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, &ConvertDialog::updatePreview);
-    connect(m_scale, QOverload<int>::of(&QSpinBox::valueChanged),
-            this, &ConvertDialog::updatePreview);
+    connect(m_format, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &ConvertDialog::onFormatChanged);
+    connect(m_yuvFmt, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &ConvertDialog::updatePreview);
+    connect(m_yuvMatrix, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &ConvertDialog::updatePreview);
+    connect(m_yuvRange, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &ConvertDialog::updatePreview);
+    connect(m_scale, QOverload<int>::of(&QSpinBox::valueChanged), this,
+            &ConvertDialog::updatePreview);
     connect(m_suffix, &QLineEdit::textChanged, this, &ConvertDialog::updatePreview);
     connect(m_outDir, &QLineEdit::textChanged, this, &ConvertDialog::updatePreview);
 
@@ -220,8 +223,8 @@ void ConvertDialog::setOutputDir(const QString &dir)
 
 void ConvertDialog::chooseDir()
 {
-    const QString dir = QFileDialog::getExistingDirectory(this, QStringLiteral("选择输出目录"),
-                                                          m_outDir->text());
+    const QString dir =
+        QFileDialog::getExistingDirectory(this, QStringLiteral("选择输出目录"), m_outDir->text());
     if (!dir.isEmpty())
         m_outDir->setText(dir);
 }
@@ -254,13 +257,15 @@ void ConvertDialog::onFormatChanged()
 
 void ConvertDialog::updatePreview()
 {
-    if (m_current.isEmpty()) {
+    if (m_current.isEmpty())
+    {
         m_preview->setText(QStringLiteral("没有可转换的图片"));
         return;
     }
     const ConvertOptions opts = options();
     QString text = QStringLiteral("输出示例：%1").arg(opts.outputPath(m_current));
-    if (opts.targetFormat == QLatin1String("svg")) {
+    if (opts.targetFormat == QLatin1String("svg"))
+    {
         if (mermaid::isMermaidPath(m_current))
             text += QStringLiteral("\nMermaid：复制渲染出的矢量 SVG（未缩放时）。");
         else if (isSvgPath(m_current))
@@ -269,48 +274,64 @@ void ConvertDialog::updatePreview()
             text += QStringLiteral("\n注意：位图不能自动矢量化，输出的 SVG 会把原图内嵌为 PNG"
                                    "数据（浏览器/设计软件可正常显示）。");
     }
-    if (opts.targetFormat == QLatin1String("rgb")) {
+    if (opts.targetFormat == QLatin1String("rgb"))
+    {
         int w = 0, h = 0;
-        if (m_hasSpec && m_spec.isRgb) {
+        if (m_hasSpec && m_spec.isRgb)
+        {
             w = m_spec.width;
             h = m_spec.height;
-        } else {
+        }
+        else
+        {
             const QSize sz = QImageReader(m_current).size();
             w = sz.width();
             h = sz.height();
         }
-        if (w > 0 && h > 0) {
+        if (w > 0 && h > 0)
+        {
             w = qMax(1, w * opts.scalePercent / 100);
             h = qMax(1, h * opts.scalePercent / 100);
             text += QStringLiteral("\n单帧 %1 × %2  RGB888 ≈ %3 MB")
-                        .arg(w).arg(h)
+                        .arg(w)
+                        .arg(h)
                         .arg(qint64(w) * h * 3 / 1024.0 / 1024.0, 0, 'f', 2);
         }
         text += QStringLiteral("\n注意：裸 RGB 没有文件头，之后打开时需指定宽高。");
     }
-    if (opts.targetFormat == QLatin1String("yuv")) {
+    if (opts.targetFormat == QLatin1String("yuv"))
+    {
         int w = 0, h = 0;
         const QString suffix = QFileInfo(m_current).suffix().toLower();
-        if (yuv::isYuvPath(m_current)) {
-            if (m_hasSpec) {
+        if (yuv::isYuvPath(m_current))
+        {
+            if (m_hasSpec)
+            {
                 w = m_spec.width;
                 h = m_spec.height;
             }
-        } else {
+        }
+        else
+        {
             const QSize sz = QImageReader(m_current).size();
-            if (sz.isValid()) {
+            if (sz.isValid())
+            {
                 w = sz.width();
                 h = sz.height();
             }
         }
-        if (w > 0 && h > 0) {
+        if (w > 0 && h > 0)
+        {
             w = qMax(1, w * opts.scalePercent / 100);
             h = qMax(1, h * opts.scalePercent / 100);
             const int bytes = yuv::frameSize(w, h, yuv::format(opts.yuvFormat));
             text += QStringLiteral("\n单帧 %1 × %2  %3  ≈ %4 MB")
-                        .arg(w).arg(h).arg(opts.yuvFormat)
+                        .arg(w)
+                        .arg(h)
+                        .arg(opts.yuvFormat)
                         .arg(bytes / 1024.0 / 1024.0, 0, 'f', 2);
-            if (yuv::format(opts.yuvFormat).layout == yuv::Layout::Packed && (w % 2)) {
+            if (yuv::format(opts.yuvFormat).layout == yuv::Layout::Packed && (w % 2))
+            {
                 text += QStringLiteral("\n⚠ 宽度为奇数，YUYV/UYVY/YVYU 需要偶数宽。");
             }
         }
@@ -320,37 +341,45 @@ void ConvertDialog::updatePreview()
 
 void ConvertDialog::startConvert()
 {
-    if (m_done) {
+    if (m_done)
+    {
         accept();
         return;
     }
-    if (m_current.isEmpty()) {
+    if (m_current.isEmpty())
+    {
         msgbox::warning(this, QStringLiteral("无法转换"), QStringLiteral("请先打开一张图片。"));
         return;
     }
     ConvertOptions opts = options();
-    if (opts.outDir.isEmpty()) {
+    if (opts.outDir.isEmpty())
+    {
         msgbox::warning(this, QStringLiteral("输出目录"), QStringLiteral("请指定输出目录。"));
         return;
     }
-    if (!QDir().mkpath(opts.outDir)) {
+    if (!QDir().mkpath(opts.outDir))
+    {
         msgbox::warning(this, QStringLiteral("输出目录"),
-                             QStringLiteral("无法创建目录：%1").arg(opts.outDir));
+                        QStringLiteral("无法创建目录：%1").arg(opts.outDir));
         return;
     }
 
     const QStringList files = m_single->isChecked() ? QStringList{m_current} : m_siblings;
 
-    if (!opts.overwrite) {
+    if (!opts.overwrite)
+    {
         QStringList existing;
-        for (const QString &f : files) {
+        for (const QString &f : files)
+        {
             if (QFileInfo::exists(opts.outputPath(f)))
                 existing << f;
         }
-        if (!existing.isEmpty()) {
+        if (!existing.isEmpty())
+        {
             const bool go = msgbox::confirm(
                 this, QStringLiteral("文件已存在"),
-                QStringLiteral("有 %1 个目标文件已存在，是否继续？<br>（勾选“覆盖同名文件”可直接覆盖）")
+                QStringLiteral(
+                    "有 %1 个目标文件已存在，是否继续？<br>（勾选“覆盖同名文件”可直接覆盖）")
                     .arg(existing.size()));
             if (!go)
                 return;
@@ -380,15 +409,17 @@ void ConvertDialog::onProgress(int current, int total, const QString &name)
 }
 
 void ConvertDialog::onFinished(int ok, int failed, const QStringList &errors,
-                              const QStringList &written)
+                               const QStringList &written)
 {
     m_written = written;
-    if (m_thread) {
+    if (m_thread)
+    {
         m_thread->quit();
         m_thread->wait(3000);
         m_thread = nullptr;
     }
-    if (m_worker) {
+    if (m_worker)
+    {
         m_worker->deleteLater();
         m_worker = nullptr;
     }
@@ -396,13 +427,17 @@ void ConvertDialog::onFinished(int ok, int failed, const QStringList &errors,
     m_ok->setEnabled(true);
     m_ok->setText(QStringLiteral("完成"));
 
-    if (failed > 0) {
+    if (failed > 0)
+    {
         m_status->setText(QStringLiteral("完成：成功 %1，失败 %2").arg(ok).arg(failed));
         msgbox::warning(this, QStringLiteral("部分文件转换失败"),
-                             QStringLiteral("成功 %1 个，失败 %2 个。\n\n%3")
-                                 .arg(ok).arg(failed)
-                                 .arg(errors.mid(0, 8).join(QStringLiteral("\n"))));
-    } else {
+                        QStringLiteral("成功 %1 个，失败 %2 个。\n\n%3")
+                            .arg(ok)
+                            .arg(failed)
+                            .arg(errors.mid(0, 8).join(QStringLiteral("\n"))));
+    }
+    else
+    {
         m_status->setText(QStringLiteral("全部完成：%1 个文件").arg(ok));
     }
 }

@@ -13,8 +13,10 @@
 //   的提示（不再回退到 Node / mermaid-cli 那条老路）。
 // - 引擎实例常驻复用（首次创建约几十毫秒，之后每次渲染不再付这个成本），
 //   调用串行化，避免 FFI 层重入。
-namespace mermaid {
-namespace native {
+namespace mermaid
+{
+namespace native
+{
 
 // 尝试加载 DLL 并建好常驻引擎。失败不抛异常，错误见 loadError()。
 bool available();

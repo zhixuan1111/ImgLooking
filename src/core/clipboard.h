@@ -7,9 +7,11 @@
 // 这里只做两件事：认出剪贴板文本是 Mermaid / SVG 源码，并把它落成临时文件。
 // 之后的显示、另存为、格式转换全部复用既有的「打开一个文件」管线，
 // 不用为粘贴单独再造一套文档模型。
-namespace clipboard {
+namespace clipboard
+{
 
-enum class Kind {
+enum class Kind
+{
     None,
     Svg,
     Mermaid,

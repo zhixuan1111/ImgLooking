@@ -2,8 +2,10 @@
 
 #include <QSettings>
 
-namespace urlshare {
-namespace {
+namespace urlshare
+{
+namespace
+{
 
 QSettings *store()
 {

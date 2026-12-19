@@ -15,15 +15,15 @@
 #include <cmath>
 #include <functional>
 
-namespace {
+namespace
+{
 constexpr double kMinScale = 0.02;
 constexpr double kMaxScale = 32.0;
 // 「适应窗口」时四周留白（像素）：让图片浮在画布上，而不是贴着边框
 constexpr int kFitMargin = 18;
 }
 
-Canvas::Canvas(QWidget *parent)
-    : QWidget(parent)
+Canvas::Canvas(QWidget *parent) : QWidget(parent)
 {
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
@@ -46,14 +46,12 @@ void Canvas::buildScaledCache()
     if (target.isEmpty())
         return;
     const qreal dpr = devicePixelRatioF();
-    const QSize want(int(target.width() * dpr + 0.5),
-                     int(target.height() * dpr + 0.5));
+    const QSize want(int(target.width() * dpr + 0.5), int(target.height() * dpr + 0.5));
     if (want.width() <= 0 || want.height() <= 0 || want.width() >= m_image.width())
         return;
     if (want == m_scaledKey && m_scaledCache.cacheKey() == m_image.cacheKey())
         return; // 已经是最新缓存
-    m_scaledCache = m_image.scaled(want, Qt::IgnoreAspectRatio,
-                                   Qt::SmoothTransformation);
+    m_scaledCache = m_image.scaled(want, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     m_scaledKey = want;
     update();
 }
@@ -91,7 +89,8 @@ QColor Canvas::colorAt(const QPoint &pos) const
 void Canvas::setImage(const QImage &image)
 {
     m_image = image;
-    if (m_movie) {
+    if (m_movie)
+    {
         m_movie->stop();
         m_movie->deleteLater();
         m_movie = nullptr;
@@ -104,12 +103,14 @@ void Canvas::setImage(const QImage &image)
 
 void Canvas::setMovie(QMovie *movie)
 {
-    if (m_movie) {
+    if (m_movie)
+    {
         m_movie->stop();
         m_movie->deleteLater();
     }
     m_movie = movie;
-    if (!m_movie) {
+    if (!m_movie)
+    {
         clear();
         return;
     }
@@ -129,7 +130,8 @@ void Canvas::onMovieFrame(int frameNumber)
     if (!m_movie)
         return;
     const QImage frame = m_movie->currentImage();
-    if (!frame.isNull()) {
+    if (!frame.isNull())
+    {
         m_image = frame;
         update();
     }
@@ -137,7 +139,8 @@ void Canvas::onMovieFrame(int frameNumber)
 
 void Canvas::clear()
 {
-    if (m_movie) {
+    if (m_movie)
+    {
         m_movie->stop();
         m_movie->deleteLater();
         m_movie = nullptr;
@@ -185,8 +188,8 @@ void Canvas::centerOrigin()
     const QSize s = contentSize();
     if (s.isEmpty())
         return;
-    m_origin = QPointF((width() - s.width() * m_scale) / 2.0,
-                       (height() - s.height() * m_scale) / 2.0);
+    m_origin =
+        QPointF((width() - s.width() * m_scale) / 2.0, (height() - s.height() * m_scale) / 2.0);
 }
 
 void Canvas::clampOrigin()
@@ -286,12 +289,14 @@ void Canvas::resizeEvent(QResizeEvent *event)
 
 void Canvas::wheelEvent(QWheelEvent *event)
 {
-    if (m_image.isNull()) {
+    if (m_image.isNull())
+    {
         event->ignore();
         return;
     }
     const double steps = event->angleDelta().y() / 120.0;
-    if (qFuzzyIsNull(steps)) {
+    if (qFuzzyIsNull(steps))
+    {
         event->ignore();
         return;
     }
@@ -302,23 +307,28 @@ void Canvas::wheelEvent(QWheelEvent *event)
 
 void Canvas::mousePressEvent(QMouseEvent *event)
 {
-    if (m_image.isNull()) {
+    if (m_image.isNull())
+    {
         QWidget::mousePressEvent(event);
         return;
     }
-    if (m_navEnabled && event->button() == Qt::LeftButton) {
-        if (navButtonRect(-1).contains(event->pos())) {
+    if (m_navEnabled && event->button() == Qt::LeftButton)
+    {
+        if (navButtonRect(-1).contains(event->pos()))
+        {
             emit navRequested(-1);
             event->accept();
             return;
         }
-        if (navButtonRect(+1).contains(event->pos())) {
+        if (navButtonRect(+1).contains(event->pos()))
+        {
             emit navRequested(+1);
             event->accept();
             return;
         }
     }
-    if (m_picker && event->button() == Qt::LeftButton) {
+    if (m_picker && event->button() == Qt::LeftButton)
+    {
         const QPoint imgPos = imagePos(event->localPos());
         const QColor color = colorAt(imgPos);
         if (color.isValid())
@@ -326,7 +336,8 @@ void Canvas::mousePressEvent(QMouseEvent *event)
         event->accept();
         return;
     }
-    if (event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton) {
+    if (event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton)
+    {
         m_dragging = true;
         m_moved = false;
         m_lastMouse = event->pos();
@@ -339,7 +350,8 @@ void Canvas::mousePressEvent(QMouseEvent *event)
 
 void Canvas::mouseMoveEvent(QMouseEvent *event)
 {
-    if (m_dragging) {
+    if (m_dragging)
+    {
         const QPoint delta = event->pos() - m_lastMouse;
         if (delta.manhattanLength() > 1)
             m_moved = true;
@@ -353,15 +365,19 @@ void Canvas::mouseMoveEvent(QMouseEvent *event)
     updateHoverZone(event->pos());
     const QPoint imgPos = imagePos(event->localPos());
     m_hover = event->pos();
-    if (m_image.isNull() || !m_image.rect().contains(imgPos)) {
+    if (m_image.isNull() || !m_image.rect().contains(imgPos))
+    {
         emit pixelHovered(QPoint(-1, -1), QColor());
         emit relativeHovered(QPointF(-1, -1));
-    } else {
+    }
+    else
+    {
         emit pixelHovered(imgPos, m_image.pixelColor(imgPos));
         // 相对坐标：把显示中的图像区域当作 [0,1]×[0,1]，按精确鼠标位置算
         // （不用整数像素位置，放大时小数位更平滑）
         const QRectF r = imageRect();
-        if (r.width() > 0 && r.height() > 0) {
+        if (r.width() > 0 && r.height() > 0)
+        {
             const QPointF d = event->localPos() - r.topLeft();
             emit relativeHovered(QPointF(d.x() / r.width(), d.y() / r.height()));
         }
@@ -372,7 +388,8 @@ void Canvas::mouseMoveEvent(QMouseEvent *event)
 
 void Canvas::mouseReleaseEvent(QMouseEvent *event)
 {
-    if (m_dragging) {
+    if (m_dragging)
+    {
         m_dragging = false;
         setCursor(m_picker ? Qt::CrossCursor : Qt::OpenHandCursor);
         event->accept();
@@ -406,7 +423,8 @@ void Canvas::setNavButtonsEnabled(bool on)
     if (m_navEnabled == on)
         return;
     m_navEnabled = on;
-    if (!on) {
+    if (!on)
+    {
         m_leftHover = m_rightHover = false;
     }
     update();
@@ -415,8 +433,10 @@ void Canvas::setNavButtonsEnabled(bool on)
 // 鼠标靠近到按钮周围一圈（约 26px）就开始浮现，离开后收起
 void Canvas::updateHoverZone(const QPoint &pos)
 {
-    if (!m_navEnabled) {
-        if (m_leftHover || m_rightHover) {
+    if (!m_navEnabled)
+    {
+        if (m_leftHover || m_rightHover)
+        {
             m_leftHover = m_rightHover = false;
             update();
         }
@@ -425,11 +445,11 @@ void Canvas::updateHoverZone(const QPoint &pos)
     const int pad = 26;
     const bool l = navButtonRect(-1).adjusted(-pad, -pad, pad, pad).contains(pos);
     const bool r = navButtonRect(+1).adjusted(-pad, -pad, pad, pad).contains(pos);
-    if (l != m_leftHover || r != m_rightHover) {
+    if (l != m_leftHover || r != m_rightHover)
+    {
         m_leftHover = l;
         m_rightHover = r;
-        setCursor((l || r) ? Qt::ArrowCursor
-                           : (m_picker ? Qt::CrossCursor : Qt::OpenHandCursor));
+        setCursor((l || r) ? Qt::ArrowCursor : (m_picker ? Qt::CrossCursor : Qt::OpenHandCursor));
         update();
     }
 }
@@ -442,7 +462,8 @@ void Canvas::drawNavButtons(QPainter &p)
     m_leftRect = navButtonRect(-1);
     m_rightRect = navButtonRect(+1);
 
-    auto drawOne = [&](const QRectF &rf, bool hovered, int dir) {
+    auto drawOne = [&](const QRectF &rf, bool hovered, int dir)
+    {
         // 平时不显示，鼠标靠近（悬停区含 26px 外圈）才浮现
         if (!hovered)
             return;
@@ -461,16 +482,19 @@ void Canvas::drawNavButtons(QPainter &p)
         const qreal u = d * 0.16; // 半宽
         const qreal v = d * 0.22; // 半高
         QPolygonF arrow;
-        if (dir < 0) {
+        if (dir < 0)
+        {
             arrow << QPointF(c.x() + u, c.y() - v) << QPointF(c.x() - u, c.y())
                   << QPointF(c.x() + u, c.y() + v);
-        } else {
+        }
+        else
+        {
             arrow << QPointF(c.x() - u, c.y() - v) << QPointF(c.x() + u, c.y())
                   << QPointF(c.x() - u, c.y() + v);
         }
         p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(theme::text(), qMax(2.0, d * 0.075), Qt::SolidLine, Qt::RoundCap,
-                      Qt::RoundJoin));
+        p.setPen(
+            QPen(theme::text(), qMax(2.0, d * 0.075), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPolyline(arrow);
         p.restore();
     };
@@ -508,7 +532,8 @@ void Canvas::drawChecker(QPainter &p, const QRectF &target)
     static QPixmap tile;
     static int tileMode = -1;
     const int modeKey = int(theme::mode());
-    if (tile.isNull() || tileMode != modeKey) {
+    if (tile.isNull() || tileMode != modeKey)
+    {
         const int cell = 12;
         tile = QPixmap(cell * 2, cell * 2);
         tile.fill(theme::checkerA());
@@ -539,7 +564,7 @@ void Canvas::drawGrid(QPainter &p)
     // 半透明黑在浅色图上看得见、深色图上看不见（半透明白反之）。
     // 改成按线上的像素亮度决定墨色——亮处画深线、暗处画浅线；
     // 一段内明暗差异大（线正好跨过内容边界）就再拆两半，各自取色。
-    constexpr double kSeg = 48.0;  // 初段长度：每 48 设备像素判一次
+    constexpr double kSeg = 48.0;   // 初段长度：每 48 设备像素判一次
     constexpr double kMinSeg = 8.0; // 拆分下限，避免在边界上无限切
     // 两个 alpha 让「黑底上的白线」和「白底上的黑线」落到同一档灰度（≈128），
     // 深浅两种图上的视觉重量一致，不会一边刺眼一边发灰
@@ -547,11 +572,13 @@ void Canvas::drawGrid(QPainter &p)
     const QColor inkLight(255, 255, 255, 120);
 
     // 采样段内的亮度：返回 min / max / 平均
-    auto sampleLum = [&](bool vertical, double fixed, double a, double b, int *mn, int *mx) {
+    auto sampleLum = [&](bool vertical, double fixed, double a, double b, int *mn, int *mx)
+    {
         int sum = 0, n = 0;
         *mn = 255;
         *mx = 0;
-        for (int k = 1; k <= 3; ++k) {
+        for (int k = 1; k <= 3; ++k)
+        {
             const double t = a + (b - a) * k / 4.0;
             // fixed 已经是「边界右侧那一格的中心」，直接取该格颜色
             const QPointF pt = vertical ? QPointF(fixed, t) : QPointF(t, fixed);
@@ -573,10 +600,12 @@ void Canvas::drawGrid(QPainter &p)
     p.setRenderHint(QPainter::Antialiasing, false);
 
     std::function<void(bool, double, double, double)> paintSpan =
-            [&](bool vertical, double fixed, double a, double b) {
+        [&](bool vertical, double fixed, double a, double b)
+    {
         int mn = 255, mx = 0;
         const int avg = sampleLum(vertical, fixed, a, b, &mn, &mx);
-        if (mx - mn > 90 && (b - a) > kMinSeg) {
+        if (mx - mn > 90 && (b - a) > kMinSeg)
+        {
             const double mid = (a + b) / 2.0;
             paintSpan(vertical, fixed, a, mid);
             paintSpan(vertical, fixed, mid, b);
@@ -592,8 +621,10 @@ void Canvas::drawGrid(QPainter &p)
     const double step = m_scale;
     int first = int(std::ceil((visible.left() - target.left()) / step));
     int last = int(std::floor((visible.right() - target.left()) / step));
-    if (last - first < 4000) {
-        for (int i = first; i <= last; ++i) {
+    if (last - first < 4000)
+    {
+        for (int i = first; i <= last; ++i)
+        {
             // 边界画在「右侧那一格的中心」（+0.5）：1px 线落在整数坐标上会
             // 跨两列、被 Qt 光栅到左边那格，墨色就和采样对不上了
             const double x = target.left() + i * step + 0.5;
@@ -603,8 +634,10 @@ void Canvas::drawGrid(QPainter &p)
     }
     first = int(std::ceil((visible.top() - target.top()) / step));
     last = int(std::floor((visible.bottom() - target.top()) / step));
-    if (last - first < 4000) {
-        for (int i = first; i <= last; ++i) {
+    if (last - first < 4000)
+    {
+        for (int i = first; i <= last; ++i)
+        {
             const double y = target.top() + i * step + 0.5;
             for (double x = visible.left(); x < visible.right(); x += kSeg)
                 paintSpan(false, y, x, qMin(x + kSeg, visible.right()));
@@ -706,7 +739,8 @@ void Canvas::paintEvent(QPaintEvent *event)
     QPainter p(this);
     p.fillRect(rect(), theme::canvasBg());
 
-    if (m_image.isNull()) {
+    if (m_image.isNull())
+    {
         drawPlaceholder(p);
         drawNavButtons(p);
         if (m_loading)
@@ -718,7 +752,8 @@ void Canvas::paintEvent(QPaintEvent *event)
     drawChecker(p, target);
 
     const QRectF visible = target.intersected(QRectF(rect()));
-    if (!visible.isEmpty() && target.width() > 0 && target.height() > 0) {
+    if (!visible.isEmpty() && target.width() > 0 && target.height() > 0)
+    {
         // 缩小显示（自适应模式）：先按设备像素尺寸把原图预缩放再绘制。
         // 直接 drawImage 是单趟双线性采样，4800px 缩到 1100px 会明显发虚；
         // QImage::scaled(SmoothTransformation) 的两趟缩放锐利得多。
@@ -726,20 +761,23 @@ void Canvas::paintEvent(QPaintEvent *event)
         QImage draw = m_image;
         double ratioX = 1.0;
         double ratioY = 1.0;
-        if (m_scale < 1.0) {
+        if (m_scale < 1.0)
+        {
             const qreal dpr = devicePixelRatioF();
-            const QSize want(int(target.width() * dpr + 0.5),
-                             int(target.height() * dpr + 0.5));
-            if (want.width() > 0 && want.height() > 0
-                && want.width() < m_image.width()) {
-                const bool cacheHit = want == m_scaledKey
-                        && m_scaledCache.cacheKey() == m_image.cacheKey();
-                if (cacheHit) {
+            const QSize want(int(target.width() * dpr + 0.5), int(target.height() * dpr + 0.5));
+            if (want.width() > 0 && want.height() > 0 && want.width() < m_image.width())
+            {
+                const bool cacheHit =
+                    want == m_scaledKey && m_scaledCache.cacheKey() == m_image.cacheKey();
+                if (cacheHit)
+                {
                     draw = m_scaledCache;
                     // x/y 分别取比例：目标尺寸有像素取整，宽高比有极小偏差
                     ratioX = double(draw.width()) / double(m_image.width());
                     ratioY = double(draw.height()) / double(m_image.height());
-                } else {
+                }
+                else
+                {
                     // 缓存未命中：先走快速路径保证缩放跟手，停止操作后
                     // 再用平滑预缩放重绘一次（大图 scaled 要几十毫秒，
                     // 放在滚轮/拖拽的每一帧里会卡）
@@ -749,8 +787,7 @@ void Canvas::paintEvent(QPaintEvent *event)
         }
         const QRectF src((visible.left() - target.left()) / m_scale * ratioX,
                          (visible.top() - target.top()) / m_scale * ratioY,
-                         visible.width() / m_scale * ratioX,
-                         visible.height() / m_scale * ratioY);
+                         visible.width() / m_scale * ratioX, visible.height() / m_scale * ratioY);
         p.setRenderHint(QPainter::SmoothPixmapTransform, m_scale < 1.0);
         p.drawImage(visible, draw, src);
     }

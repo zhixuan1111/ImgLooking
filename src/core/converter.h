@@ -5,13 +5,15 @@
 
 #include "imaging.h"
 
-struct FormatInfo {
+struct FormatInfo
+{
     QString ext;
     QString label;
     bool quality = false;
 };
 
-struct ConvertOptions {
+struct ConvertOptions
+{
     QString targetFormat = QStringLiteral("png");
     int quality = 92;
     int scalePercent = 100;

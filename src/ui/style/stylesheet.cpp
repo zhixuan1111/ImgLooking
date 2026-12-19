@@ -5,8 +5,10 @@
 #include <QColor>
 #include <QStringList>
 
-namespace style {
-namespace {
+namespace style
+{
+namespace
+{
 
 struct Var
 {

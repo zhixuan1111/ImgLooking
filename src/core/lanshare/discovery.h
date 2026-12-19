@@ -7,7 +7,8 @@
 class QTimer;
 class QUdpSocket;
 
-namespace lanshare {
+namespace lanshare
+{
 
 // ---------------------------------------------------------------------------
 // 设备发现：UDP 广播心跳。

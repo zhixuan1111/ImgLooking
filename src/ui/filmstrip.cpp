@@ -8,7 +8,8 @@
 #include <QScrollBar>
 #include <QThread>
 
-namespace {
+namespace
+{
 
 QPixmap placeholder(const QSize &size)
 {
@@ -51,8 +52,7 @@ void ThumbLoader::load(int gen, const QString &path, int size, const YuvSpec &sp
 // FilmStrip
 // ---------------------------------------------------------------------------
 
-FilmStrip::FilmStrip(QWidget *parent)
-    : QListWidget(parent)
+FilmStrip::FilmStrip(QWidget *parent) : QListWidget(parent)
 {
     setViewMode(QListView::IconMode);
     setFlow(QListView::LeftToRight);
@@ -73,18 +73,21 @@ FilmStrip::FilmStrip(QWidget *parent)
     m_timer.setInterval(16);
     connect(&m_timer, &QTimer::timeout, this, &FilmStrip::loadVisibleThumbs);
 
-    connect(this, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
-        if (!item || m_syncing)
-            return;
-        emit fileActivated(item->data(Qt::UserRole).toString());
-    });
+    connect(this, &QListWidget::itemClicked, this,
+            [this](QListWidgetItem *item)
+            {
+                if (!item || m_syncing)
+                    return;
+                emit fileActivated(item->data(Qt::UserRole).toString());
+            });
     connect(horizontalScrollBar(), &QScrollBar::valueChanged, this, [this]() { scheduleThumbs(); });
 
     // 右键菜单：先临时选中被右键的那项（资源管理器惯例），再把路径交出去。
     // 菜单内容与该路径是否为粘贴临时文件有关，组装在 MainWindow
     setContextMenuPolicy(Qt::CustomContextMenu);
     connect(this, &QListWidget::customContextMenuRequested, this,
-            [this](const QPoint &pos) {
+            [this](const QPoint &pos)
+            {
                 QListWidgetItem *item = itemAt(pos);
                 if (!item)
                     return;
@@ -96,18 +99,19 @@ FilmStrip::FilmStrip(QWidget *parent)
 
 void FilmStrip::restyle()
 {
-    setStyleSheet(QStringLiteral(
-                      "QListWidget { background:%1; border:none; border-top:1px solid %2; }"
-                      "QListWidget::item { color:%3; border-radius:8px; }"
-                      "QListWidget::item:selected { background:%4; color:%5; }")
-                      .arg(theme::bg().name(), theme::border().name(), theme::textDim().name(),
-                           theme::selection().name(), theme::selectionText().name()));
+    setStyleSheet(
+        QStringLiteral("QListWidget { background:%1; border:none; border-top:1px solid %2; }"
+                       "QListWidget::item { color:%3; border-radius:8px; }"
+                       "QListWidget::item:selected { background:%4; color:%5; }")
+            .arg(theme::bg().name(), theme::border().name(), theme::textDim().name(),
+                 theme::selection().name(), theme::selectionText().name()));
     viewport()->update();
 }
 
 FilmStrip::~FilmStrip()
 {
-    if (m_thread) {
+    if (m_thread)
+    {
         m_thread->quit();
         m_thread->wait(2000);
     }
@@ -132,8 +136,8 @@ void FilmStrip::bumpGeneration()
     // 先把「新代号」投递到工作线程，再投递解码任务，保证旧任务被丢弃
     ThumbLoader *loader = m_loader;
     const int gen = m_gen;
-    QMetaObject::invokeMethod(loader, [loader, gen]() { loader->setGeneration(gen); },
-                              Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        loader, [loader, gen]() { loader->setGeneration(gen); }, Qt::QueuedConnection);
 }
 
 void FilmStrip::setYuvSpec(const YuvSpec &spec, bool valid)
@@ -156,7 +160,8 @@ void FilmStrip::setFiles(const QStringList &files, const QString &current)
     m_syncing = true;
     clear();
     const QPixmap ph = placeholder(thumbSize());
-    for (const QString &path : files) {
+    for (const QString &path : files)
+    {
         // 粘贴出来的临时文件名是哈希，肉眼没法认；有自定义名就用它
         const QString name = m_names.value(path, QFileInfo(path).fileName());
         auto *item = new QListWidgetItem(QIcon(ph), name);
@@ -184,8 +189,10 @@ void FilmStrip::setDisplayNames(const QHash<QString, QString> &names)
 
 void FilmStrip::setCurrentPath(const QString &path)
 {
-    for (int i = 0; i < count(); ++i) {
-        if (item(i)->data(Qt::UserRole).toString() == path) {
+    for (int i = 0; i < count(); ++i)
+    {
+        if (item(i)->data(Qt::UserRole).toString() == path)
+        {
             m_syncing = true;
             setCurrentRow(i);
             scrollToItem(item(i), QAbstractItemView::PositionAtCenter);
@@ -237,18 +244,17 @@ void FilmStrip::loadVisibleThumbs()
     ThumbLoader *loader = m_loader;
 
     int dispatched = 0;
-    for (int i = 0; i < count() && dispatched < 12; ++i) {
+    for (int i = 0; i < count() && dispatched < 12; ++i)
+    {
         if (m_loaded.contains(i) || m_requested.contains(i))
             continue;
         if (!visualItemRect(item(i)).intersects(view))
             continue;
         m_requested.insert(i);
         const QString path = item(i)->data(Qt::UserRole).toString();
-        QMetaObject::invokeMethod(loader,
-                                  [loader, gen, path, size, spec, hasSpec]() {
-                                      loader->load(gen, path, size, spec, hasSpec);
-                                  },
-                                  Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            loader, [loader, gen, path, size, spec, hasSpec]()
+            { loader->load(gen, path, size, spec, hasSpec); }, Qt::QueuedConnection);
         ++dispatched;
     }
 }
@@ -258,10 +264,13 @@ void FilmStrip::onThumbReady(int gen, const QString &path, const QImage &image)
     if (gen != m_gen)
         return; // 过期结果
     const int index = m_files.indexOf(path);
-    if (index < 0) {
+    if (index < 0)
+    {
         // 路径可能已被新的列表替换，按当前项再找一次
-        for (int i = 0; i < count(); ++i) {
-            if (item(i)->data(Qt::UserRole).toString() == path) {
+        for (int i = 0; i < count(); ++i)
+        {
+            if (item(i)->data(Qt::UserRole).toString() == path)
+            {
                 applyThumb(i, image);
                 m_requested.remove(i);
                 break;

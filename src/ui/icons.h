@@ -5,7 +5,8 @@
 #include <QPixmap>
 #include <QString>
 
-namespace icons {
+namespace icons
+{
 
 // 全部图标用 QPainter 现画，不依赖任何外部资源文件
 QIcon get(const QString &name, const QColor &color = QColor());

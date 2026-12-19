@@ -8,17 +8,18 @@
 #include <QUdpSocket>
 #include <QUuid>
 
-namespace lanshare {
+namespace lanshare
+{
 
-namespace {
-constexpr int kUdpPort = 49500;      // 占用时绑定 0（只发不收），不影响主实例
-constexpr int kBeatMs = 2000;        // 心跳间隔
-constexpr int kExpireMs = 6000;      // 无心跳判离线
+namespace
+{
+constexpr int kUdpPort = 49500; // 占用时绑定 0（只发不收），不影响主实例
+constexpr int kBeatMs = 2000;   // 心跳间隔
+constexpr int kExpireMs = 6000; // 无心跳判离线
 } // namespace
 
 LanDiscovery::LanDiscovery(QObject *parent)
-    : QObject(parent)
-    , m_id(QUuid::createUuid().toString(QUuid::WithoutBraces))
+    : QObject(parent), m_id(QUuid::createUuid().toString(QUuid::WithoutBraces))
 {
     m_sock = new QUdpSocket(this);
     connect(m_sock, &QUdpSocket::readyRead, this, &LanDiscovery::readPending);
@@ -45,7 +46,8 @@ void LanDiscovery::start(const QString &selfName, int tcpPort)
     m_port = tcpPort;
     // ShareAddress：同机多实例都能收到广播（副实例只看不发）
     if (!m_sock->bind(QHostAddress::AnyIPv4, kUdpPort,
-                      QUdpSocket::ShareAddress | QUdpSocket::ReuseAddressHint)) {
+                      QUdpSocket::ShareAddress | QUdpSocket::ReuseAddressHint))
+    {
         qWarning("lanshare: UDP %d bind failed, discovery receive disabled", kUdpPort);
     }
     m_running = true;
@@ -64,7 +66,8 @@ void LanDiscovery::stop()
     if (m_advertise)
         sendHello(true); // 让对方立刻把自己从列表里摘掉
     m_sock->close();
-    if (!m_table.isEmpty()) {
+    if (!m_table.isEmpty())
+    {
         m_table.clear();
         m_seen.clear();
         emit devicesChanged();
@@ -91,9 +94,12 @@ void LanDiscovery::sendHello(bool bye)
     obj.insert(QStringLiteral("app"), QStringLiteral("ImgLooking"));
     obj.insert(QStringLiteral("v"), 1);
     obj.insert(QStringLiteral("id"), m_id);
-    if (bye) {
+    if (bye)
+    {
         obj.insert(QStringLiteral("t"), QStringLiteral("bye"));
-    } else {
+    }
+    else
+    {
         obj.insert(QStringLiteral("t"), QStringLiteral("hello"));
         obj.insert(QStringLiteral("name"), m_name);
         obj.insert(QStringLiteral("port"), m_port);
@@ -106,11 +112,13 @@ void LanDiscovery::sendHello(bool bye)
     QList<QHostAddress> targets;
     // 逐网卡定向广播：多网卡（有线 + 无线 + 虚拟网卡）时全局广播只走一个接口
     const auto ifaces = QNetworkInterface::allInterfaces();
-    for (const QNetworkInterface &ni : ifaces) {
-        if (!(ni.flags() & QNetworkInterface::CanBroadcast)
-            || !(ni.flags() & QNetworkInterface::IsUp) || ni.flags() & QNetworkInterface::IsLoopBack)
+    for (const QNetworkInterface &ni : ifaces)
+    {
+        if (!(ni.flags() & QNetworkInterface::CanBroadcast) ||
+            !(ni.flags() & QNetworkInterface::IsUp) || ni.flags() & QNetworkInterface::IsLoopBack)
             continue;
-        for (const QNetworkAddressEntry &e : ni.addressEntries()) {
+        for (const QNetworkAddressEntry &e : ni.addressEntries())
+        {
             if (e.ip().protocol() != QAbstractSocket::IPv4Protocol)
                 continue;
             const QHostAddress bc = e.broadcast();
@@ -128,7 +136,8 @@ void LanDiscovery::readPending()
 {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     bool changed = false;
-    while (m_sock->hasPendingDatagrams()) {
+    while (m_sock->hasPendingDatagrams())
+    {
         QByteArray data;
         data.resize(int(m_sock->pendingDatagramSize()));
         QHostAddress from;
@@ -140,8 +149,10 @@ void LanDiscovery::readPending()
         if (id.isEmpty() || id == m_id) // 自过滤
             continue;
 
-        if (obj.value(QStringLiteral("t")).toString() == QLatin1String("bye")) {
-            if (m_table.remove(id)) {
+        if (obj.value(QStringLiteral("t")).toString() == QLatin1String("bye"))
+        {
+            if (m_table.remove(id))
+            {
                 m_seen.remove(id);
                 changed = true;
             }
@@ -150,8 +161,10 @@ void LanDiscovery::readPending()
         if (obj.value(QStringLiteral("t")).toString() != QLatin1String("hello"))
             continue;
         // 声明「不允许接收」的 hello：立刻从列表摘掉（对方关了开关）
-        if (!obj.value(QStringLiteral("recv")).toBool()) {
-            if (m_table.remove(id)) {
+        if (!obj.value(QStringLiteral("recv")).toBool())
+        {
+            if (m_table.remove(id))
+            {
                 m_seen.remove(id);
                 changed = true;
             }
@@ -183,12 +196,16 @@ void LanDiscovery::expireStale()
 {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     bool changed = false;
-    for (auto it = m_seen.begin(); it != m_seen.end();) {
-        if (now - it.value() > kExpireMs) {
+    for (auto it = m_seen.begin(); it != m_seen.end();)
+    {
+        if (now - it.value() > kExpireMs)
+        {
             m_table.remove(it.key());
             it = m_seen.erase(it);
             changed = true;
-        } else {
+        }
+        else
+        {
             ++it;
         }
     }

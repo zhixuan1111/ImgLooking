@@ -8,7 +8,8 @@
 #include <QStandardPaths>
 #include <QUdpSocket>
 
-namespace {
+namespace
+{
 
 QSettings *settings()
 {
@@ -18,30 +19,22 @@ QSettings *settings()
 
 } // namespace
 
-LanShareService::LanShareService(QObject *parent)
-    : QObject(parent)
+LanShareService::LanShareService(QObject *parent) : QObject(parent)
 {
     m_disc = new lanshare::LanDiscovery(this);
-    connect(m_disc, &lanshare::LanDiscovery::devicesChanged,
-            this, &LanShareService::devicesChanged);
+    connect(m_disc, &lanshare::LanDiscovery::devicesChanged, this,
+            &LanShareService::devicesChanged);
 
     m_recv = new lanshare::LanReceiver(this);
-    connect(m_recv, &lanshare::LanReceiver::requestArrived,
-            this, &LanShareService::requestArrived);
-    connect(m_recv, &lanshare::LanReceiver::fileProgress,
-            this, &LanShareService::receiveProgress);
-    connect(m_recv, &lanshare::LanReceiver::finished,
-            this, &LanShareService::receiveFinished);
+    connect(m_recv, &lanshare::LanReceiver::requestArrived, this, &LanShareService::requestArrived);
+    connect(m_recv, &lanshare::LanReceiver::fileProgress, this, &LanShareService::receiveProgress);
+    connect(m_recv, &lanshare::LanReceiver::finished, this, &LanShareService::receiveFinished);
 
     m_send = new lanshare::LanSender(this);
-    connect(m_send, &lanshare::LanSender::rejected,
-            this, &LanShareService::sendRejected);
-    connect(m_send, &lanshare::LanSender::progress,
-            this, &LanShareService::sendProgress);
-    connect(m_send, &lanshare::LanSender::fileStarted,
-            this, &LanShareService::sendFileStarted);
-    connect(m_send, &lanshare::LanSender::finished,
-            this, &LanShareService::sendFinished);
+    connect(m_send, &lanshare::LanSender::rejected, this, &LanShareService::sendRejected);
+    connect(m_send, &lanshare::LanSender::progress, this, &LanShareService::sendProgress);
+    connect(m_send, &lanshare::LanSender::fileStarted, this, &LanShareService::sendFileStarted);
+    connect(m_send, &lanshare::LanSender::finished, this, &LanShareService::sendFinished);
 }
 
 LanShareService *LanShareService::instance()
@@ -63,17 +56,20 @@ QString LanShareService::localAddress()
     {
         QUdpSocket probe;
         probe.connectToHost(QHostAddress(QStringLiteral("8.8.8.8")), 53);
-        if (probe.state() == QAbstractSocket::ConnectedState) {
+        if (probe.state() == QAbstractSocket::ConnectedState)
+        {
             const QHostAddress la = probe.localAddress();
             if (la.protocol() == QAbstractSocket::IPv4Protocol && !la.isNull() && !la.isLoopback())
                 return la.toString();
         }
     }
     const auto ifaces = QNetworkInterface::allInterfaces();
-    for (const QNetworkInterface &ni : ifaces) {
+    for (const QNetworkInterface &ni : ifaces)
+    {
         if (!(ni.flags() & QNetworkInterface::IsUp) || ni.flags() & QNetworkInterface::IsLoopBack)
             continue;
-        for (const QNetworkAddressEntry &e : ni.addressEntries()) {
+        for (const QNetworkAddressEntry &e : ni.addressEntries())
+        {
             const QHostAddress ip = e.ip();
             if (ip.protocol() == QAbstractSocket::IPv4Protocol && !ip.isLoopback())
                 return ip.toString();
@@ -89,10 +85,12 @@ QString LanShareService::localAddressForPeer(const QString &peerIp)
         return localAddress();
     // 找与对端同子网的本机地址 —— 对端能直接到达的就是它
     const auto ifaces = QNetworkInterface::allInterfaces();
-    for (const QNetworkInterface &ni : ifaces) {
+    for (const QNetworkInterface &ni : ifaces)
+    {
         if (!(ni.flags() & QNetworkInterface::IsUp) || ni.flags() & QNetworkInterface::IsLoopBack)
             continue;
-        for (const QNetworkAddressEntry &e : ni.addressEntries()) {
+        for (const QNetworkAddressEntry &e : ni.addressEntries())
+        {
             const QHostAddress ip = e.ip();
             if (ip.protocol() != QAbstractSocket::IPv4Protocol || ip.isNull() || ip.isLoopback())
                 continue;
@@ -107,8 +105,8 @@ QString LanShareService::localAddressForPeer(const QString &peerIp)
 
 QString LanShareService::defaultSaveDir()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)
-            + QStringLiteral("/ImgLooking 接收");
+    return QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) +
+           QStringLiteral("/ImgLooking 接收");
 }
 
 void LanShareService::ensureStarted()
@@ -116,7 +114,8 @@ void LanShareService::ensureStarted()
     if (m_started)
         return;
     m_started = true;
-    if (!m_recv->start(saveDir())) {
+    if (!m_recv->start(saveDir()))
+    {
         qWarning("lanshare: TCP listen failed, receive disabled this session");
         return;
     }
@@ -152,9 +151,7 @@ void LanShareService::setReceiveEnabled(bool on)
 
 QString LanShareService::saveDir() const
 {
-    return settings()
-            ->value(QStringLiteral("lan/saveDir"), defaultSaveDir())
-            .toString();
+    return settings()->value(QStringLiteral("lan/saveDir"), defaultSaveDir()).toString();
 }
 
 void LanShareService::setSaveDir(const QString &dir)
@@ -168,8 +165,7 @@ QVector<lanshare::LanDiscovery::Device> LanShareService::devices() const
     return m_disc->devices();
 }
 
-void LanShareService::sendTo(const lanshare::LanDiscovery::Device &dev,
-                             const QStringList &paths)
+void LanShareService::sendTo(const lanshare::LanDiscovery::Device &dev, const QStringList &paths)
 {
     ensureStarted();
     m_send->sendTo(dev.host, dev.port, paths);

@@ -37,8 +37,7 @@ static QImage renderIcon(int size)
 
     // 相框
     const QRectF frame(s * 0.175, s * 0.245, s * 0.65, s * 0.51);
-    p.setPen(QPen(QColor(255, 255, 255), s * 0.075, Qt::SolidLine, Qt::RoundCap,
-                  Qt::RoundJoin));
+    p.setPen(QPen(QColor(255, 255, 255), s * 0.075, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.setBrush(Qt::NoBrush);
     p.drawRoundedRect(frame, s * 0.075, s * 0.075);
 
@@ -49,8 +48,7 @@ static QImage renderIcon(int size)
     hills.lineTo(s * 0.505, s * 0.600);
     hills.lineTo(s * 0.600, s * 0.500);
     hills.lineTo(s * 0.765, s * 0.675);
-    p.setPen(QPen(QColor(255, 255, 255), s * 0.065, Qt::SolidLine, Qt::RoundCap,
-                  Qt::RoundJoin));
+    p.setPen(QPen(QColor(255, 255, 255), s * 0.065, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.drawPath(hills);
 
     p.setPen(Qt::NoPen);
@@ -66,12 +64,13 @@ int main(int argc, char **argv)
     QGuiApplication app(argc, argv);
     QTextStream out(stdout);
 
-    const QString path = argc > 1 ? QString::fromLocal8Bit(argv[1])
-                                  : QStringLiteral("resources/app.ico");
+    const QString path =
+        argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral("resources/app.ico");
     const QVector<int> sizes{16, 20, 24, 32, 40, 48, 64, 128, 256};
 
     QVector<QByteArray> blobs;
-    for (int size : sizes) {
+    for (int size : sizes)
+    {
         QImage img = renderIcon(size);
         QByteArray png;
         QBuffer buf(&png);
@@ -87,7 +86,8 @@ int main(int argc, char **argv)
     ds << quint16(0) << quint16(1) << quint16(sizes.size()); // ICONDIR
 
     quint32 offset = 6 + 16 * quint32(sizes.size());
-    for (int i = 0; i < sizes.size(); ++i) {
+    for (int i = 0; i < sizes.size(); ++i)
+    {
         const int s = sizes.at(i);
         ds << quint8(s >= 256 ? 0 : s) << quint8(s >= 256 ? 0 : s);
         ds << quint8(0) << quint8(0);
@@ -99,7 +99,8 @@ int main(int argc, char **argv)
         out_bytes.append(b);
 
     QFile f(path);
-    if (!f.open(QIODevice::WriteOnly)) {
+    if (!f.open(QIODevice::WriteOnly))
+    {
         out << "无法写入 " << path << "\n";
         return 1;
     }

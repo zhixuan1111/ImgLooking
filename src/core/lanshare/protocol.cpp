@@ -7,15 +7,16 @@
 #include <QJsonDocument>
 #include <QJsonValue>
 
-namespace lanshare {
+namespace lanshare
+{
 
 QByteArray encodeFrame(const QJsonObject &obj)
 {
     const QByteArray body = QJsonDocument(obj).toJson(QJsonDocument::Compact);
     QByteArray out;
     quint32 len = quint32(body.size());
-    char head[4] = { char((len >> 24) & 0xFF), char((len >> 16) & 0xFF),
-                     char((len >> 8) & 0xFF), char(len & 0xFF) };
+    char head[4] = {char((len >> 24) & 0xFF), char((len >> 16) & 0xFF), char((len >> 8) & 0xFF),
+                    char(len & 0xFF)};
     out.append(head, 4);
     out.append(body);
     return out;
@@ -26,9 +27,10 @@ bool decodeFrame(QByteArray &buf, QJsonObject *out)
     if (buf.size() < 4)
         return false;
     const uchar *p = reinterpret_cast<const uchar *>(buf.constData());
-    const quint32 len = (quint32(p[0]) << 24) | (quint32(p[1]) << 16)
-            | (quint32(p[2]) << 8) | quint32(p[3]);
-    if (len == 0 || len > quint32(kMaxFrame)) {
+    const quint32 len =
+        (quint32(p[0]) << 24) | (quint32(p[1]) << 16) | (quint32(p[2]) << 8) | quint32(p[3]);
+    if (len == 0 || len > quint32(kMaxFrame))
+    {
         buf.clear(); // 协议错误：调用方应断开
         if (out)
             *out = QJsonObject();
@@ -52,7 +54,8 @@ QString sanitizeFileName(const QString &raw)
     static const QString bad = QStringLiteral("\\/:<>\"|?*");
     QString out;
     out.reserve(base.size());
-    for (const QChar c : base) {
+    for (const QChar c : base)
+    {
         if (bad.contains(c) || c.unicode() < 32 || c.unicode() == 127)
             out += QLatin1Char('_');
         else
@@ -69,20 +72,20 @@ QString sanitizeFileName(const QString &raw)
     // Windows 保留名（CON、PRN、AUX、NUL、COM1-9、LPT1-9，含带扩展名的形式）
     const QString stem = out.section(QLatin1Char('.'), 0, 0).toUpper();
     static const QStringList reserved = {
-        QStringLiteral("CON"), QStringLiteral("PRN"), QStringLiteral("AUX"),
-        QStringLiteral("NUL"), QStringLiteral("COM1"), QStringLiteral("COM2"),
+        QStringLiteral("CON"),  QStringLiteral("PRN"),  QStringLiteral("AUX"),
+        QStringLiteral("NUL"),  QStringLiteral("COM1"), QStringLiteral("COM2"),
         QStringLiteral("COM3"), QStringLiteral("COM4"), QStringLiteral("COM5"),
         QStringLiteral("COM6"), QStringLiteral("COM7"), QStringLiteral("COM8"),
         QStringLiteral("COM9"), QStringLiteral("LPT1"), QStringLiteral("LPT2"),
         QStringLiteral("LPT3"), QStringLiteral("LPT4"), QStringLiteral("LPT5"),
         QStringLiteral("LPT6"), QStringLiteral("LPT7"), QStringLiteral("LPT8"),
-        QStringLiteral("LPT9")
-    };
+        QStringLiteral("LPT9")};
     if (reserved.contains(stem))
         out = QStringLiteral("文件_") + out;
 
     // 截断到 120 字符，保留扩展名
-    if (out.size() > 120) {
+    if (out.size() > 120)
+    {
         const int dot = out.lastIndexOf(QLatin1Char('.'));
         const int extLen = (dot > 0) ? out.size() - dot : 0;
         out = out.left(120 - extLen) + (extLen ? out.right(extLen) : QString());
@@ -98,9 +101,9 @@ QString conflictFreePath(const QString &dir, const QString &name)
     const QString stem = name.section(QLatin1Char('.'), 0, -2);
     const QString ext = name.section(QLatin1Char('.'), -1);
     const QString base = ext.isEmpty() || stem.isEmpty() ? name : stem;
-    const QString suffix = (ext.isEmpty() || stem.isEmpty()) ? QString()
-                                                             : QLatin1Char('.') + ext;
-    for (int i = 1; i < 10000; ++i) {
+    const QString suffix = (ext.isEmpty() || stem.isEmpty()) ? QString() : QLatin1Char('.') + ext;
+    for (int i = 1; i < 10000; ++i)
+    {
         path = dir + QLatin1Char('/') + base + QStringLiteral(" (%1)").arg(i) + suffix;
         if (!QFileInfo::exists(path))
             return path;
@@ -117,7 +120,8 @@ bool parseFileList(const QJsonObject &hello, QVector<IncomingFile> *out)
     if (arr.isEmpty() || arr.size() > kMaxFiles)
         return false;
     qint64 total = 0;
-    for (const QJsonValue &v : arr) {
+    for (const QJsonValue &v : arr)
+    {
         const QJsonObject o = v.toObject();
         const QString name = o.value(QStringLiteral("name")).toString();
         const qint64 size = qint64(o.value(QStringLiteral("size")).toDouble());

@@ -35,7 +35,8 @@ class LanToast;
 class LanTransferDialog;
 class UrlPanel;
 
-namespace ai {
+namespace ai
+{
 class Session;
 }
 
@@ -56,7 +57,10 @@ public:
     void activateFromOtherInstance(const QString &path);
     // Win32 子类过程收到边缘 WM_NCLBUTTONDOWN 时调用，启动原生拖拽缩放
     void startResizeFromNcHit(int hit);
-    bool isLoading() const { return m_pendingLoad != 0; }
+    bool isLoading() const
+    {
+        return m_pendingLoad != 0;
+    }
 
 signals:
     void imageLoaded(const QString &path);
@@ -79,12 +83,12 @@ private slots:
     void openFolderDialog();
     void openInNewWindow(); // 另起一个进程打开当前文件夹（刻意多开，用于并排比对）
     void closeFile();
-    void removePasteImage(); // 删除当前粘贴的临时图并跳到相邻图（仅临时文件生效）
-    void removeFromView();   // 把当前图从会话列表移除（不删文件）
-    void deleteFromDisk();   // 删除当前图的磁盘文件（二次确认后执行）
-    void revealInExplorer(); // 资源管理器定位当前文件
+    void removePasteImage();     // 删除当前粘贴的临时图并跳到相邻图（仅临时文件生效）
+    void removeFromView();       // 把当前图从会话列表移除（不删文件）
+    void deleteFromDisk();       // 删除当前图的磁盘文件（二次确认后执行）
+    void revealInExplorer();     // 资源管理器定位当前文件
     void widenMenu(QMenu *menu); // Qt5.15 样式化菜单宽度补偿，防文字与快捷键叠字
-    void changeYuvSpec(); // 重新填写裸数据（YUV / RAW / RGB）的宽高与格式
+    void changeYuvSpec();        // 重新填写裸数据（YUV / RAW / RGB）的宽高与格式
     void reload();
     void navigate(int step);
     void prevImage();
@@ -98,8 +102,8 @@ private slots:
     void rotateRight();
     void flipHorizontal();
     void flipVertical();
-    void setAsWallpaper();      // 把当前图片设为桌面背景
-    void restoreWallpaper();    // 还原为设置前的桌面背景
+    void setAsWallpaper();   // 把当前图片设为桌面背景
+    void restoreWallpaper(); // 还原为设置前的桌面背景
     void togglePicker(bool on);
     void toggleGrid(bool on);
     void togglePlay();
@@ -119,25 +123,25 @@ private slots:
     void applyTheme(const QString &id); // 换肤：菜单由 theme::available() 动态生成
     void showAbout();
     void showShortcuts();
-    void showSettings();      // 分类设置窗口（外观与窗口 / 文件关联 / 大模型 / 图片 URL）
+    void showSettings(); // 分类设置窗口（外观与窗口 / 文件关联 / 大模型 / 图片 URL）
     // 图片 URL 面板 → 主窗口：把链接加载的临时图加入会话、移除时一并清理
     void openUrlTempImage(const QString &path, const QString &label);
     void forgetUrlTempImage(const QString &path);
-    void showLanTransfer();    // 打开局域网传图面板（懒创建，非模态）
-    void setupLanShare();      // 连接服务信号（请求提醒 / 接收完成）
+    void showLanTransfer();                       // 打开局域网传图面板（懒创建，非模态）
+    void setupLanShare();                         // 连接服务信号（请求提醒 / 接收完成）
     void showCanvasMenu(const QPoint &globalPos); // 画布右键菜单
     void showFilmMenu(const QPoint &globalPos, const QString &path); // 缩略图右键菜单
-    void runAiOcr();          // AI 处理 → 识别文字
-    void runAiTranslate();    // AI 处理 → 翻译
-    void showAiPanel();       // 展开右侧 AI 工作台（Tab）
-    void showUrlPanel();      // 展开右侧「图片 URL」面板并聚焦输入框
+    void runAiOcr();                                                 // AI 处理 → 识别文字
+    void runAiTranslate();                                           // AI 处理 → 翻译
+    void showAiPanel();                                              // 展开右侧 AI 工作台（Tab）
+    void showUrlPanel(); // 展开右侧「图片 URL」面板并聚焦输入框
     // 结果往哪显示：工作台开着就只更新工作台，否则才弹画布浮层卡。
     // 做成槽是为了让 ui_test 能直接验证「不重复弹层」这条规则
     void showAiResultSurface();
     // AI 工作台此刻是否正开着（右侧 AI Tab 是当前页，或已浮出为独立窗口）
     bool aiWorkbenchVisible() const;
-    void floatAiPanel();      // 把工作台浮出为独立窗口
-    void dockAiPanel();       // 独立窗口关闭后停靠回侧栏
+    void floatAiPanel();                // 把工作台浮出为独立窗口
+    void dockAiPanel();                 // 独立窗口关闭后停靠回侧栏
     QString currentDisplayName() const; // 当前图的显示名（粘贴图用短标签）
     // 托盘：点叉只是收进托盘，这两个是「从托盘回来」与「真的退出」
     void showFromTray();
@@ -151,15 +155,16 @@ private:
     void createDocks();
     void createStatusBar();
     // 设置页标识：导航顺序变了也只改这里，不再依赖裸序号
-    enum SettingsPage {
+    enum SettingsPage
+    {
         PageAppearance = 0,
         PageAssoc = 1,
         PageModel = 2,
         PageUrlShare = 3,
     };
     void openSettings(int page); // 打开设置窗口并落在指定分类页
-    void setupTray(); // 系统托盘：常驻图标 + 右键菜单（显示 / 彻底退出）
-    bool closeToTray() const; // 关窗时是否收进托盘（无托盘时永远为 false）
+    void setupTray();            // 系统托盘：常驻图标 + 右键菜单（显示 / 彻底退出）
+    bool closeToTray() const;    // 关窗时是否收进托盘（无托盘时永远为 false）
     void setupFramelessChrome();
     void applyRoundedCorners(); // 主窗口圆角：Win11 走 DWM，旧系统退化 setMask
     void updateRoundedMask();
@@ -167,12 +172,13 @@ private:
     Qt::Edges resizeEdgesAt(const QPoint &globalPos) const;
     Qt::Edges dockResizeEdgesAt(const QPoint &globalPos) const;
     void makeDockTitleBar();
-    void rebuildDockNav();   // 按四页签构建顶部合并导航按钮
-    void syncDockNav();      // 同步导航按钮选中态
+    void rebuildDockNav(); // 按四页签构建顶部合并导航按钮
+    void syncDockNav();    // 同步导航按钮选中态
     void loadFile(const QString &path, bool rescan);
     // 粘贴临时文件的显示名；多个粘贴时带「2/5」序号，便于在缩略图条里区分
     QString pasteLabelFor(const QString &path) const;
-    void refreshPasteGroup(const QString &selectPath); // 刷新缩略图条显示（粘贴图并入会话列表后共用）
+    void
+    refreshPasteGroup(const QString &selectPath); // 刷新缩略图条显示（粘贴图并入会话列表后共用）
     QHash<QString, QString> pasteDisplayNames() const; // 粘贴图路径 → 缩略图显示名
     // 从会话列表（m_files / 缩略图条）拿掉一张图并跳到相邻图；
     // deleteFromDisk 为 true 时先删磁盘文件（调用方负责二次确认）
@@ -203,12 +209,12 @@ private:
     AiPanel *m_ai = nullptr;
     UrlPanel *m_urlPanel = nullptr;
     QDockWidget *m_dock = nullptr;
-    QWidget *m_dockNav = nullptr;       // 顶部合并导航条（四页签 + 关闭）
+    QWidget *m_dockNav = nullptr; // 顶部合并导航条（四页签 + 关闭）
     QHBoxLayout *m_dockNavLayout = nullptr;
     QVector<QToolButton *> m_dockNavBtns;
-    QTabWidget *m_dockTabs = nullptr;  // 信息 / 直方图 / AI / 图片 URL 四页
-    ai::Session *m_aiSession = nullptr; // 识图 / 翻译的单一状态源
-    AiResultCard *m_aiCard = nullptr;   // 画布右下角的浮层结果卡
+    QTabWidget *m_dockTabs = nullptr;     // 信息 / 直方图 / AI / 图片 URL 四页
+    ai::Session *m_aiSession = nullptr;   // 识图 / 翻译的单一状态源
+    AiResultCard *m_aiCard = nullptr;     // 画布右下角的浮层结果卡
     FramelessDialog *m_aiFloat = nullptr; // 工作台浮出后的独立窗口（懒创建）
 
     QStringList m_files;
@@ -226,11 +232,11 @@ private:
 
     YuvSpec m_yuvSpec;
     bool m_hasYuvSpec = false;
-    bool m_forceYuvSpec = false;      // 用户刚改过参数，重新解码时不再弹框确认
-    QString m_yuvPromptedPath;        // 已经提示过改参数的文件，避免反复打断
+    bool m_forceYuvSpec = false; // 用户刚改过参数，重新解码时不再弹框确认
+    QString m_yuvPromptedPath;   // 已经提示过改参数的文件，避免反复打断
 
-    QString m_prevWallpaper;     // 设为壁纸前的原背景路径（空表示没记录）
-    QString m_wallpaperFile;     // 我们写出去的那张临时壁纸
+    QString m_prevWallpaper; // 设为壁纸前的原背景路径（空表示没记录）
+    QString m_wallpaperFile; // 我们写出去的那张临时壁纸
 
     QSettings m_settings;
 
@@ -285,7 +291,7 @@ private:
     QAction *m_actTrayShow = nullptr;
     QAction *m_actCloseToTray = nullptr;
     QAction *m_actQuit = nullptr;
-    bool m_forceQuit = false;  // 由「彻底退出」置位，让 closeEvent 真的放行
+    bool m_forceQuit = false;   // 由「彻底退出」置位，让 closeEvent 真的放行
     bool m_maskRounded = false; // DWM 圆角不可用时用 setMask 兜底
     QAction *m_actPrev = nullptr;
     QAction *m_actNext = nullptr;
@@ -295,7 +301,7 @@ private:
     QAction *m_actZoomOut = nullptr;
     QAction *m_actFullScreen = nullptr;
     QAction *m_actPin = nullptr;
-    QAction *m_actBar = nullptr;   // 工具栏显示/隐藏
+    QAction *m_actBar = nullptr;     // 工具栏显示/隐藏
     QAction *m_actFilmBar = nullptr; // 缩略图条显示/隐藏
     QAction *m_actRotL = nullptr;
     QAction *m_actRotR = nullptr;
@@ -306,8 +312,8 @@ private:
     QAction *m_actPlay = nullptr;
     QAction *m_actSave = nullptr;
     QAction *m_actCopy = nullptr;
-    QAction *m_actPaste = nullptr; // 粘贴剪贴板里的 Mermaid / SVG 代码或图片
-    QAction *m_actRemove = nullptr; // 移除当前临时图（Delete，仅粘贴图生效）
+    QAction *m_actPaste = nullptr;          // 粘贴剪贴板里的 Mermaid / SVG 代码或图片
+    QAction *m_actRemove = nullptr;         // 移除当前临时图（Delete，仅粘贴图生效）
     QAction *m_actRemoveFromView = nullptr; // 移除当前图（不动磁盘文件）
     QAction *m_actDeleteFile = nullptr;     // 删除当前图的磁盘文件（带二次确认）
     QAction *m_actReveal = nullptr;

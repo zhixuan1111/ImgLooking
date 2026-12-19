@@ -7,7 +7,8 @@
 
 #include "core/ai.h"
 
-namespace ai {
+namespace ai
+{
 
 // ---------------------------------------------------------------------------
 // AI 识图 / 翻译的会话状态（单一数据源）
@@ -25,46 +26,104 @@ class Session : public QObject
     Q_OBJECT
 
 public:
-    enum class State { Idle, Running, Failed };
-    enum class Job { None, Ocr, Translate };
+    enum class State
+    {
+        Idle,
+        Running,
+        Failed
+    };
+    enum class Job
+    {
+        None,
+        Ocr,
+        Translate
+    };
 
     explicit Session(QObject *parent = nullptr);
 
     // —— 当前图（每次加载 / 旋转后同步）——
     void setCurrentImage(const QImage &image, const QString &key, const QString &title);
-    QImage currentImage() const { return m_image; }
-    QString currentKey() const { return m_key; }
-    QString currentTitle() const { return m_title; }
+    QImage currentImage() const
+    {
+        return m_image;
+    }
+    QString currentKey() const
+    {
+        return m_key;
+    }
+    QString currentTitle() const
+    {
+        return m_title;
+    }
 
     // —— 动作 ——
     void runOcr(const QImage &image, const QString &key, const QString &title);
-    void runTranslate();      // 基于已有原文，源不属于当前图时拒绝
+    void runTranslate(); // 基于已有原文，源不属于当前图时拒绝
     void runOcrThenTranslate(const QImage &image, const QString &key, const QString &title);
     void retryOcr(const QString &correction);
     void cancel();
 
     // —— 状态查询 ——
-    State state() const { return m_state; }
-    Job job() const { return m_job; }
-    bool busy() const { return m_state == State::Running; }
-    QString error() const { return m_error; }
+    State state() const
+    {
+        return m_state;
+    }
+    Job job() const
+    {
+        return m_job;
+    }
+    bool busy() const
+    {
+        return m_state == State::Running;
+    }
+    QString error() const
+    {
+        return m_error;
+    }
 
-    QString sourceText() const { return m_source; }
-    QString translatedText() const { return m_translated; }
-    QString translatedLang() const { return m_translatedLang; }
-    bool hasSource() const { return !m_source.isEmpty(); }
-    bool hasTranslation() const { return !m_translated.isEmpty(); }
+    QString sourceText() const
+    {
+        return m_source;
+    }
+    QString translatedText() const
+    {
+        return m_translated;
+    }
+    QString translatedLang() const
+    {
+        return m_translatedLang;
+    }
+    bool hasSource() const
+    {
+        return !m_source.isEmpty();
+    }
+    bool hasTranslation() const
+    {
+        return !m_translated.isEmpty();
+    }
 
-    QString resultKey() const { return m_resultKey; }
-    QString resultTitle() const { return m_resultTitle; }
+    QString resultKey() const
+    {
+        return m_resultKey;
+    }
+    QString resultTitle() const
+    {
+        return m_resultTitle;
+    }
     // 没有结果时视为「属于当前图」，避免空状态被当成他人结果
-    bool belongsToCurrent() const { return m_resultKey.isEmpty() || m_resultKey == m_key; }
+    bool belongsToCurrent() const
+    {
+        return m_resultKey.isEmpty() || m_resultKey == m_key;
+    }
 
-    QString targetLang() const { return m_lang; }
+    QString targetLang() const
+    {
+        return m_lang;
+    }
     void setTargetLang(const QString &lang);
 
-    qint64 elapsedMs() const;   // 进行中取实时值，结束后保留本次耗时
-    QString jobLabel() const;   // 「识别」/「翻译」
+    qint64 elapsedMs() const; // 进行中取实时值，结束后保留本次耗时
+    QString jobLabel() const; // 「识别」/「翻译」
 
     // 图路径 + 内容指纹：旋转 / 翻转后指纹变化，旧结果自动失配
     static QString imageKey(const QString &path, const QImage &image);
@@ -81,7 +140,10 @@ public:
         QString lang;
     };
     using Backend = std::function<void(const Request &, Callback)>;
-    void setBackend(Backend fn) { m_backend = std::move(fn); }
+    void setBackend(Backend fn)
+    {
+        m_backend = std::move(fn);
+    }
 #endif
 
 signals:

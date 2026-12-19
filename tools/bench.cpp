@@ -18,7 +18,8 @@
 
 #include <cmath>
 
-namespace {
+namespace
+{
 
 QTextStream &out()
 {
@@ -30,14 +31,15 @@ QImage makeSynthetic(int w, int h, int seed)
 {
     QImage img(w, h, QImage::Format_RGB32);
     QRandomGenerator rng{quint32(seed)};
-    for (int y = 0; y < h; ++y) {
+    for (int y = 0; y < h; ++y)
+    {
         QRgb *line = reinterpret_cast<QRgb *>(img.scanLine(y));
         const int g = y * 255 / (h - 1);
-        for (int x = 0; x < w; ++x) {
+        for (int x = 0; x < w; ++x)
+        {
             const int r = x * 255 / (w - 1);
             const int n = int(rng.generate() & 0x1F);
-            line[x] = qRgb(qBound(0, (r + n) >> 1, 255),
-                           qBound(0, (g + n) >> 1, 255),
+            line[x] = qRgb(qBound(0, (r + n) >> 1, 255), qBound(0, (g + n) >> 1, 255),
                            qBound(0, 128 + ((r ^ g) >> 2), 255));
         }
     }
@@ -54,7 +56,8 @@ void generate(const QString &dir)
     QDir().mkpath(dir);
     const QString png = dir + QStringLiteral("/big.png");
     const QString jpg = dir + QStringLiteral("/big.jpg");
-    if (!QFileInfo::exists(png)) {
+    if (!QFileInfo::exists(png))
+    {
         const QImage img = makeSynthetic(6000, 4000, 7);
         QImageWriter w(png, "png");
         w.setQuality(90);
@@ -65,7 +68,8 @@ void generate(const QString &dir)
         out() << "生成测试图片: " << png << " / " << jpg << "\n";
     }
     // 胶片条缩略图测试集
-    for (int i = 0; i < 12; ++i) {
+    for (int i = 0; i < 12; ++i)
+    {
         const QString p = dir + QStringLiteral("/thumb_%1.jpg").arg(i, 2, 10, QChar('0'));
         if (QFileInfo::exists(p))
             continue;
@@ -80,13 +84,14 @@ void generate(const QString &dir)
 void benchOne(const QString &path)
 {
     const QFileInfo fi(path);
-    out() << "\n=== " << fi.fileName() << "  (" << ms(fi.size()) << " ...) "
-          << fi.size() / 1024 << " KB ===\n";
+    out() << "\n=== " << fi.fileName() << "  (" << ms(fi.size()) << " ...) " << fi.size() / 1024
+          << " KB ===\n";
 
     // 1) 纯解码
     qint64 bestDecode = LLONG_MAX;
     QImage decoded;
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 3; ++i)
+    {
         QElapsedTimer t;
         t.start();
         QImageReader reader(path);
@@ -96,11 +101,13 @@ void benchOne(const QString &path)
     }
     out() << QStringLiteral("  解码          %1 ms  (%2x%3)\n")
                  .arg(ms(bestDecode), 0, 'f', 1)
-                 .arg(decoded.width()).arg(decoded.height());
+                 .arg(decoded.width())
+                 .arg(decoded.height());
 
     // 2) EXIF
     qint64 bestExif = LLONG_MAX;
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 5; ++i)
+    {
         QElapsedTimer t;
         t.start();
         const auto groups = readExif(path);
@@ -111,7 +118,8 @@ void benchOne(const QString &path)
 
     // 3) 直方图
     qint64 bestHist = LLONG_MAX;
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 3; ++i)
+    {
         QElapsedTimer t;
         t.start();
         const QVector<int> h = computeHistogram(decoded);
@@ -122,7 +130,8 @@ void benchOne(const QString &path)
 
     // 4) 完整 loadImage
     qint64 bestFull = LLONG_MAX;
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 3; ++i)
+    {
         QElapsedTimer t;
         t.start();
         const LoadedImage li = loadImage(path, nullptr, true);
@@ -133,12 +142,15 @@ void benchOne(const QString &path)
     out() << QStringLiteral("  loadImage 合计 %1 ms\n").arg(ms(bestFull), 0, 'f', 1);
 
     // 4b) 降采样预览（JPEG 走 DCT 缩放才便宜）
-    if (QFileInfo(path).suffix().compare(QStringLiteral("jpg"), Qt::CaseInsensitive) == 0
-        || QFileInfo(path).suffix().compare(QStringLiteral("jpeg"), Qt::CaseInsensitive) == 0) {
-        for (const QSize target : {QSize(1600, 1600), QSize(1500, 1000), QSize(750, 500)}) {
+    if (QFileInfo(path).suffix().compare(QStringLiteral("jpg"), Qt::CaseInsensitive) == 0 ||
+        QFileInfo(path).suffix().compare(QStringLiteral("jpeg"), Qt::CaseInsensitive) == 0)
+    {
+        for (const QSize target : {QSize(1600, 1600), QSize(1500, 1000), QSize(750, 500)})
+        {
             qint64 best = LLONG_MAX;
             QSize got;
-            for (int i = 0; i < 3; ++i) {
+            for (int i = 0; i < 3; ++i)
+            {
                 QElapsedTimer t;
                 t.start();
                 QImageReader r(path);
@@ -148,8 +160,10 @@ void benchOne(const QString &path)
                 best = qMin(best, t.nsecsElapsed());
             }
             out() << QStringLiteral("  预览 %1x%2 → 实际 %3x%4   %5 ms\n")
-                         .arg(target.width()).arg(target.height())
-                         .arg(got.width()).arg(got.height())
+                         .arg(target.width())
+                         .arg(target.height())
+                         .arg(got.width())
+                         .arg(got.height())
                          .arg(ms(best), 0, 'f', 1);
         }
     }
@@ -158,7 +172,8 @@ void benchOne(const QString &path)
     const QSize view(1400, 900);
     QImage back(view, QImage::Format_RGB32);
     qint64 bestPaint = LLONG_MAX;
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 5; ++i)
+    {
         QElapsedTimer t;
         t.start();
         QPainter p(&back);
@@ -178,14 +193,16 @@ void benchThumbs(const QString &dir)
     if (files.isEmpty())
         return;
     qint64 best = LLONG_MAX;
-    for (int round = 0; round < 3; ++round) {
+    for (int round = 0; round < 3; ++round)
+    {
         QElapsedTimer t;
         t.start();
         for (const QString &f : files)
             readThumbnail(QDir(dir).filePath(f), 120, nullptr);
         best = qMin(best, t.nsecsElapsed());
     }
-    out() << QStringLiteral("\n=== 缩略图 %1 张（3000x2000 JPEG → 120px）合计 %2 ms，平均 %3 ms/张 ===\n")
+    out() << QStringLiteral(
+                 "\n=== 缩略图 %1 张（3000x2000 JPEG → 120px）合计 %2 ms，平均 %3 ms/张 ===\n")
                  .arg(files.size())
                  .arg(ms(best), 0, 'f', 1)
                  .arg(ms(best) / files.size(), 0, 'f', 2);
@@ -200,7 +217,8 @@ int main(int argc, char **argv)
 
     QString dir = QStringLiteral("bench_data");
     bool gen = false;
-    for (int i = 1; i < argc; ++i) {
+    for (int i = 1; i < argc; ++i)
+    {
         const QString a = QString::fromLocal8Bit(argv[i]);
         if (a == QLatin1String("--gen"))
             gen = true;

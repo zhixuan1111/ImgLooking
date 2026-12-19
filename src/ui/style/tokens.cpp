@@ -1,7 +1,9 @@
 #include "ui/style/tokens.h"
 
-namespace style {
-namespace {
+namespace style
+{
+namespace
+{
 
 // 工作室 · 浅色：参考设计稿的暖白底 + 大圆角 + 双色动作线
 // （绿 = 主操作，紫 = 选中态/进度/品牌标记）
@@ -350,8 +352,8 @@ Tokens fluentLight()
     t.name = QStringLiteral("Fluent 白 · 浅色");
     t.dark = false;
 
-    t.window = QColor(0xf9, 0xf9, 0xf9);   // Theme.cpp Window 249,249,249
-    t.surface = QColor(0xff, 0xff, 0xff);  // Base 255,255,255
+    t.window = QColor(0xf9, 0xf9, 0xf9);     // Theme.cpp Window 249,249,249
+    t.surface = QColor(0xff, 0xff, 0xff);    // Base 255,255,255
     t.surfaceAlt = QColor(0xf3, 0xf3, 0xf3); // AlternateBase 243,243,243
     t.rowAlt = QColor(0xf9, 0xf9, 0xf9);
     t.input = QColor(0xff, 0xff, 0xff);
@@ -416,8 +418,8 @@ Tokens fluentLight()
 const QVector<Tokens> &builtins()
 {
     static const QVector<Tokens> list = {
-        cleanLight(), fluentLight(), cleanDark(), studioLight(), studioDark(),
-        classicDark(), classicLight(),
+        cleanLight(), fluentLight(), cleanDark(),    studioLight(),
+        studioDark(), classicDark(), classicLight(),
     };
     return list;
 }
@@ -435,7 +437,8 @@ QString canonicalId(const QString &id)
 const Tokens *find(const QString &id)
 {
     const QString key = canonicalId(id);
-    for (const Tokens &t : builtins()) {
+    for (const Tokens &t : builtins())
+    {
         if (t.id == key)
             return &t;
     }

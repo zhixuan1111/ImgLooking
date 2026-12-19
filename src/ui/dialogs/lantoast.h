@@ -23,7 +23,10 @@ public:
 
     void present(const QString &peer, int fileCount, qint64 totalBytes);
     void dismiss(); // 提前关闭（点了按钮 / 打开了面板），不算拒绝
-    qint64 remainingMs() const { return m_left; } // 关闭前剩余倒计时，供面板接续
+    qint64 remainingMs() const
+    {
+        return m_left;
+    } // 关闭前剩余倒计时，供面板接续
 
 signals:
     void accepted();
@@ -41,6 +44,6 @@ private:
     QPushButton *m_accept = nullptr;
     QPushButton *m_inspect = nullptr;
     QTimer *m_tick = nullptr;
-    qint64 m_total = 8000;  // 倒计时时长 ms
-    qint64 m_left = 8000;   // 剩余 ms
+    qint64 m_total = 8000; // 倒计时时长 ms
+    qint64 m_left = 8000;  // 剩余 ms
 };

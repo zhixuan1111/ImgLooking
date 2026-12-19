@@ -10,11 +10,13 @@
 
 #include "ui/style/stylesheet.h"
 
-namespace theme {
-namespace {
+namespace theme
+{
+namespace
+{
 
-QString g_id;             // 空表示还没应用过
-style::Tokens g_tokens;   // 当前生效令牌（皮肤默认 + 用户字号覆盖）
+QString g_id;           // 空表示还没应用过
+style::Tokens g_tokens; // 当前生效令牌（皮肤默认 + 用户字号覆盖）
 bool g_tokensReady = false;
 
 const style::Tokens &fallbackTokens()
@@ -121,8 +123,8 @@ void apply(QApplication &app, const QString &id)
     g_tokensReady = true;
 
     // Fusion 是唯一能被 QSS 完全接管、且跨 Windows 版本表现一致的基样式
-    if (!app.style() || app.style()->objectName().compare(QLatin1String("fusion"),
-                                                          Qt::CaseInsensitive) != 0)
+    if (!app.style() ||
+        app.style()->objectName().compare(QLatin1String("fusion"), Qt::CaseInsensitive) != 0)
         app.setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
 
     applyPalette(app, *base);
@@ -130,12 +132,13 @@ void apply(QApplication &app, const QString &id)
     // 基准字体跟随正文档（L4）：px × 0.75 = pt（96 DPI 下 13px ↔ 9.75pt），
     // 未在 QSS 显式声明字号的控件（菜单、工具栏、表格等）随正文档一起缩放
     QFont f = app.font();
-    const qreal pt = t.fontBody > 0 ? qreal(t.fontBody) * 0.75
-                                    : (base->fontPt > 0 ? base->fontPt : 9.75);
+    const qreal pt =
+        t.fontBody > 0 ? qreal(t.fontBody) * 0.75 : (base->fontPt > 0 ? base->fontPt : 9.75);
     f.setPointSizeF(pt);
     // 字族：皮肤可以给一串候选（拉丁排前面、中文排后面），空则完全跟随系统。
     // 候选里没有的字形交给后面的字体，Qt 会按顺序做回退。
-    if (!base->fontFamily.isEmpty()) {
+    if (!base->fontFamily.isEmpty())
+    {
         QStringList families;
         for (const QString &one : base->fontFamily.split(QLatin1Char(','), Qt::SkipEmptyParts))
             families << one.trimmed();
@@ -185,7 +188,7 @@ QVector<Info> available()
 {
     QVector<Info> out;
     for (const style::Tokens &t : style::builtins())
-        out.append(Info {t.id, t.name, t.dark});
+        out.append(Info{t.id, t.name, t.dark});
     return out;
 }
 
@@ -210,14 +213,13 @@ const style::Tokens &tokens()
 
 void apply(QApplication &app, Mode m)
 {
-    apply(app, m == Mode::Dark ? QStringLiteral("studio-dark")
-                               : QStringLiteral("studio-light"));
+    apply(app, m == Mode::Dark ? QStringLiteral("studio-dark") : QStringLiteral("studio-light"));
 }
 
 void setMode(QApplication &app, Mode m)
 {
-    const QString id = (m == Mode::Dark) ? QStringLiteral("studio-dark")
-                                         : QStringLiteral("studio-light");
+    const QString id =
+        (m == Mode::Dark) ? QStringLiteral("studio-dark") : QStringLiteral("studio-light");
     if (id != currentId())
         apply(app, id);
 }
@@ -245,29 +247,98 @@ Mode fromName(const QString &n, Mode fb)
 // 取色
 // ---------------------------------------------------------------------------
 
-QColor bg() { return current().window; }
-QColor panel() { return current().surface; }
-QColor panelAlt() { return current().surfaceAlt; }
-QColor border() { return current().border; }
-QColor frame() { return current().frame; }
-QColor text() { return current().text; }
-QColor textDim() { return current().textMuted; }
-QColor textFaint() { return current().textFaint; }
-QColor accent() { return current().accent; }
-QColor accentDim() { return current().accentSoft; }
-QColor hover() { return current().hover; }
-QColor pressed() { return current().pressed; }
-QColor input() { return current().input; }
-QColor selection() { return current().selection; }
-QColor selectionText() { return current().selectionText; }
-QColor canvasBg() { return current().canvasBg; }
-QColor plotBg() { return current().plotBg; }
-QColor checkerA() { return current().checkerA; }
-QColor checkerB() { return current().checkerB; }
-QColor imageBorder() { return current().imageBorder; }
-QColor placeholderIcon() { return current().placeholder; }
-QColor danger() { return current().danger; }
-QColor success() { return current().success; }
+QColor bg()
+{
+    return current().window;
+}
+QColor panel()
+{
+    return current().surface;
+}
+QColor panelAlt()
+{
+    return current().surfaceAlt;
+}
+QColor border()
+{
+    return current().border;
+}
+QColor frame()
+{
+    return current().frame;
+}
+QColor text()
+{
+    return current().text;
+}
+QColor textDim()
+{
+    return current().textMuted;
+}
+QColor textFaint()
+{
+    return current().textFaint;
+}
+QColor accent()
+{
+    return current().accent;
+}
+QColor accentDim()
+{
+    return current().accentSoft;
+}
+QColor hover()
+{
+    return current().hover;
+}
+QColor pressed()
+{
+    return current().pressed;
+}
+QColor input()
+{
+    return current().input;
+}
+QColor selection()
+{
+    return current().selection;
+}
+QColor selectionText()
+{
+    return current().selectionText;
+}
+QColor canvasBg()
+{
+    return current().canvasBg;
+}
+QColor plotBg()
+{
+    return current().plotBg;
+}
+QColor checkerA()
+{
+    return current().checkerA;
+}
+QColor checkerB()
+{
+    return current().checkerB;
+}
+QColor imageBorder()
+{
+    return current().imageBorder;
+}
+QColor placeholderIcon()
+{
+    return current().placeholder;
+}
+QColor danger()
+{
+    return current().danger;
+}
+QColor success()
+{
+    return current().success;
+}
 
 Notifier *notifier()
 {

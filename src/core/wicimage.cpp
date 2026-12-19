@@ -9,19 +9,22 @@
 
 #include <QMutex>
 
-namespace wic {
-namespace {
+namespace wic
+{
+namespace
+{
 
 // Windows SDK 的 GUID_ContainerFormatHeif
-const GUID kHeifContainer = {0xE1E62521, 0x6787, 0x405B,
-                             {0xA3, 0xEB, 0x6A, 0x20, 0xE1, 0xD3, 0x6E, 0x0D}};
+const GUID kHeifContainer = {
+    0xE1E62521, 0x6787, 0x405B, {0xA3, 0xEB, 0x6A, 0x20, 0xE1, 0xD3, 0x6E, 0x0D}};
 
 IWICImagingFactory *factory()
 {
     static IWICImagingFactory *f = nullptr;
     static QMutex mutex;
     QMutexLocker lock(&mutex);
-    if (!f) {
+    if (!f)
+    {
         CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
         CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
                          IID_IWICImagingFactory, reinterpret_cast<void **>(&f));
@@ -34,17 +37,19 @@ IWICImagingFactory *factory()
 QImage load(const QString &path, QString *error)
 {
     IWICImagingFactory *f = factory();
-    if (!f) {
+    if (!f)
+    {
         if (error)
             *error = QStringLiteral("WIC 初始化失败");
         return QImage();
     }
 
     IWICBitmapDecoder *decoder = nullptr;
-    HRESULT hr = f->CreateDecoderFromFilename(reinterpret_cast<const wchar_t *>(path.utf16()),
-                                              nullptr, GENERIC_READ,
-                                              WICDecodeMetadataCacheOnDemand, &decoder);
-    if (FAILED(hr) || !decoder) {
+    HRESULT hr =
+        f->CreateDecoderFromFilename(reinterpret_cast<const wchar_t *>(path.utf16()), nullptr,
+                                     GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder);
+    if (FAILED(hr) || !decoder)
+    {
         if (error)
             *error = QStringLiteral("系统缺少 HEIF 图像扩展或文件无法识别（0x%1）")
                          .arg(uint(hr), 8, 16, QLatin1Char('0'));
@@ -52,7 +57,8 @@ QImage load(const QString &path, QString *error)
     }
 
     IWICBitmapFrameDecode *frame = nullptr;
-    if (FAILED(decoder->GetFrame(0, &frame)) || !frame) {
+    if (FAILED(decoder->GetFrame(0, &frame)) || !frame)
+    {
         if (error)
             *error = QStringLiteral("HEIF 解码失败：无法获取图像帧");
         decoder->Release();
@@ -61,17 +67,18 @@ QImage load(const QString &path, QString *error)
 
     IWICFormatConverter *conv = nullptr;
     QImage out;
-    if (SUCCEEDED(f->CreateFormatConverter(&conv)) && conv
-        && SUCCEEDED(conv->Initialize(frame, GUID_WICPixelFormat32bppBGRA,
-                                      WICBitmapDitherTypeNone, nullptr, 0.0,
-                                      WICBitmapPaletteTypeCustom))) {
+    if (SUCCEEDED(f->CreateFormatConverter(&conv)) && conv &&
+        SUCCEEDED(conv->Initialize(frame, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone,
+                                   nullptr, 0.0, WICBitmapPaletteTypeCustom)))
+    {
         UINT w = 0, h = 0;
         conv->GetSize(&w, &h);
-        if (w > 0 && h > 0) {
+        if (w > 0 && h > 0)
+        {
             out = QImage(int(w), int(h), QImage::Format_ARGB32);
-            for (int y = 0; y < out.height(); ++y) {
-                conv->CopyPixels(nullptr, UINT(out.bytesPerLine()),
-                                 UINT(out.bytesPerLine()),
+            for (int y = 0; y < out.height(); ++y)
+            {
+                conv->CopyPixels(nullptr, UINT(out.bytesPerLine()), UINT(out.bytesPerLine()),
                                  out.scanLine(y));
             }
         }
@@ -94,7 +101,8 @@ bool canEncodeHeif()
     static int cached = -1;
     static QMutex mutex;
     QMutexLocker lock(&mutex);
-    if (cached < 0) {
+    if (cached < 0)
+    {
         IWICBitmapEncoder *enc = nullptr;
         cached = SUCCEEDED(f->CreateEncoder(kHeifContainer, nullptr, &enc)) && enc ? 1 : 0;
         if (enc)
@@ -106,7 +114,8 @@ bool canEncodeHeif()
 bool saveHeif(const QImage &image, const QString &path, QString *error)
 {
     IWICImagingFactory *f = factory();
-    if (!f || !canEncodeHeif()) {
+    if (!f || !canEncodeHeif())
+    {
         if (error)
             *error = QStringLiteral("本机没有可用的 HEIF 编码器");
         return false;
@@ -114,9 +123,11 @@ bool saveHeif(const QImage &image, const QString &path, QString *error)
 
     IWICBitmapEncoder *enc = nullptr;
     HRESULT hr = f->CreateEncoder(kHeifContainer, nullptr, &enc);
-    if (FAILED(hr) || !enc) {
+    if (FAILED(hr) || !enc)
+    {
         if (error)
-            *error = QStringLiteral("HEIF 编码器创建失败（0x%1）").arg(uint(hr), 8, 16, QLatin1Char('0'));
+            *error = QStringLiteral("HEIF 编码器创建失败（0x%1）")
+                         .arg(uint(hr), 8, 16, QLatin1Char('0'));
         return false;
     }
 
@@ -124,7 +135,8 @@ bool saveHeif(const QImage &image, const QString &path, QString *error)
     hr = SHCreateStreamOnFileEx(reinterpret_cast<const wchar_t *>(path.utf16()),
                                 STGM_CREATE | STGM_WRITE | STGM_SHARE_EXCLUSIVE,
                                 FILE_ATTRIBUTE_NORMAL, TRUE, nullptr, &stream);
-    if (FAILED(hr) || !stream) {
+    if (FAILED(hr) || !stream)
+    {
         if (error)
             *error = QStringLiteral("无法创建输出文件");
         enc->Release();
@@ -136,18 +148,20 @@ bool saveHeif(const QImage &image, const QString &path, QString *error)
     if (src.format() != QImage::Format_ARGB32)
         src = src.convertToFormat(QImage::Format_ARGB32);
 
-    if (SUCCEEDED(enc->Initialize(stream, WICBitmapEncoderNoCache))) {
+    if (SUCCEEDED(enc->Initialize(stream, WICBitmapEncoderNoCache)))
+    {
         IWICBitmapFrameEncode *frame = nullptr;
         IPropertyBag2 *props = nullptr;
-        if (SUCCEEDED(enc->CreateNewFrame(&frame, &props)) && frame) {
-            if (SUCCEEDED(frame->Initialize(props))) {
+        if (SUCCEEDED(enc->CreateNewFrame(&frame, &props)) && frame)
+        {
+            if (SUCCEEDED(frame->Initialize(props)))
+            {
                 const UINT w = UINT(src.width()), h = UINT(src.height());
                 frame->SetSize(w, h);
                 WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppBGRA;
                 frame->SetPixelFormat(&fmt);
                 ok = SUCCEEDED(frame->WritePixels(h, UINT(src.bytesPerLine()),
-                                                  UINT(src.bytesPerLine() * h),
-                                                  src.bits()));
+                                                  UINT(src.bytesPerLine() * h), src.bits()));
             }
             frame->Commit();
             frame->Release();
@@ -168,7 +182,8 @@ bool saveHeif(const QImage &image, const QString &path, QString *error)
 
 #else // !Q_OS_WIN
 
-namespace wic {
+namespace wic
+{
 
 QImage load(const QString &, QString *error)
 {

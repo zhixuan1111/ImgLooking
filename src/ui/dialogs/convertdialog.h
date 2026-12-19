@@ -23,7 +23,10 @@ class ConvertWorker : public QObject
 
 public:
     ConvertWorker(const QStringList &files, const ConvertOptions &opts);
-    void cancel() { m_cancel = true; }
+    void cancel()
+    {
+        m_cancel = true;
+    }
 
 public slots:
     void run();
@@ -44,10 +47,13 @@ class ConvertDialog : public FramelessDialog
     Q_OBJECT
 
 public:
-    ConvertDialog(const QString &currentPath, const QStringList &siblings,
-                  const YuvSpec &yuvSpec, bool hasSpec, QWidget *parent = nullptr);
+    ConvertDialog(const QString &currentPath, const QStringList &siblings, const YuvSpec &yuvSpec,
+                  bool hasSpec, QWidget *parent = nullptr);
 
-    QStringList writtenFiles() const { return m_written; }
+    QStringList writtenFiles() const
+    {
+        return m_written;
+    }
 
     // 覆盖默认输出目录（默认是源文件所在目录）。剪贴板粘贴出来的临时文件用它，
     // 免得把用户往 temp 目录里带

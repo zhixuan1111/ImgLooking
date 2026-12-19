@@ -8,10 +8,16 @@
 // 格式感知的二进制查看核心层：字段树 + 诊断，纯逻辑无 UI。
 // 每种格式一个 parser（parser_*.cpp），经 formats()/parse() 的注册表接入，
 // 以后加格式 = 加一个 parser 文件 + 在 parsers.h 声明 + 注册一行。
-namespace binview {
+namespace binview
+{
 
 // 高亮级别：A=结构字段（头/块头/长度/类型），B=载荷（像素/压缩块/码流），C=异常
-enum class Class { Struct = 0, Payload = 1, Anomaly = 2 };
+enum class Class
+{
+    Struct = 0,
+    Payload = 1,
+    Anomaly = 2
+};
 
 // 字段树的节点。offset/size 是字节区间（供 UI 双向联动），value 是解析值文本。
 struct Field
@@ -40,19 +46,19 @@ struct Params
 {
     int width = 0;
     int height = 0;
-    int frames = 0;  // <=0 表示按文件大小尽量取整
+    int frames = 0; // <=0 表示按文件大小尽量取整
     int stride = 0;
 };
 
 struct Result
 {
     bool ok = false;
-    QString formatId;    // png / jpeg / bmp / h264 / h265 / nv12 / yuv420p
-    QString formatName;  // 显示名
+    QString formatId;   // png / jpeg / bmp / h264 / h265 / nv12 / yuv420p
+    QString formatName; // 显示名
     bool confirmed = false;
-    QString confidence;  // 展示文本：「确认」/「猜测 · 中」/「按用户参数」
-    QString note;        // 识别说明 / 失败原因与建议
-    Field root;          // 虚根，children 是顶层字段
+    QString confidence; // 展示文本：「确认」/「猜测 · 中」/「按用户参数」
+    QString note;       // 识别说明 / 失败原因与建议
+    Field root;         // 虚根，children 是顶层字段
     QVector<Diagnostic> diagnostics;
 };
 
@@ -73,8 +79,14 @@ public:
     ~Reader();
     bool open();
     void close();
-    qint64 size() const { return m_size; }
-    QString path() const { return m_path; }
+    qint64 size() const
+    {
+        return m_size;
+    }
+    QString path() const
+    {
+        return m_path;
+    }
     // 读取 [offset, offset+len)；越界部分截断；文件打不开/读失败返回空
     QByteArray read(qint64 offset, qint64 len);
 
@@ -87,8 +99,8 @@ private:
 // 格式识别：魔数优先，其次扩展名 + 内容佐证。
 // out 置 true = 确认（魔数/扩展名+内容一致），false = 猜测（仅内容特征）。
 // 返回 "unknown" 时 note 给出原因与建议。
-QString detect(const QString &suffix, qint64 fileSize, const QByteArray &head,
-               bool *confirmed, QString *note);
+QString detect(const QString &suffix, qint64 fileSize, const QByteArray &head, bool *confirmed,
+               QString *note);
 
 // 解析入口。formatId 来自 detect()/用户手动指定；裸流需要 params。
 Result parse(const QString &path, const QString &formatId, const Params &params);

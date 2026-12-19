@@ -3,12 +3,14 @@
 #include <QString>
 #include <QVector>
 
-struct ExifEntry {
+struct ExifEntry
+{
     QString name;
     QString value;
 };
 
-struct ExifGroup {
+struct ExifGroup
+{
     QString name;
     QVector<ExifEntry> entries;
 };

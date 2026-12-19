@@ -16,18 +16,18 @@ using namespace binview;
 static int g_fail = 0;
 static int g_pass = 0;
 
-#define CHECK(cond)                                                                                            \
-    do                                                                                                         \
-    {                                                                                                          \
-        if (cond)                                                                                              \
-        {                                                                                                      \
-            ++g_pass;                                                                                          \
-        }                                                                                                      \
-        else                                                                                                   \
-        {                                                                                                      \
-            ++g_fail;                                                                                          \
-            QTextStream(stdout) << "  FAIL: " << #cond << " (line " << __LINE__ << ")\n";                      \
-        }                                                                                                      \
+#define CHECK(cond)                                                                                \
+    do                                                                                             \
+    {                                                                                              \
+        if (cond)                                                                                  \
+        {                                                                                          \
+            ++g_pass;                                                                              \
+        }                                                                                          \
+        else                                                                                       \
+        {                                                                                          \
+            ++g_fail;                                                                              \
+            QTextStream(stdout) << "  FAIL: " << #cond << " (line " << __LINE__ << ")\n";          \
+        }                                                                                          \
     } while (0)
 
 static void put16(QByteArray &b, quint16 v, bool bigEndian)
@@ -90,8 +90,8 @@ static void dump(const Result &r, const char *tag)
           << " reason=" << d.reason << "\n";
     std::function<void(const Field &, int)> walk = [&](const Field &f, int depth)
     {
-        e << QString(depth * 2, ' ') << "- " << f.name << " @" << f.offset << "+" << f.size
-          << " = " << f.value << "\n";
+        e << QString(depth * 2, ' ') << "- " << f.name << " @" << f.offset << "+" << f.size << " = "
+          << f.value << "\n";
         for (const Field &c : f.children)
             walk(c, depth + 1);
     };
@@ -127,11 +127,11 @@ int main(int argc, char **argv)
         ihdr += "IHDR";
         put32(ihdr, 3, true);
         put32(ihdr, 2, true);
-        ihdr += char(8);  // depth
-        ihdr += char(2);  // RGB
-        ihdr += char(0);  // compress
-        ihdr += char(0);  // filter
-        ihdr += char(0);  // interlace
+        ihdr += char(8); // depth
+        ihdr += char(2); // RGB
+        ihdr += char(0); // compress
+        ihdr += char(0); // filter
+        ihdr += char(0); // interlace
         png += withCrc(ihdr);
         QByteArray idat;
         put32(idat, 16, true);
@@ -157,7 +157,8 @@ int main(int argc, char **argv)
         {
             const qint64 idatOff = 8 + 25; // 签名 + IHDR(12 头 + 13 数据)
             bool idatAtRight = false, payloadAtZero = false;
-            for (const Field &f : r.root.children) {
+            for (const Field &f : r.root.children)
+            {
                 if (f.cls != Class::Payload)
                     continue;
                 if (f.offset == 0)
@@ -213,7 +214,7 @@ int main(int argc, char **argv)
         put32(ihdr, 2, true);
         ihdr += char(8) + QByteArray(4, '\x00');
         png += withCrc(ihdr);
-        QByteArray c2 = withCrc(ihdr); // 再放一个 IHDR
+        QByteArray c2 = withCrc(ihdr);                        // 再放一个 IHDR
         c2.back() = char(uchar(c2.at(c2.size() - 1)) ^ 0xFF); // 破坏 CRC
         png += c2;
         png += withCrc(QByteArray("IEND", 4));
@@ -267,8 +268,10 @@ int main(int argc, char **argv)
 
         // 图像数据（载荷）从 FFDA 起：SOS 段头 12 B + 熵编码 8 B
         bool payloadFromSos = false, payloadAtZero = false, sosAsStruct = false;
-        for (const Field &f : r.root.children) {
-            if (f.cls == Class::Payload) {
+        for (const Field &f : r.root.children)
+        {
+            if (f.cls == Class::Payload)
+            {
                 if (f.offset == 0)
                     payloadAtZero = true;
                 if (f.offset == sosOff && f.size == 12 + 8)
@@ -367,8 +370,8 @@ int main(int argc, char **argv)
             h264 += char(type);
             h264 += QByteArray(payload, '\xA5');
         };
-        nal(0x67, 64); // SPS
-        nal(0x68, 32); // PPS
+        nal(0x67, 64);   // SPS
+        nal(0x68, 32);   // PPS
         nal(0x65, 2048); // IDR
         nal(0x41, 512);  // P slice
         writeFile(w, "good.264", h264);
@@ -391,8 +394,8 @@ int main(int argc, char **argv)
         auto nal = [&](quint16 type, int payload)
         {
             h265 += QByteArray("\x00\x00\x00\x01", 4);
-            h265 += char(type << 1);      // forbidden(1b) | nal_type(6b)
-            h265 += char(0x01);           // layer(1b) | tid(3b)
+            h265 += char(type << 1); // forbidden(1b) | nal_type(6b)
+            h265 += char(0x01);      // layer(1b) | tid(3b)
             h265 += QByteArray(payload, '\x5A');
         };
         nal(32, 16);
@@ -499,8 +502,7 @@ int main(int argc, char **argv)
     }
 
     QDir(work).removeRecursively();
-    QTextStream(stdout) << QStringLiteral("binview_test: %1 pass, %2 fail\n")
-                                   .arg(g_pass)
-                                   .arg(g_fail);
+    QTextStream(stdout)
+        << QStringLiteral("binview_test: %1 pass, %2 fail\n").arg(g_pass).arg(g_fail);
     return g_fail == 0 ? 0 : 1;
 }

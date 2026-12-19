@@ -25,17 +25,18 @@ int main(int argc, char **argv)
 
     // 读取上次选择的皮肤（新装默认「暖白 · 浅色」；旧的 "dark"/"light" 会自动映射）
     QSettings settings(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
-    theme::apply(app, settings.value(QStringLiteral("ui/theme"), theme::defaultId())
-                          .toString());
+    theme::apply(app, settings.value(QStringLiteral("ui/theme"), theme::defaultId()).toString());
 
     // 命令行：ImgLooking.exe [--new-instance] [文件或文件夹]
     // --new-instance 跳过单实例判定，用于「在新窗口中打开」并排比对
     bool forceNewInstance = false;
     QString target;
     const QStringList args = app.arguments();
-    for (int i = 1; i < args.size(); ++i) {
+    for (int i = 1; i < args.size(); ++i)
+    {
         const QString &arg = args.at(i);
-        if (arg == QLatin1String("--new-instance")) {
+        if (arg == QLatin1String("--new-instance"))
+        {
             forceNewInstance = true;
             continue;
         }
@@ -45,7 +46,8 @@ int main(int argc, char **argv)
             target = arg;
     }
 
-    if (!forceNewInstance && !singleInstance::acquire()) {
+    if (!forceNewInstance && !singleInstance::acquire())
+    {
         // 已经有窗口在跑：把要打开的东西交给它，本进程不建窗口直接退出。
         // 转发失败（对端刚好在崩溃 / 卡死）就自己开一个，别让用户点了没反应。
         if (singleInstance::forward(target))
@@ -53,9 +55,10 @@ int main(int argc, char **argv)
     }
 
     MainWindow window;
-    if (!forceNewInstance) {
-        singleInstance::installReceiver(
-            [&window](const QString &path) { window.activateFromOtherInstance(path); });
+    if (!forceNewInstance)
+    {
+        singleInstance::installReceiver([&window](const QString &path)
+                                        { window.activateFromOtherInstance(path); });
     }
     window.show();
     if (!target.isEmpty())

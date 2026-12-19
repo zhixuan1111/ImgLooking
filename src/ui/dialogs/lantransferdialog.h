@@ -7,7 +7,8 @@
 
 #include "core/lanshare/discovery.h"
 
-namespace lanshare {
+namespace lanshare
+{
 struct IncomingFile;
 }
 
@@ -43,13 +44,12 @@ public:
                      const QVector<lanshare::IncomingFile> &files, qint64 total,
                      qint64 remainingMs = -1);
     // 同上，供右下角提示条「查看」跳转（只有文件名清单）
-    void showRequestPending(const QString &token, const QString &peer,
-                            const QStringList &names, qint64 total,
-                            qint64 remainingMs = -1);
+    void showRequestPending(const QString &token, const QString &peer, const QStringList &names,
+                            qint64 total, qint64 remainingMs = -1);
 
     // 提示条「接收」直达：跳过请求卡片，直接进入接收进度
-    void showReceiveProgress(const QString &token, const QString &peer,
-                             int fileCount, qint64 total);
+    void showReceiveProgress(const QString &token, const QString &peer, int fileCount,
+                             qint64 total);
 
     // 主窗口当前打开的图片张数（决定「发送全部图片」是否可用）
     void setOpenImageCount(int count);
@@ -58,8 +58,8 @@ public:
     void setPendingFiles(const QStringList &paths);
 
 signals:
-    void currentImageRequested();    // MainWindow 同步回填 setPendingFiles(当前图)
-    void openImagesRequested();      // MainWindow 同步回填 setPendingFiles(全部打开的图)
+    void currentImageRequested(); // MainWindow 同步回填 setPendingFiles(当前图)
+    void openImagesRequested();   // MainWindow 同步回填 setPendingFiles(全部打开的图)
     void notice(const QString &text, int timeoutMs); // 转发给主窗口状态栏
 
 protected:
@@ -112,17 +112,17 @@ private:
     QLabel *m_saveDirLabel = nullptr; // 胶囊里的目录名
 
     QTimer *m_countdown = nullptr;
-    QTimer *m_selfTick = nullptr;  // 2 秒刷新本机 IP（换网络后不用重启）
-    int m_openImageCount = 0;      // 主窗口打开的图片张数
-    QString m_token;               // 当前请求凭据
-    QStringList m_pending;         // 待发送文件（发送入口预选）
-    QStringList m_receivedNames;   // 收到请求时存的文件名（展示用）
+    QTimer *m_selfTick = nullptr;                     // 2 秒刷新本机 IP（换网络后不用重启）
+    int m_openImageCount = 0;                         // 主窗口打开的图片张数
+    QString m_token;                                  // 当前请求凭据
+    QStringList m_pending;                            // 待发送文件（发送入口预选）
+    QStringList m_receivedNames;                      // 收到请求时存的文件名（展示用）
     QVector<lanshare::LanDiscovery::Device> m_manual; // 手动添加的设备
     qint64 m_pendingTotal = 0;
-    qint64 m_left = 0;             // 请求倒计时剩余 ms
-    int m_reqCount = 0;            // 当前传输的文件总数（展示）
-    QString m_reqFileName;         // 当前传输的文件名（展示）
-    bool m_receiving = false;      // 进度卡片当前是接收还是发送
+    qint64 m_left = 0;        // 请求倒计时剩余 ms
+    int m_reqCount = 0;       // 当前传输的文件总数（展示）
+    QString m_reqFileName;    // 当前传输的文件名（展示）
+    bool m_receiving = false; // 进度卡片当前是接收还是发送
     QElapsedTimer m_speedClock;
-    int m_speedFileIndex = -1;     // 速度按"单个文件"计时：换文件即重置时钟
+    int m_speedFileIndex = -1; // 速度按"单个文件"计时：换文件即重置时钟
 };

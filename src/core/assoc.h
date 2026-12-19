@@ -8,13 +8,14 @@
 //   注册 ProgID ImgLooking.Image → 把扩展名默认值指过去 → SHChangeNotify 刷新。
 // 注意 Win10/11 的 FileExts\<ext>\UserChoice 由系统哈希保护、第三方无法可靠
 // 覆写：这类扩展名在 state() 里标记为 Locked，需要在系统设置里手动改默认。
-namespace assoc {
+namespace assoc
+{
 
 // 分组定义：对话框 UI 与测试共用同一份清单
 struct Group
 {
-    QString title;        // 分组标题（对话框显示）
-    QStringList exts;     // 组内扩展名（小写、不带点）
+    QString title;           // 分组标题（对话框显示）
+    QStringList exts;        // 组内扩展名（小写、不带点）
     QStringList recommended; // 「恢复推荐选择」勾选的子集
 };
 

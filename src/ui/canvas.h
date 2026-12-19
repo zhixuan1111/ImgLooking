@@ -17,10 +17,22 @@ class Canvas : public QWidget
 public:
     explicit Canvas(QWidget *parent = nullptr);
 
-    bool hasImage() const { return !m_image.isNull(); }
-    QImage image() const { return m_image; }
-    double scale() const { return m_scale; }
-    bool isFitMode() const { return m_fitMode; }
+    bool hasImage() const
+    {
+        return !m_image.isNull();
+    }
+    QImage image() const
+    {
+        return m_image;
+    }
+    double scale() const
+    {
+        return m_scale;
+    }
+    bool isFitMode() const
+    {
+        return m_fitMode;
+    }
 
     void setImage(const QImage &image);
     void setMovie(QMovie *movie);
@@ -37,9 +49,15 @@ public:
     void setLoading(bool on);
 
     void setPickerEnabled(bool on);
-    bool pickerEnabled() const { return m_picker; }
+    bool pickerEnabled() const
+    {
+        return m_picker;
+    }
     void setPixelGrid(bool on);
-    bool pixelGrid() const { return m_grid; }
+    bool pixelGrid() const
+    {
+        return m_grid;
+    }
 
     // 左右切换按钮：悬停在按钮附近才浮现，平时完全隐藏（不干扰看图）
     void setNavButtonsEnabled(bool on);
@@ -51,7 +69,7 @@ signals:
     void relativeHovered(const QPointF &rel);
     void pixelPicked(const QPoint &pos, const QColor &color);
     void imageChanged();
-    void navRequested(int delta); // -1 上一张 / +1 下一张
+    void navRequested(int delta);                       // -1 上一张 / +1 下一张
     void contextMenuRequested(const QPoint &globalPos); // 右键：菜单由 MainWindow 组装
 
 public slots:
@@ -96,7 +114,7 @@ private:
     QSize m_scaledKey;
     QMovie *m_movie = nullptr;
     double m_scale = 1.0;
-    QPointF m_origin{0, 0};   // 图像左上角在控件中的位置
+    QPointF m_origin{0, 0}; // 图像左上角在控件中的位置
     bool m_fitMode = true;
     bool m_picker = false;
     bool m_loading = false;

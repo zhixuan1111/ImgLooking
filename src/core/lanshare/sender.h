@@ -9,7 +9,8 @@ class QFile;
 class QTimer;
 class QTcpSocket;
 
-namespace lanshare {
+namespace lanshare
+{
 
 // ---------------------------------------------------------------------------
 // 发送端：连上接收端后 hello → 逐文件 [file 头帧 + 裸字节] → 等 ack → done。
@@ -36,7 +37,15 @@ signals:
     void finished(int sentCount, const QString &error);
 
 private:
-    enum St { Idle, Connecting, WaitAccept, WriteBody, WaitAck, WaitBye };
+    enum St
+    {
+        Idle,
+        Connecting,
+        WaitAccept,
+        WriteBody,
+        WaitAck,
+        WaitBye
+    };
     void fail(const QString &error, bool silent = false);
     void writeNextChunk();
     void nextFile();
@@ -49,17 +58,17 @@ private:
     St m_st = Idle;
     struct Job
     {
-        QString path;   // 本地路径
-        QString name;   // 发给对方的原始文件名
+        QString path; // 本地路径
+        QString name; // 发给对方的原始文件名
         qint64 size = 0;
     };
     QVector<Job> m_jobs;
     qint64 m_total = 0;
-    qint64 m_sent = 0;     // 累计已发（含文件体，不含控制帧）
+    qint64 m_sent = 0; // 累计已发（含文件体，不含控制帧）
     int m_index = -1;
     qint64 m_fileRemaining = 0;
-    int m_confirmed = 0;   // 已收到 ack 的文件数
-    QString m_errorStage;  // 超时提示用
+    int m_confirmed = 0;  // 已收到 ack 的文件数
+    QString m_errorStage; // 超时提示用
 };
 
 } // namespace lanshare

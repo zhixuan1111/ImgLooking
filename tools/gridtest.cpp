@@ -16,8 +16,10 @@ int main(int argc, char **argv)
 
     const int W = 400, H = 300;
     const int M = 25; // 边缘留白：避开图片外框线与画布边缘
-    for (int fmtId : { int(QImage::Format_RGB32), int(QImage::Format_ARGB32) }) {
-        for (double scale : { 8.0, 12.37, 32.0 }) {
+    for (int fmtId : {int(QImage::Format_RGB32), int(QImage::Format_ARGB32)})
+    {
+        for (double scale : {8.0, 12.37, 32.0})
+        {
             Canvas c;
             c.resize(W, H);
             c.setNavButtonsEnabled(false);
@@ -38,9 +40,10 @@ int main(int argc, char **argv)
 
             const char *fmtName = fmtId == int(QImage::Format_RGB32) ? "RGB32" : "ARGB32";
             const int dprW = shot.width();
-            printf("scale=%.2f fmt=%s shot=%dx%d distinctColors=%d\n",
-                   scale, fmtName, dprW, shot.height(), colors.size());
-            for (auto it = colors.begin(); it != colors.end(); ++it) {
+            printf("scale=%.2f fmt=%s shot=%dx%d distinctColors=%d\n", scale, fmtName, dprW,
+                   shot.height(), colors.size());
+            for (auto it = colors.begin(); it != colors.end(); ++it)
+            {
                 const QColor col(it.key());
                 printf("   #%02X%02X%02X x%d\n", col.red(), col.green(), col.blue(), it.value());
             }

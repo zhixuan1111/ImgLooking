@@ -6,7 +6,8 @@
 
 class QByteArray;
 
-namespace lanshare {
+namespace lanshare
+{
 
 // ---------------------------------------------------------------------------
 // 帧格式：[4 字节大端长度][JSON UTF-8]。

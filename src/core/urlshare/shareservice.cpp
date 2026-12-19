@@ -21,8 +21,10 @@
 
 #include <algorithm>
 
-namespace urlshare {
-namespace {
+namespace urlshare
+{
+namespace
+{
 
 QString resolveDataDir()
 {
@@ -37,15 +39,24 @@ QString resolveDataDir()
 
 QByteArray reasonPhrase(int code)
 {
-    switch (code) {
-    case 200: return "OK";
-    case 400: return "Bad Request";
-    case 404: return "Not Found";
-    case 405: return "Method Not Allowed";
-    case 410: return "Gone";
-    case 413: return "Payload Too Large";
-    case 431: return "Request Header Fields Too Large";
-    default: return "OK";
+    switch (code)
+    {
+    case 200:
+        return "OK";
+    case 400:
+        return "Bad Request";
+    case 404:
+        return "Not Found";
+    case 405:
+        return "Method Not Allowed";
+    case 410:
+        return "Gone";
+    case 413:
+        return "Payload Too Large";
+    case 431:
+        return "Request Header Fields Too Large";
+    default:
+        return "OK";
     }
 }
 
@@ -86,35 +97,34 @@ QString pageShell(const QString &title, const QString &bodyHtml)
                           "<meta name=\"robots\" content=\"noindex,nofollow\">"
                           "<title>%1</title><style>%2</style></head>"
                           "<body>%3</body></html>")
-            .arg(urlshare::htmlEscape(title), QString::fromUtf8(kPageCss), bodyHtml);
+        .arg(urlshare::htmlEscape(title), QString::fromUtf8(kPageCss), bodyHtml);
 }
 
 QString messagePageHtml(const QString &title, const QString &message)
 {
-    const QString body = QStringLiteral(
-                                 "<main class=\"card\"><h1>%1</h1><p>%2</p></main>"
-                                 "<footer><span class=\"brand\"><span class=\"dot\"></span>"
-                                 "ImgLooking 图片分享</span></footer>")
-                                 .arg(urlshare::htmlEscape(title), urlshare::htmlEscape(message));
+    const QString body = QStringLiteral("<main class=\"card\"><h1>%1</h1><p>%2</p></main>"
+                                        "<footer><span class=\"brand\"><span class=\"dot\"></span>"
+                                        "ImgLooking 图片分享</span></footer>")
+                             .arg(urlshare::htmlEscape(title), urlshare::htmlEscape(message));
     return pageShell(title, body);
 }
 
 QString viewerPageHtml(const QString &id, const QString &remainText)
 {
-    const QString body = QStringLiteral(
-                                 "<main class=\"card\"><img src=\"/s/%1/raw\" alt=\"分享的图片\">"
-                                 "</main><footer>由 ImgLooking 分享 · 此链接将在 <b>%2</b> 后失效"
-                                 "<br><span class=\"dim\">此链接由分享者的软件直接提供，仅在对方软件运行期间可访问。</span>"
-                                 "</footer>")
-                                 .arg(id, urlshare::htmlEscape(remainText));
+    const QString body =
+        QStringLiteral(
+            "<main class=\"card\"><img src=\"/s/%1/raw\" alt=\"分享的图片\">"
+            "</main><footer>由 ImgLooking 分享 · 此链接将在 <b>%2</b> 后失效"
+            "<br><span class=\"dim\">此链接由分享者的软件直接提供，仅在对方软件运行期间可访问。</span>"
+            "</footer>")
+            .arg(id, urlshare::htmlEscape(remainText));
     return pageShell(QStringLiteral("图片分享"), body);
 }
 
 } // namespace
 
 ShareService::ShareService(const QString &dataDir, QObject *parent)
-    : QObject(parent)
-    , m_dataDir(dataDir.isEmpty() ? resolveDataDir() : dataDir)
+    : QObject(parent), m_dataDir(dataDir.isEmpty() ? resolveDataDir() : dataDir)
 {
     QDir().mkpath(m_dataDir + QStringLiteral("/objects"));
     QDir().mkpath(m_dataDir + QStringLiteral("/thumbs"));
@@ -165,7 +175,8 @@ void ShareService::loadHistory()
     m_loaded = true;
     QDir dir(m_dataDir);
     const Settings st = loadSettings();
-    if (!st.rememberRecords) {
+    if (!st.rememberRecords)
+    {
         // 「不记住」：清掉上次留下的记录与对象，避免旧链接在本机继续可访问
         wipeDataDir();
         return;
@@ -179,7 +190,8 @@ void ShareService::loadHistory()
         return;
     const QJsonArray arr = doc.array();
     const qint64 now = nowMs();
-    for (const QJsonValue &v : arr) {
+    for (const QJsonValue &v : arr)
+    {
         const QJsonObject o = v.toObject();
         ShareRecord *r = new ShareRecord;
         r->id = o.value(QStringLiteral("id")).toString();
@@ -196,33 +208,37 @@ void ShareService::loadHistory()
         r->expiresAt = qint64(o.value(QStringLiteral("expiresAt")).toDouble());
         r->revoked = o.value(QStringLiteral("revoked")).toBool(false);
         const QString objName = o.value(QStringLiteral("object")).toString();
-        if (!objName.isEmpty()) {
+        if (!objName.isEmpty())
+        {
             const QString p = m_dataDir + QStringLiteral("/objects/") + objName;
             if (QFileInfo::exists(p))
                 r->objectPath = p;
         }
         const QString thumbName = o.value(QStringLiteral("thumb")).toString();
-        if (!thumbName.isEmpty()) {
+        if (!thumbName.isEmpty())
+        {
             const QString p = m_dataDir + QStringLiteral("/thumbs/") + thumbName;
-            if (QFileInfo::exists(p)) {
+            if (QFileInfo::exists(p))
+            {
                 r->thumbPath = p;
                 r->thumb.load(p);
             }
         }
-        if (r->id.isEmpty() || r->url.isEmpty() || r->sourceKey.isEmpty()) {
+        if (r->id.isEmpty() || r->url.isEmpty() || r->sourceKey.isEmpty())
+        {
             delete r;
             continue;
         }
-        if (!r->objectPath.isEmpty() && !isActive(r, now) && now >= r->expiresAt && !r->revoked) {
+        if (!r->objectPath.isEmpty() && !isActive(r, now) && now >= r->expiresAt && !r->revoked)
+        {
             // 过期副本：读进来时顺手删掉本体
             QFile::remove(r->objectPath);
             r->objectPath.clear();
         }
         m_records.append(r);
     }
-    std::sort(m_records.begin(), m_records.end(), [](const ShareRecord *a, const ShareRecord *b) {
-        return a->createdAt > b->createdAt;
-    });
+    std::sort(m_records.begin(), m_records.end(), [](const ShareRecord *a, const ShareRecord *b)
+              { return a->createdAt > b->createdAt; });
     for (ShareRecord *r : m_records)
         m_byId.insert(r->id, r);
     trimHistory();
@@ -232,8 +248,10 @@ void ShareService::persist()
 {
     const Settings st = loadSettings();
     QJsonArray arr;
-    if (st.rememberRecords) {
-        for (const ShareRecord *r : m_records) {
+    if (st.rememberRecords)
+    {
+        for (const ShareRecord *r : m_records)
+        {
             QJsonObject o;
             o.insert(QStringLiteral("id"), r->id);
             o.insert(QStringLiteral("url"), r->url);
@@ -249,8 +267,7 @@ void ShareService::persist()
             o.insert(QStringLiteral("expiresAt"), double(r->expiresAt));
             o.insert(QStringLiteral("revoked"), r->revoked);
             o.insert(QStringLiteral("object"),
-                     r->objectPath.isEmpty() ? QString()
-                                             : QFileInfo(r->objectPath).fileName());
+                     r->objectPath.isEmpty() ? QString() : QFileInfo(r->objectPath).fileName());
             o.insert(QStringLiteral("thumb"),
                      r->thumbPath.isEmpty() ? QString() : QFileInfo(r->thumbPath).fileName());
             arr.append(o);
@@ -266,7 +283,8 @@ void ShareService::persist()
 void ShareService::wipeDataDir()
 {
     QDir dir(m_dataDir);
-    for (const QString &sub : {QStringLiteral("objects"), QStringLiteral("thumbs")}) {
+    for (const QString &sub : {QStringLiteral("objects"), QStringLiteral("thumbs")})
+    {
         QDir d(m_dataDir + QLatin1Char('/') + sub);
         for (const QString &name : d.entryList(QDir::Files))
             d.remove(name);
@@ -278,10 +296,13 @@ void ShareService::wipeDataDir()
 void ShareService::trimHistory()
 {
     // 最多 50 条：先淘汰最旧的已失效记录；还不够才动最旧的有效记录（同时撤销）
-    while (m_records.size() > 50) {
+    while (m_records.size() > 50)
+    {
         int victim = -1;
-        for (int i = m_records.size() - 1; i >= 0; --i) {
-            if (!isActive(m_records.at(i), nowMs())) {
+        for (int i = m_records.size() - 1; i >= 0; --i)
+        {
+            if (!isActive(m_records.at(i), nowMs()))
+            {
                 victim = i;
                 break;
             }
@@ -294,11 +315,13 @@ void ShareService::trimHistory()
 
 void ShareService::deleteRecordFiles(ShareRecord *r)
 {
-    if (!r->objectPath.isEmpty()) {
+    if (!r->objectPath.isEmpty())
+    {
         QFile::remove(r->objectPath);
         r->objectPath.clear();
     }
-    if (!r->thumbPath.isEmpty()) {
+    if (!r->thumbPath.isEmpty())
+    {
         QFile::remove(r->thumbPath);
         r->thumbPath.clear();
     }
@@ -309,7 +332,8 @@ void ShareService::revokeRaw(ShareRecord *r)
     if (!r)
         return;
     r->revoked = true;
-    if (!r->objectPath.isEmpty()) {
+    if (!r->objectPath.isEmpty())
+    {
         QFile::remove(r->objectPath);
         r->objectPath.clear();
     }
@@ -327,7 +351,8 @@ void ShareService::removeRecordRaw(ShareRecord *r)
 
 QString ShareService::newId() const
 {
-    for (;;) {
+    for (;;)
+    {
         const QString raw = QUuid::createUuid().toRfc4122().toHex(); // 128 bit → 32 hex
         if (!m_byId.contains(raw))
             return raw;
@@ -368,12 +393,14 @@ void ShareService::enforceSourcePolicy(const QString &sourceKey, const QString &
     const qint64 now = nowMs();
     const int allowedOthers = st.keepOldOnRegen ? 2 : 0; // 保留策略：每图最多 3 条有效
     int kept = 0;
-    for (ShareRecord *r : m_records) {
+    for (ShareRecord *r : m_records)
+    {
         if (r->sourceKey != sourceKey || r->id == keepId)
             continue;
         if (!isActive(r, now))
             continue;
-        if (kept < allowedOthers) {
+        if (kept < allowedOthers)
+        {
             ++kept;
             continue;
         }
@@ -387,23 +414,27 @@ ShareRecord *ShareService::createLink(const QByteArray &bytes, const QString &so
                                       const QString &sourceUrl, QString *error,
                                       qint64 expiresAtOverrideMs)
 {
-    auto setErr = [error](const QString &msg) {
+    auto setErr = [error](const QString &msg)
+    {
         if (error)
             *error = msg;
     };
     QString serverErr;
-    if (!ensureServerStarted(&serverErr)) {
+    if (!ensureServerStarted(&serverErr))
+    {
         setErr(QStringLiteral("分享服务启动失败：%1").arg(serverErr));
         return nullptr;
     }
     const Settings st = loadSettings();
     const qint64 maxBytes = qint64(st.maxSizeMb) * 1024 * 1024;
-    if (bytes.size() > maxBytes) {
+    if (bytes.size() > maxBytes)
+    {
         setErr(QStringLiteral("图片超过分享服务允许的大小（%1 MB）").arg(st.maxSizeMb));
         return nullptr;
     }
     QString mime = sniffMime(bytes);
-    if (mime.isEmpty()) {
+    if (mime.isEmpty())
+    {
         setErr(QStringLiteral("无法识别这张图片的格式，无法生成链接"));
         return nullptr;
     }
@@ -412,17 +443,20 @@ ShareRecord *ShareService::createLink(const QByteArray &bytes, const QString &so
     QDir().mkpath(m_dataDir + QStringLiteral("/objects"));
     QDir().mkpath(m_dataDir + QStringLiteral("/thumbs"));
     const QString id = newId();
-    const QString objectPath = m_dataDir + QStringLiteral("/objects/") + id + QLatin1Char('.') + ext;
+    const QString objectPath =
+        m_dataDir + QStringLiteral("/objects/") + id + QLatin1Char('.') + ext;
     {
         QSaveFile f(objectPath);
-        if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) {
+        if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit())
+        {
             QFile::remove(objectPath);
             setErr(QStringLiteral("无法写入分享缓存，请检查磁盘空间"));
             return nullptr;
         }
     }
     QString thumbPath;
-    if (!thumb.isNull()) {
+    if (!thumb.isNull())
+    {
         thumbPath = m_dataDir + QStringLiteral("/thumbs/") + id + QStringLiteral(".png");
         if (!thumb.save(thumbPath, "PNG"))
             thumbPath.clear();
@@ -443,9 +477,8 @@ ShareRecord *ShareService::createLink(const QByteArray &bytes, const QString &so
     r->width = width;
     r->height = height;
     r->createdAt = now;
-    r->expiresAt = expiresAtOverrideMs > 0
-            ? expiresAtOverrideMs
-            : now + qint64(st.expiryHours) * 3600 * 1000;
+    r->expiresAt =
+        expiresAtOverrideMs > 0 ? expiresAtOverrideMs : now + qint64(st.expiryHours) * 3600 * 1000;
     r->revoked = false;
     r->thumb = thumb;
 
@@ -477,7 +510,8 @@ bool ShareService::dropRecordsForSource(const QString &sourceKey, bool revokeAct
     const QVector<ShareRecord *> list = recordsForSource(sourceKey);
     if (list.isEmpty())
         return false;
-    for (ShareRecord *r : list) {
+    for (ShareRecord *r : list)
+    {
         if (revokeActive)
             revokeRaw(r);
         removeRecordRaw(r);
@@ -490,7 +524,8 @@ bool ShareService::dropRecordsForSource(const QString &sourceKey, bool revokeAct
 void ShareService::clearAllData()
 {
     const QVector<ShareRecord *> all = m_records;
-    for (ShareRecord *r : all) {
+    for (ShareRecord *r : all)
+    {
         deleteRecordFiles(r);
         delete r;
     }
@@ -505,14 +540,17 @@ void ShareService::purgeExpiredNow()
 {
     const qint64 now = nowMs();
     bool changed = false;
-    for (ShareRecord *r : m_records) {
-        if (!r->revoked && now >= r->expiresAt && !r->objectPath.isEmpty()) {
+    for (ShareRecord *r : m_records)
+    {
+        if (!r->revoked && now >= r->expiresAt && !r->objectPath.isEmpty())
+        {
             QFile::remove(r->objectPath);
             r->objectPath.clear();
             changed = true;
         }
     }
-    if (changed) {
+    if (changed)
+    {
         persist();
         emit recordsChanged();
     }
@@ -525,7 +563,8 @@ void ShareService::purgeExpiredNow()
 void ShareService::reloadConfig()
 {
     const Settings st = loadSettings();
-    if (m_server && m_server->isListening() && st.port != m_requestedPort) {
+    if (m_server && m_server->isListening() && st.port != m_requestedPort)
+    {
         stopServer();
         ensureServerStarted();
     }
@@ -558,27 +597,33 @@ QString ShareService::baseUrl() const
     const Settings st = loadSettings();
     if (!st.publicBase.isEmpty())
         return st.publicBase;
-    return QStringLiteral("http://%1:%2").arg(localIPv4()).arg(serverPort() > 0 ? serverPort() : st.port);
+    return QStringLiteral("http://%1:%2")
+        .arg(localIPv4())
+        .arg(serverPort() > 0 ? serverPort() : st.port);
 }
 
 bool ShareService::ensureServerStarted(QString *error)
 {
     if (serverRunning())
         return true;
-    if (!m_server) {
+    if (!m_server)
+    {
         m_server = new QTcpServer(this);
         connect(m_server, &QTcpServer::newConnection, this, &ShareService::onNewConnection);
     }
     const Settings st = loadSettings();
     m_requestedPort = st.port;
     bool ok = false;
-    for (int p = m_requestedPort; p < m_requestedPort + 10 && p <= 65535; ++p) {
-        if (m_server->listen(QHostAddress::AnyIPv4, quint16(p))) {
+    for (int p = m_requestedPort; p < m_requestedPort + 10 && p <= 65535; ++p)
+    {
+        if (m_server->listen(QHostAddress::AnyIPv4, quint16(p)))
+        {
             ok = true;
             break;
         }
     }
-    if (!ok) {
+    if (!ok)
+    {
         m_lastError = QStringLiteral("端口 %1 被占用，请在设置中更换端口").arg(m_requestedPort);
         if (error)
             *error = m_lastError;
@@ -598,7 +643,8 @@ void ShareService::stopServer()
     if (was)
         m_server->close();
     const auto socks = m_conns.keys();
-    for (QTcpSocket *s : socks) {
+    for (QTcpSocket *s : socks)
+    {
         s->disconnect(this);
         s->abort();
         s->deleteLater();
@@ -611,20 +657,23 @@ void ShareService::stopServer()
 
 void ShareService::onNewConnection()
 {
-    while (m_server && m_server->hasPendingConnections()) {
+    while (m_server && m_server->hasPendingConnections())
+    {
         QTcpSocket *sock = m_server->nextPendingConnection();
         m_conns.insert(sock, new Conn);
         connect(sock, &QTcpSocket::readyRead, this, [this, sock]() { onReadyRead(sock); });
-        connect(sock, &QTcpSocket::disconnected, this, [this, sock]() {
-            Conn *c = m_conns.take(sock);
-            delete c;
-            sock->deleteLater();
-        });
+        connect(sock, &QTcpSocket::disconnected, this,
+                [this, sock]()
+                {
+                    Conn *c = m_conns.take(sock);
+                    delete c;
+                    sock->deleteLater();
+                });
     }
 }
 
-void ShareService::sendHtml(QTcpSocket *sock, int code, const QString &reason,
-                            const QString &html, bool headOnly)
+void ShareService::sendHtml(QTcpSocket *sock, int code, const QString &reason, const QString &html,
+                            bool headOnly)
 {
     const QByteArray body = html.toUtf8();
     QByteArray resp;
@@ -651,10 +700,12 @@ void ShareService::onReadyRead(QTcpSocket *sock)
     c->buf += sock->readAll();
     if (c->handled)
         return;
-    if (c->buf.size() > 65536) {
-        sendHtml(sock, 431, QString::fromLatin1(reasonPhrase(431)),
-                 messagePageHtml(QStringLiteral("请求过大"), QStringLiteral("请直接打开分享链接。")),
-                 false);
+    if (c->buf.size() > 65536)
+    {
+        sendHtml(
+            sock, 431, QString::fromLatin1(reasonPhrase(431)),
+            messagePageHtml(QStringLiteral("请求过大"), QStringLiteral("请直接打开分享链接。")),
+            false);
         c->handled = true;
         return;
     }
@@ -663,20 +714,24 @@ void ShareService::onReadyRead(QTcpSocket *sock)
         return;
     const QByteArray head = c->buf.left(headEnd);
     QList<QByteArray> lines = head.split('\n');
-    if (lines.isEmpty()) {
+    if (lines.isEmpty())
+    {
         sock->disconnectFromHost();
         return;
     }
     const QList<QByteArray> reqLine = lines.takeFirst().trimmed().split(' ');
-    if (reqLine.size() < 2) {
-        sendHtml(sock, 400, QString::fromLatin1(reasonPhrase(400)),
-                 messagePageHtml(QStringLiteral("请求无效"), QStringLiteral("请直接打开分享链接。")),
-                 false);
+    if (reqLine.size() < 2)
+    {
+        sendHtml(
+            sock, 400, QString::fromLatin1(reasonPhrase(400)),
+            messagePageHtml(QStringLiteral("请求无效"), QStringLiteral("请直接打开分享链接。")),
+            false);
         c->handled = true;
         return;
     }
     QHash<QByteArray, QByteArray> headers;
-    for (const QByteArray &raw : lines) {
+    for (const QByteArray &raw : lines)
+    {
         const QByteArray line = raw.trimmed();
         const int colon = line.indexOf(':');
         if (colon <= 0)
@@ -692,10 +747,12 @@ void ShareService::handleRequest(QTcpSocket *sock, const QByteArray &method,
                                  const QHash<QByteArray, QByteArray> &headers)
 {
     const bool headOnly = method == "HEAD";
-    if (method != "GET" && method != "HEAD") {
-        sendHtml(sock, 405, QString::fromLatin1(reasonPhrase(405)),
-                 messagePageHtml(QStringLiteral("不支持的请求"), QStringLiteral("请直接打开分享链接。")),
-                 false);
+    if (method != "GET" && method != "HEAD")
+    {
+        sendHtml(
+            sock, 405, QString::fromLatin1(reasonPhrase(405)),
+            messagePageHtml(QStringLiteral("不支持的请求"), QStringLiteral("请直接打开分享链接。")),
+            false);
         return;
     }
 
@@ -704,19 +761,26 @@ void ShareService::handleRequest(QTcpSocket *sock, const QByteArray &method,
     if (q >= 0)
         path = path.left(q);
 
-    auto notFound = [&]() {
+    auto notFound = [&]()
+    {
         sendHtml(sock, 404, QString::fromLatin1(reasonPhrase(404)),
                  messagePageHtml(QStringLiteral("链接不存在"),
                                  QStringLiteral("请检查链接是否复制完整。")),
                  headOnly);
     };
-    auto expiredPage = [&](bool expired) {
-        if (expired) {
+    auto expiredPage = [&](bool expired)
+    {
+        if (expired)
+        {
             sendHtml(sock, 410, QString::fromLatin1(reasonPhrase(410)),
-                     messagePageHtml(QStringLiteral("链接已过期"),
-                                     QStringLiteral("这张图片的查看期限已结束。如仍需查看，请联系分享者重新生成链接。")),
+                     messagePageHtml(
+                         QStringLiteral("链接已过期"),
+                         QStringLiteral(
+                             "这张图片的查看期限已结束。如仍需查看，请联系分享者重新生成链接。")),
                      headOnly);
-        } else {
+        }
+        else
+        {
             sendHtml(sock, 410, QString::fromLatin1(reasonPhrase(410)),
                      messagePageHtml(QStringLiteral("链接已失效"),
                                      QStringLiteral("分享者已停止分享这张图片。")),
@@ -724,51 +788,61 @@ void ShareService::handleRequest(QTcpSocket *sock, const QByteArray &method,
         }
     };
 
-    if (!path.startsWith(QLatin1String("/s/"))) {
+    if (!path.startsWith(QLatin1String("/s/")))
+    {
         notFound();
         return;
     }
     QString rest = path.mid(3);
     bool wantsImage = false;
-    if (rest.endsWith(QLatin1String("/raw"))) {
+    if (rest.endsWith(QLatin1String("/raw")))
+    {
         rest.chop(4);
         wantsImage = true;
     }
-    if (!QRegularExpression(QStringLiteral("^[0-9a-f]{16,64}$")).match(rest).hasMatch()) {
+    if (!QRegularExpression(QStringLiteral("^[0-9a-f]{16,64}$")).match(rest).hasMatch())
+    {
         notFound();
         return;
     }
 
     ShareRecord *r = record(rest);
-    if (!r) {
+    if (!r)
+    {
         notFound();
         return;
     }
     const qint64 now = nowMs();
-    if (r->revoked) {
+    if (r->revoked)
+    {
         expiredPage(false);
         return;
     }
-    if (now >= r->expiresAt) {
+    if (now >= r->expiresAt)
+    {
         expiredPage(true);
         return;
     }
-    if (r->objectPath.isEmpty() || !QFileInfo::exists(r->objectPath)) {
+    if (r->objectPath.isEmpty() || !QFileInfo::exists(r->objectPath))
+    {
         expiredPage(false);
         return;
     }
 
     // 是否直接返回图片字节：/raw、<img> 加载（Sec-Fetch-Dest: image）、或 Accept 以 image/ 开头
-    if (!wantsImage) {
+    if (!wantsImage)
+    {
         const QByteArray dest = headers.value("sec-fetch-dest").toLower();
         const QByteArray accept = headers.value("accept").trimmed().toLower();
         if (dest == "image" || accept.startsWith("image/"))
             wantsImage = true;
     }
 
-    if (wantsImage) {
+    if (wantsImage)
+    {
         QFile f(r->objectPath);
-        if (!f.open(QIODevice::ReadOnly)) {
+        if (!f.open(QIODevice::ReadOnly))
+        {
             expiredPage(false);
             return;
         }

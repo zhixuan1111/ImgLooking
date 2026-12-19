@@ -19,7 +19,8 @@ class QSplitter;
 class QTimer;
 class HistogramPlot;
 
-namespace ai {
+namespace ai
+{
 class Session;
 }
 

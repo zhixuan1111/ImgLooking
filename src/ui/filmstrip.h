@@ -17,7 +17,10 @@ class ThumbLoader : public QObject
     Q_OBJECT
 
 public:
-    void setGeneration(int gen) { m_gen.storeRelease(gen); }
+    void setGeneration(int gen)
+    {
+        m_gen.storeRelease(gen);
+    }
 
 public slots:
     void load(int gen, const QString &path, int size, const YuvSpec &spec, bool hasSpec);
@@ -67,14 +70,17 @@ private:
     void bumpGeneration();
     void applyThumb(int index, const QImage &image);
     // 缩略图基准尺寸随胶片条高度联动（拖拽调节高度时缩略图跟着变大变小）
-    QSize thumbSize() const { return m_thumb; }
+    QSize thumbSize() const
+    {
+        return m_thumb;
+    }
     void applyMetrics();
 
     QStringList m_files;
     QHash<QString, QString> m_names; // 自定义显示名（空表则用文件名）
     QSize m_thumb{104, 78};          // 当前缩略图尺寸（高度联动）
-    QSet<int> m_loaded;    // 已有缩略图的项
-    QSet<int> m_requested; // 已排队等待解码的项
+    QSet<int> m_loaded;              // 已有缩略图的项
+    QSet<int> m_requested;           // 已排队等待解码的项
     QTimer m_timer;
     YuvSpec m_spec;
     bool m_hasSpec = false;

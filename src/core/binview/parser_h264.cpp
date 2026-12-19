@@ -1,9 +1,11 @@
 #include "parsers.h"
 #include "core/h264.h"
 
-namespace binview {
+namespace binview
+{
 
-namespace {
+namespace
+{
 
 quint32 be32(const uchar *p)
 {
@@ -12,9 +14,9 @@ quint32 be32(const uchar *p)
 
 struct NalUnit
 {
-    qint64 start = 0; // 含起始码 / 长度前缀的完整单元起点
-    qint64 scLen = 3; // 起始码长度（3 或 4）
-    qint64 size = 0;  // 含起始码 / 长度前缀
+    qint64 start = 0;        // 含起始码 / 长度前缀的完整单元起点
+    qint64 scLen = 3;        // 起始码长度（3 或 4）
+    qint64 size = 0;         // 含起始码 / 长度前缀
     qint64 payloadStart = 0; // NAL 头起点
     int type = -1;
     bool idr = false;
@@ -22,18 +24,32 @@ struct NalUnit
 
 QString nalName264(int t)
 {
-    switch (t) {
-    case 1: return QStringLiteral("非 IDR slice");
-    case 2: case 3: case 4: return QStringLiteral("分区 slice");
-    case 5: return QStringLiteral("IDR slice（I 帧）");
-    case 6: return QStringLiteral("SEI");
-    case 7: return QStringLiteral("SPS");
-    case 8: return QStringLiteral("PPS");
-    case 9: return QStringLiteral("AUD");
-    case 10: return QStringLiteral("序列结束");
-    case 11: return QStringLiteral("流结束");
-    case 12: return QStringLiteral("填充");
-    default: return QStringLiteral("类型 %1").arg(t);
+    switch (t)
+    {
+    case 1:
+        return QStringLiteral("非 IDR slice");
+    case 2:
+    case 3:
+    case 4:
+        return QStringLiteral("分区 slice");
+    case 5:
+        return QStringLiteral("IDR slice（I 帧）");
+    case 6:
+        return QStringLiteral("SEI");
+    case 7:
+        return QStringLiteral("SPS");
+    case 8:
+        return QStringLiteral("PPS");
+    case 9:
+        return QStringLiteral("AUD");
+    case 10:
+        return QStringLiteral("序列结束");
+    case 11:
+        return QStringLiteral("流结束");
+    case 12:
+        return QStringLiteral("填充");
+    default:
+        return QStringLiteral("类型 %1").arg(t);
     }
 }
 
@@ -41,15 +57,28 @@ QString nalName265(int t)
 {
     if (t == 19 || t == 20)
         return QStringLiteral("IDR slice（I 帧）");
-    switch (t) {
-    case 32: return QStringLiteral("VPS");
-    case 33: return QStringLiteral("SPS");
-    case 34: return QStringLiteral("PPS");
-    case 35: return QStringLiteral("AUD");
-    case 39: case 40: return QStringLiteral("SEI");
-    case 0: case 1: return QStringLiteral("TRAIL slice");
-    case 16: case 17: case 18: return QStringLiteral("BLA slice");
-    case 21: return QStringLiteral("CRA slice");
+    switch (t)
+    {
+    case 32:
+        return QStringLiteral("VPS");
+    case 33:
+        return QStringLiteral("SPS");
+    case 34:
+        return QStringLiteral("PPS");
+    case 35:
+        return QStringLiteral("AUD");
+    case 39:
+    case 40:
+        return QStringLiteral("SEI");
+    case 0:
+    case 1:
+        return QStringLiteral("TRAIL slice");
+    case 16:
+    case 17:
+    case 18:
+        return QStringLiteral("BLA slice");
+    case 21:
+        return QStringLiteral("CRA slice");
     default:
         if (t <= 9)
             return QStringLiteral("slice（类型 %1）").arg(t);
@@ -77,8 +106,7 @@ bool isParamType(int t, h264::Kind kind)
 }
 
 // Annex-B 扫描：跨块重叠窗口找 00 00 01（含可选前导 00）
-QVector<NalUnit> scanAnnexB(Reader &r, h264::Kind kind, qint64 *trailingGarbage,
-                            bool *truncatedNal)
+QVector<NalUnit> scanAnnexB(Reader &r, h264::Kind kind, qint64 *trailingGarbage, bool *truncatedNal)
 {
     QVector<NalUnit> list;
     const qint64 size = r.size();
@@ -88,7 +116,8 @@ QVector<NalUnit> scanAnnexB(Reader &r, h264::Kind kind, qint64 *trailingGarbage,
     QVector<qint64> scs; // 起始码位置（01 字节前那组 00 的起点）
     qint64 p = 0;
     qint64 lastFound = -4;
-    while (p < size) {
+    while (p < size)
+    {
         const qint64 want = qMin(block, size - p);
         const QByteArray buf = r.read(p, want + 3); // +3 覆盖跨块模式
         if (buf.size() < 3 && buf.size() < want)
@@ -97,20 +126,23 @@ QVector<NalUnit> scanAnnexB(Reader &r, h264::Kind kind, qint64 *trailingGarbage,
         if (p == 0 && buf.startsWith(QByteArray("\x00\x00\x00\x01", 4)))
             from = 1;
         int idx = from;
-        while (true) {
+        while (true)
+        {
             // 在 buf 中找 pat3；idx 相对文件 = p + idx - (前导偏移)
             int found = int(buf.indexOf(pat3, idx));
             if (found < 0)
                 break;
             qint64 scStart = p + found;
-            if (scStart < lastFound + 1) {
+            if (scStart < lastFound + 1)
+            {
                 idx = found + 1;
                 continue;
             }
             // 吸收前导 00：最多 3 个（4 字节起始码）
             qint64 s = scStart;
             int absorb = 0;
-            while (s > 0 && absorb < 3 && uchar(r.read(s - 1, 1).at(0)) == 0x00) {
+            while (s > 0 && absorb < 3 && uchar(r.read(s - 1, 1).at(0)) == 0x00)
+            {
                 --s;
                 ++absorb;
             }
@@ -125,7 +157,8 @@ QVector<NalUnit> scanAnnexB(Reader &r, h264::Kind kind, qint64 *trailingGarbage,
     }
 
     // 起始码 → NAL 区间
-    for (int i = 0; i < scs.size(); ++i) {
+    for (int i = 0; i < scs.size(); ++i)
+    {
         NalUnit u;
         u.start = scs.at(i);
         // 起始码长度（3 或 4）
@@ -133,12 +166,14 @@ QVector<NalUnit> scanAnnexB(Reader &r, h264::Kind kind, qint64 *trailingGarbage,
         u.scLen = probe.startsWith(QByteArray("\x00\x00\x00", 3)) ? 4 : 3;
         u.payloadStart = u.start + u.scLen;
         u.size = (i + 1 < scs.size() ? scs.at(i + 1) : size) - u.start;
-        if (u.size <= u.scLen) {
+        if (u.size <= u.scLen)
+        {
             *truncatedNal = true;
             continue;
         }
         const QByteArray hdr = r.read(u.payloadStart, 2);
-        if (hdr.isEmpty()) {
+        if (hdr.isEmpty())
+        {
             *truncatedNal = true;
             continue;
         }
@@ -146,7 +181,8 @@ QVector<NalUnit> scanAnnexB(Reader &r, h264::Kind kind, qint64 *trailingGarbage,
         u.idr = isIdrType(u.type, kind);
         list.append(u);
     }
-    if (!scs.isEmpty()) {
+    if (!scs.isEmpty())
+    {
         const NalUnit &last = list.isEmpty() ? NalUnit{} : list.last();
         const qint64 end = list.isEmpty() ? scs.last() : last.start + last.size;
         *trailingGarbage = qMax<qint64>(0, size - end);
@@ -163,7 +199,8 @@ bool tryAvcc(Reader &r, int nalLenSize, QVector<NalUnit> *list)
     QVector<NalUnit> tmp;
     qint64 p = 0;
     int validated = 0;
-    while (p + nalLenSize <= size && validated < 64) {
+    while (p + nalLenSize <= size && validated < 64)
+    {
         const QByteArray lenB = r.read(p, nalLenSize);
         quint32 len = 0;
         for (int i = 0; i < nalLenSize; ++i)
@@ -184,7 +221,8 @@ bool tryAvcc(Reader &r, int nalLenSize, QVector<NalUnit> *list)
     }
     // 循环因「剩余字节不足一个长度前缀」或读到第 64 个而退出；
     // 只要有 2 个以上前缀链成立就认可封装，剩余字节作为尾部残留交给诊断
-    if (validated >= 2) {
+    if (validated >= 2)
+    {
         *list = tmp;
         return true;
     }
@@ -206,7 +244,8 @@ bool parseH264(Reader &r, const Params &, Result *out)
     const QByteArray head = r.read(0, qMin<qint64>(size, 1 << 20));
     bool sniffOk = false;
     h264::Kind kind = h264::sniff(head, &sniffOk);
-    if (!sniffOk) {
+    if (!sniffOk)
+    {
         // 有起始码但判不出 264/265：试两种头各取第一个 NAL 的特征再判
         kind = h264::Kind::H264; // 兜底，标注不确定
     }
@@ -217,7 +256,8 @@ bool parseH264(Reader &r, const Params &, Result *out)
 
     bool avcc = false;
     int nalLenSize = 4;
-    if (nals.isEmpty()) {
+    if (nals.isEmpty())
+    {
         // 没有 Annex-B 起始码 → 尝试长度前缀封装
         // 'avcC'/'hvcC' box 里的 lengthSizeMinusOne 提示
         const QByteArray probe = r.read(0, qMin<qint64>(size, 64 << 10));
@@ -227,32 +267,35 @@ bool parseH264(Reader &r, const Params &, Result *out)
         if (boxPos >= 0 && boxPos + 8 <= probe.size())
             nalLenSize = int(probe.at(boxPos + 8) & 0x03) + 1;
         avcc = tryAvcc(r, nalLenSize, &nals);
-        if (avcc) {
-            for (NalUnit &u : nals) {
+        if (avcc)
+        {
+            for (NalUnit &u : nals)
+            {
                 const QByteArray hdr = r.read(u.payloadStart, 2);
-                if (!hdr.isEmpty()) {
+                if (!hdr.isEmpty())
+                {
                     u.type = nalType((const uchar *)hdr.constData(), kind);
                     u.idr = isIdrType(u.type, kind);
                 }
             }
-            out->root.children.append({ QStringLiteral("封装"),
-                                        0, 0,
-                                        QStringLiteral("AVCC/HVCC（%1 字节长度前缀）").arg(nalLenSize),
-                                        Class::Struct });
-        } else {
+            out->root.children.append(
+                {QStringLiteral("封装"), 0, 0,
+                 QStringLiteral("AVCC/HVCC（%1 字节长度前缀）").arg(nalLenSize), Class::Struct});
+        }
+        else
+        {
             out->note = QStringLiteral("既没有 Annex-B 起始码，也不像长度前缀封装；"
                                        "可能是容器（MP4/MKV）内的码流，当前版本不支持容器解封装");
-            out->diagnostics.append({ 0, qMin<qint64>(16, size),
-                                      QStringLiteral("Annex-B 起始码或长度前缀"),
-                                      hexPreview(r.read(0, 16), 8),
-                                      out->note, true });
+            out->diagnostics.append({0, qMin<qint64>(16, size),
+                                     QStringLiteral("Annex-B 起始码或长度前缀"),
+                                     hexPreview(r.read(0, 16), 8), out->note, true});
             return false;
         }
     }
 
     out->formatId = kind == h264::Kind::H264 ? QStringLiteral("h264") : QStringLiteral("h265");
-    out->formatName = kind == h264::Kind::H264 ? QStringLiteral("H.264 裸流")
-                                               : QStringLiteral("H.265 裸流");
+    out->formatName =
+        kind == h264::Kind::H264 ? QStringLiteral("H.264 裸流") : QStringLiteral("H.265 裸流");
     if (avcc)
         out->formatName += QStringLiteral("（AVCC 封装）");
 
@@ -262,38 +305,42 @@ bool parseH264(Reader &r, const Params &, Result *out)
     qint64 sliceBytes = 0;
     qint64 firstIdrStart = -1;
     int shown = 0;
-    for (int i = 0; i < nals.size(); ++i) {
+    for (int i = 0; i < nals.size(); ++i)
+    {
         const NalUnit &u = nals.at(i);
-        if (u.idr) {
+        if (u.idr)
+        {
             ++idrCount;
             if (firstIdrStart < 0)
                 firstIdrStart = u.start;
         }
-        const bool slice = u.type >= 0 && !isParamType(u.type, kind) && u.type != 6
-                           && u.type != 9 && u.type != 12;
-        if (slice) {
+        const bool slice =
+            u.type >= 0 && !isParamType(u.type, kind) && u.type != 6 && u.type != 9 && u.type != 12;
+        if (slice)
+        {
             ++sliceCount;
             sliceBytes += u.size;
         }
         if (shown >= kMaxNalNodes)
             continue;
         Field f;
-        f.name = QStringLiteral("NAL #%1 · %2").arg(i + 1)
-                         .arg(kind == h264::Kind::H264 ? nalName264(u.type) : nalName265(u.type));
+        f.name = QStringLiteral("NAL #%1 · %2")
+                     .arg(i + 1)
+                     .arg(kind == h264::Kind::H264 ? nalName264(u.type) : nalName265(u.type));
         f.offset = u.start;
         f.size = u.size;
         f.cls = u.idr ? Class::Struct : Class::Payload;
         f.value = QStringLiteral("%1 B · 类型=%2").arg(u.size).arg(u.type);
         if (u.idr)
             f.value += QStringLiteral(" · I 帧");
-        f.children.append({ QStringLiteral("NAL 头"),
-                            u.payloadStart,
-                            kind == h264::Kind::H264 ? 1 : 2,
-                            QStringLiteral("类型 %1").arg(u.type), Class::Struct });
+        f.children.append({QStringLiteral("NAL 头"), u.payloadStart,
+                           kind == h264::Kind::H264 ? 1 : 2, QStringLiteral("类型 %1").arg(u.type),
+                           Class::Struct});
         out->root.children.append(f);
         ++shown;
     }
-    if (shown < nals.size()) {
+    if (shown < nals.size())
+    {
         Field f;
         f.name = QStringLiteral("…（其余 %1 个 NAL）").arg(nals.size() - shown);
         f.offset = nals.at(shown).start;
@@ -304,11 +351,13 @@ bool parseH264(Reader &r, const Params &, Result *out)
     }
 
     // 3) 元信息：第一组 参数集+IDR 的窗口交给 h264::parseFrameMeta
-    if (firstIdrStart >= 0) {
+    if (firstIdrStart >= 0)
+    {
         // 取 SPS 起点到首个 IDR NAL 结束
         qint64 winStart = -1;
         qint64 winEnd = -1;
-        for (const NalUnit &u : nals) {
+        for (const NalUnit &u : nals)
+        {
             if (u.start > firstIdrStart)
                 break;
             if (isParamType(u.type, kind) && winStart < 0)
@@ -316,9 +365,11 @@ bool parseH264(Reader &r, const Params &, Result *out)
             if (u.idr)
                 winEnd = u.start + u.size;
         }
-        if (winStart >= 0 && winEnd > winStart && winEnd - winStart < (16 << 20)) {
+        if (winStart >= 0 && winEnd > winStart && winEnd - winStart < (16 << 20))
+        {
             const QByteArray win = r.read(winStart, winEnd - winStart);
-            if (!win.isEmpty()) {
+            if (!win.isEmpty())
+            {
                 const h264::FrameMeta meta = h264::parseFrameMeta(win, kind);
                 QString v;
                 if (meta.profile >= 0)
@@ -328,48 +379,52 @@ bool parseH264(Reader &r, const Params &, Result *out)
                 if (meta.qp >= 0)
                     v += QStringLiteral("QP=%1 ").arg(meta.qp);
                 v += QStringLiteral("NAL=%1 · %2 B").arg(meta.nalCount).arg(meta.frameBytes);
-                out->root.children.append({ QStringLiteral("首个 I 帧元信息"), winStart,
-                                            winEnd - winStart, v, Class::Struct });
+                out->root.children.append({QStringLiteral("首个 I 帧元信息"), winStart,
+                                           winEnd - winStart, v, Class::Struct});
             }
         }
     }
 
     // 4) 诊断
     if (truncatedNal)
-        out->diagnostics.append({ 0, 0, QStringLiteral("起始码后应有 NAL 数据"),
-                                  QStringLiteral("数据不足"),
-                                  QStringLiteral("存在起始码后立即结束的情况（尾部截断）"), true });
-    if (trailingGarbage > 64) {
-        out->diagnostics.append({ size - trailingGarbage, trailingGarbage,
-                                  QStringLiteral("流以 NAL 结束"),
-                                  QStringLiteral("残留 %1 B").arg(trailingGarbage),
-                                  QStringLiteral("最后一个 NAL 之后有无法解析的数据（尾部残留）"),
-                                  false });
+        out->diagnostics.append({0, 0, QStringLiteral("起始码后应有 NAL 数据"),
+                                 QStringLiteral("数据不足"),
+                                 QStringLiteral("存在起始码后立即结束的情况（尾部截断）"), true});
+    if (trailingGarbage > 64)
+    {
+        out->diagnostics.append(
+            {size - trailingGarbage, trailingGarbage, QStringLiteral("流以 NAL 结束"),
+             QStringLiteral("残留 %1 B").arg(trailingGarbage),
+             QStringLiteral("最后一个 NAL 之后有无法解析的数据（尾部残留）"), false});
     }
     if (idrCount == 0 && sliceCount > 0)
-        out->diagnostics.append({ 0, 0, QStringLiteral("至少一个 IDR（I 帧）slice"),
-                                  QStringLiteral("未找到"),
-                                  QStringLiteral("整条流没有 I 帧，无法从头解码（可能丢包或只截取了 P 帧段）"),
-                                  true });
-    if (sliceCount >= 8 && idrCount > 0) {
+        out->diagnostics.append(
+            {0, 0, QStringLiteral("至少一个 IDR（I 帧）slice"), QStringLiteral("未找到"),
+             QStringLiteral("整条流没有 I 帧，无法从头解码（可能丢包或只截取了 P 帧段）"), true});
+    if (sliceCount >= 8 && idrCount > 0)
+    {
         const double avg = double(sliceBytes) / double(sliceCount);
-        for (const NalUnit &u : nals) {
+        for (const NalUnit &u : nals)
+        {
             if (!u.idr)
                 continue;
-            if (double(u.size) < avg * 0.1) {
-                out->diagnostics.append({ u.start, u.size,
-                                          QStringLiteral("I 帧 slice ≈ %1 B").arg(qint64(avg)),
-                                          QStringLiteral("%1 B").arg(u.size),
-                                          QStringLiteral("I 帧 slice 明显偏短（相比平均 slice 尺寸），可能丢包"),
-                                          false });
+            if (double(u.size) < avg * 0.1)
+            {
+                out->diagnostics.append(
+                    {u.start, u.size, QStringLiteral("I 帧 slice ≈ %1 B").arg(qint64(avg)),
+                     QStringLiteral("%1 B").arg(u.size),
+                     QStringLiteral("I 帧 slice 明显偏短（相比平均 slice 尺寸），可能丢包"),
+                     false});
                 break; // 报第一个就够
             }
         }
     }
-    out->root.children.append({ QStringLiteral("汇总"), 0, size,
-                                QStringLiteral("%1 个 NAL · IDR（I 帧）%2 个 · slice %3 个")
-                                        .arg(nals.size()).arg(idrCount).arg(sliceCount),
-                                Class::Struct });
+    out->root.children.append({QStringLiteral("汇总"), 0, size,
+                               QStringLiteral("%1 个 NAL · IDR（I 帧）%2 个 · slice %3 个")
+                                   .arg(nals.size())
+                                   .arg(idrCount)
+                                   .arg(sliceCount),
+                               Class::Struct});
     return true;
 }
 

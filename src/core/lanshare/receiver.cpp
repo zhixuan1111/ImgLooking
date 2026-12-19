@@ -8,7 +8,8 @@
 #include <QTimer>
 #include <QUuid>
 
-namespace lanshare {
+namespace lanshare
+{
 
 // ---------------------------------------------------------------------------
 // 每连接状态机。Conn 以 QObject 承载并作为所有回调的 connect 上下文：
@@ -16,8 +17,17 @@ namespace lanshare {
 // ---------------------------------------------------------------------------
 struct LanReceiver::Conn : QObject
 {
-    explicit Conn(QObject *parent) : QObject(parent) {}
-    enum St { WaitHello, WaitDecision, WaitFileHeader, WaitFileBody, WaitDone };
+    explicit Conn(QObject *parent) : QObject(parent)
+    {
+    }
+    enum St
+    {
+        WaitHello,
+        WaitDecision,
+        WaitFileHeader,
+        WaitFileBody,
+        WaitDone
+    };
 
     QTcpSocket *sock = nullptr;
     QByteArray buf;
@@ -25,57 +35,70 @@ struct LanReceiver::Conn : QObject
     QString peerName;
     St st = WaitHello;
     QVector<IncomingFile> files;
-    int index = -1;        // 当前收到第几个文件（file 头帧声明）
-    QFile file;            // 当前 .part 文件
-    qint64 remaining = 0;  // 当前文件还差多少字节
+    int index = -1;       // 当前收到第几个文件（file 头帧声明）
+    QFile file;           // 当前 .part 文件
+    qint64 remaining = 0; // 当前文件还差多少字节
     qint64 fileTotal = 0;
-    int received = 0;      // 已成功落盘数
-    QStringList saved;     // 已落盘的完整路径
+    int received = 0;  // 已成功落盘数
+    QStringList saved; // 已落盘的完整路径
     QString dir;
     QTimer *watch = nullptr; // 决策 10s / 传输闲置 30s
 };
 
-namespace {
+namespace
+{
 constexpr int kDecisionMs = 35 * 1000; // 等 UI 决策上限（UI 倒计时 30 秒 + 余量）
 constexpr int kIdleMs = 30 * 1000;     // 传输中无字节进展的上限
 constexpr qint64 kChunk = 1024 * 1024;
 } // namespace
 
-LanReceiver::LanReceiver(QObject *parent)
-    : QObject(parent)
+LanReceiver::LanReceiver(QObject *parent) : QObject(parent)
 {
     m_server = new QTcpServer(this);
-    connect(m_server, &QTcpServer::newConnection, this, [this]() {
-        while (QTcpSocket *s = m_server->nextPendingConnection()) {
-            auto *c = new Conn(this); // 随接收器销毁
-            c->sock = s;
-            c->token = QUuid::createUuid().toString(QUuid::WithoutBraces);
-            c->dir = m_dir;
-            c->watch = new QTimer(c);
-            c->watch->setSingleShot(true);
-            connect(c->watch, &QTimer::timeout, c, [this, c]() {
-                if (c->st == Conn::WaitHello || c->st == Conn::WaitDecision) {
-                    // 一直没等到确认（UI 应在 30 秒内问用户，这里兜底）
-                    c->sock->write(encodeFrame(QJsonObject{
-                            { QStringLiteral("t"), QStringLiteral("reject") },
-                            { QStringLiteral("reason"), QStringLiteral("busy") } }));
-                    c->sock->flush();
-                    emit finished(c->token, c->received, QStringLiteral("确认超时"), c->saved);
-                } else {
-                    emit finished(c->token, c->received, QStringLiteral("传输超时"), c->saved);
+    connect(m_server, &QTcpServer::newConnection, this,
+            [this]()
+            {
+                while (QTcpSocket *s = m_server->nextPendingConnection())
+                {
+                    auto *c = new Conn(this); // 随接收器销毁
+                    c->sock = s;
+                    c->token = QUuid::createUuid().toString(QUuid::WithoutBraces);
+                    c->dir = m_dir;
+                    c->watch = new QTimer(c);
+                    c->watch->setSingleShot(true);
+                    connect(c->watch, &QTimer::timeout, c,
+                            [this, c]()
+                            {
+                                if (c->st == Conn::WaitHello || c->st == Conn::WaitDecision)
+                                {
+                                    // 一直没等到确认（UI 应在 30 秒内问用户，这里兜底）
+                                    c->sock->write(encodeFrame(QJsonObject{
+                                        {QStringLiteral("t"), QStringLiteral("reject")},
+                                        {QStringLiteral("reason"), QStringLiteral("busy")}}));
+                                    c->sock->flush();
+                                    emit finished(c->token, c->received, QStringLiteral("确认超时"),
+                                                  c->saved);
+                                }
+                                else
+                                {
+                                    emit finished(c->token, c->received, QStringLiteral("传输超时"),
+                                                  c->saved);
+                                }
+                                finishConn(c);
+                            });
+                    connect(s, &QTcpSocket::disconnected, c,
+                            [this, c]()
+                            {
+                                // 半途断开：正常走完的是 WaitDone 之外的状态
+                                if (c->st != Conn::WaitDone)
+                                    emit finished(c->token, c->received, QStringLiteral("连接中断"),
+                                                  c->saved);
+                                finishConn(c);
+                            });
+                    connect(s, &QTcpSocket::readyRead, c, [this, c]() { onReadyRead(c); });
+                    m_conns.append(c);
                 }
-                finishConn(c);
             });
-            connect(s, &QTcpSocket::disconnected, c, [this, c]() {
-                // 半途断开：正常走完的是 WaitDone 之外的状态
-                if (c->st != Conn::WaitDone)
-                    emit finished(c->token, c->received, QStringLiteral("连接中断"), c->saved);
-                finishConn(c);
-            });
-            connect(s, &QTcpSocket::readyRead, c, [this, c]() { onReadyRead(c); });
-            m_conns.append(c);
-        }
-    });
 }
 
 LanReceiver::~LanReceiver()
@@ -86,8 +109,10 @@ LanReceiver::~LanReceiver()
 bool LanReceiver::start(const QString &saveDir, int preferredPort)
 {
     m_dir = saveDir;
-    for (int p = preferredPort; p < preferredPort + 10; ++p) {
-        if (m_server->listen(QHostAddress::AnyIPv4, quint16(p))) {
+    for (int p = preferredPort; p < preferredPort + 10; ++p)
+    {
+        if (m_server->listen(QHostAddress::AnyIPv4, quint16(p)))
+        {
             m_port = p;
             return true;
         }
@@ -102,7 +127,8 @@ void LanReceiver::stop()
         m_server->close();
     const auto conns = m_conns;
     m_conns.clear();
-    for (Conn *c : conns) {
+    for (Conn *c : conns)
+    {
         c->sock->abort();
         c->sock->deleteLater();
         c->deleteLater();
@@ -118,7 +144,8 @@ void LanReceiver::finishConn(Conn *c)
     if (!m_conns.contains(c))
         return;
     c->sock->disconnect(c);
-    if (c->file.isOpen()) {
+    if (c->file.isOpen())
+    {
         c->file.close();
         c->file.remove(); // 清掉 .part 残留，不让半截图留在接收目录
     }
@@ -126,10 +153,12 @@ void LanReceiver::finishConn(Conn *c)
     // （见 sender.cpp fail() 注释），同样排队处理
     QMetaObject::invokeMethod(c->sock, &QTcpSocket::abort, Qt::QueuedConnection);
     m_conns.removeOne(c);
-    QTimer::singleShot(5000, this, [c]() {
-        c->sock->deleteLater();
-        c->deleteLater();
-    });
+    QTimer::singleShot(5000, this,
+                       [c]()
+                       {
+                           c->sock->deleteLater();
+                           c->deleteLater();
+                       });
 }
 
 LanReceiver::Conn *LanReceiver::connFor(const QString &token)
@@ -147,9 +176,9 @@ void LanReceiver::accept(const QString &token)
         return;
     QDir().mkpath(m_dir);
     c->st = Conn::WaitFileHeader;
-    c->sock->write(encodeFrame(QJsonObject{
-            { QStringLiteral("t"), QStringLiteral("accept") },
-            { QStringLiteral("dir"), QDir::toNativeSeparators(m_dir) } }));
+    c->sock->write(
+        encodeFrame(QJsonObject{{QStringLiteral("t"), QStringLiteral("accept")},
+                                {QStringLiteral("dir"), QDir::toNativeSeparators(m_dir)}}));
     c->watch->start(kIdleMs);
 }
 
@@ -180,8 +209,10 @@ void LanReceiver::onReadyRead(Conn *c)
 {
     c->buf.append(c->sock->readAll());
 
-    for (;;) {
-        if (c->st == Conn::WaitFileBody) {
+    for (;;)
+    {
+        if (c->st == Conn::WaitFileBody)
+        {
             drainBody(c);
             return; // 字节流阶段由 drainBody 推进；文件收完它会把状态切回去
         }
@@ -198,9 +229,11 @@ bool LanReceiver::stepFrame(Conn *c, const QJsonObject &frame)
 {
     const QString t = frame.value(QStringLiteral("t")).toString();
 
-    if (c->st == Conn::WaitHello && t == QLatin1String("hello")) {
+    if (c->st == Conn::WaitHello && t == QLatin1String("hello"))
+    {
         // 「允许接收」关着：直接回绝，别让发送端干等（开关语义要一致）
-        if (!m_accepting) {
+        if (!m_accepting)
+        {
             sendReject(c, QStringLiteral("disabled"));
             emit finished(c->token, 0, QStringLiteral("已关闭接收"), QStringList());
             finishConn(c);
@@ -209,7 +242,8 @@ bool LanReceiver::stepFrame(Conn *c, const QJsonObject &frame)
         c->peerName = frame.value(QStringLiteral("name")).toString();
         if (c->peerName.isEmpty())
             c->peerName = QStringLiteral("未知设备");
-        if (!parseFileList(frame, &c->files)) {
+        if (!parseFileList(frame, &c->files))
+        {
             sendReject(c, QStringLiteral("badRequest"));
             emit finished(c->token, 0, QStringLiteral("请求格式非法"), QStringList());
             finishConn(c);
@@ -224,10 +258,12 @@ bool LanReceiver::stepFrame(Conn *c, const QJsonObject &frame)
         return true;
     }
 
-    if (c->st == Conn::WaitFileHeader && t == QLatin1String("file")) {
+    if (c->st == Conn::WaitFileHeader && t == QLatin1String("file"))
+    {
         const int i = frame.value(QStringLiteral("i")).toInt(-1);
         const qint64 size = qint64(frame.value(QStringLiteral("size")).toDouble());
-        if (i < 0 || i >= c->files.size() || size <= 0 || size > kMaxFileSize) {
+        if (i < 0 || i >= c->files.size() || size <= 0 || size > kMaxFileSize)
+        {
             emit finished(c->token, c->received, QStringLiteral("文件清单不匹配"), c->saved);
             finishConn(c);
             return false;
@@ -235,10 +271,10 @@ bool LanReceiver::stepFrame(Conn *c, const QJsonObject &frame)
         c->index = i;
         c->fileTotal = size;
         c->remaining = size;
-        const QString finalPath =
-                conflictFreePath(c->dir, sanitizeFileName(c->files.at(i).name));
+        const QString finalPath = conflictFreePath(c->dir, sanitizeFileName(c->files.at(i).name));
         c->file.setFileName(finalPath + QStringLiteral(".part"));
-        if (!c->file.open(QIODevice::WriteOnly)) {
+        if (!c->file.open(QIODevice::WriteOnly))
+        {
             emit finished(c->token, c->received, QStringLiteral("无法写入接收目录"), c->saved);
             finishConn(c);
             return false;
@@ -248,10 +284,10 @@ bool LanReceiver::stepFrame(Conn *c, const QJsonObject &frame)
         return true;
     }
 
-    if (c->st == Conn::WaitDone && t == QLatin1String("done")) {
-        c->sock->write(encodeFrame(QJsonObject{
-                { QStringLiteral("t"), QStringLiteral("bye") },
-                { QStringLiteral("received"), c->received } }));
+    if (c->st == Conn::WaitDone && t == QLatin1String("done"))
+    {
+        c->sock->write(encodeFrame(QJsonObject{{QStringLiteral("t"), QStringLiteral("bye")},
+                                               {QStringLiteral("received"), c->received}}));
         c->sock->flush();
         emit finished(c->token, c->received, QString(), c->saved);
         finishConn(c);
@@ -265,29 +301,35 @@ bool LanReceiver::stepFrame(Conn *c, const QJsonObject &frame)
 
 void LanReceiver::sendReject(Conn *c, const QString &reason)
 {
-    c->sock->write(encodeFrame(QJsonObject{
-            { QStringLiteral("t"), QStringLiteral("reject") },
-            { QStringLiteral("reason"), reason } }));
+    c->sock->write(encodeFrame(QJsonObject{{QStringLiteral("t"), QStringLiteral("reject")},
+                                           {QStringLiteral("reason"), reason}}));
     c->sock->flush();
 }
 
 void LanReceiver::drainBody(Conn *c)
 {
-    while (c->remaining > 0) {
+    while (c->remaining > 0)
+    {
         QByteArray chunk;
-        if (!c->buf.isEmpty()) {
+        if (!c->buf.isEmpty())
+        {
             // file 头帧解析时，body 前段可能已经随包进了缓冲，必须先吃掉
             const qint64 want = qMin<qint64>(qint64(c->buf.size()), c->remaining);
             chunk = c->buf.left(int(want));
             c->buf.remove(0, int(want));
-        } else if (c->sock->bytesAvailable() > 0) {
+        }
+        else if (c->sock->bytesAvailable() > 0)
+        {
             chunk = c->sock->read(qMin<qint64>(kChunk, c->remaining));
-        } else {
+        }
+        else
+        {
             break;
         }
         if (chunk.isEmpty())
             break;
-        if (c->file.write(chunk) != chunk.size()) {
+        if (c->file.write(chunk) != chunk.size())
+        {
             emit finished(c->token, c->received, QStringLiteral("写入接收目录失败"), c->saved);
             finishConn(c);
             return;
@@ -299,24 +341,26 @@ void LanReceiver::drainBody(Conn *c)
     if (c->remaining > 0)
         return; // 数据没到齐，等下次 readyRead
 
-    if (c->file.isOpen()) {
+    if (c->file.isOpen())
+    {
         c->file.close();
         // .part → 正式名，原子落盘（".part" 是我们自己加的 5 字节后缀）
         QString finalPath = c->file.fileName();
         finalPath.chop(5);
         QFile::remove(finalPath); // conflictFreePath 已保证不覆盖，防竞态双保险
-        if (!QFile::rename(c->file.fileName(), finalPath)) {
+        if (!QFile::rename(c->file.fileName(), finalPath))
+        {
             emit finished(c->token, c->received, QStringLiteral("落盘失败"), c->saved);
             finishConn(c);
             return;
         }
         ++c->received;
         c->saved.append(finalPath);
-        c->sock->write(encodeFrame(QJsonObject{
-                { QStringLiteral("t"), QStringLiteral("ack") },
-                { QStringLiteral("i"), c->index },
-                { QStringLiteral("ok"), true },
-                { QStringLiteral("saved"), QFileInfo(finalPath).fileName() } }));
+        c->sock->write(
+            encodeFrame(QJsonObject{{QStringLiteral("t"), QStringLiteral("ack")},
+                                    {QStringLiteral("i"), c->index},
+                                    {QStringLiteral("ok"), true},
+                                    {QStringLiteral("saved"), QFileInfo(finalPath).fileName()}}));
         c->st = (c->index + 1 < c->files.size()) ? Conn::WaitFileHeader : Conn::WaitDone;
         c->watch->start(kIdleMs);
     }

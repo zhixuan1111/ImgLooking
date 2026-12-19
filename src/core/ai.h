@@ -20,7 +20,8 @@ class QNetworkReply;
 // - 识别支持「带上次结果重试」：把上一次的识别结果和用户指出的不足
 //   一并发回去，让模型重点核对出错位置后重新输出完整结果
 // ---------------------------------------------------------------------------
-namespace ai {
+namespace ai
+{
 
 struct Config
 {
@@ -34,7 +35,10 @@ struct Config
     // 开着代理直连会表现为「连不上 / 超时」
     bool systemProxy = true;
 
-    bool configured() const { return !url.isEmpty() && !model.isEmpty() && !key.isEmpty(); }
+    bool configured() const
+    {
+        return !url.isEmpty() && !model.isEmpty() && !key.isEmpty();
+    }
 };
 
 // TLS 后端自检。Qt 的 HTTPS 依赖运行目录里的 OpenSSL 1.1 运行库
@@ -62,11 +66,10 @@ public:
     // context：调用方窗口（可选）。请求回来时若 context 已销毁则丢弃结果，
     // 避免悬垂 this；回调在主线程触发
     // 识别：previousResult 非空 = 基于上次结果重试，correction 为用户指出的不足
-    void ocr(const QImage &image, const QString &previousResult,
-             const QString &correction, QObject *context, Callback cb);
+    void ocr(const QImage &image, const QString &previousResult, const QString &correction,
+             QObject *context, Callback cb);
     // 翻译文本
-    void translate(const QString &text, const QString &targetLang,
-                   QObject *context, Callback cb);
+    void translate(const QString &text, const QString &targetLang, QObject *context, Callback cb);
     // 连接与多模态检测：发一张 2x2 测试图，能正常返回即视为可用
     void testConnection(const Config &cfg, QObject *context, Callback cb);
     // 取消某个调用方（context）名下所有在途请求。回调仍会触发

@@ -17,14 +17,14 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
-namespace {
+namespace
+{
 constexpr int kPreviewW = 280;
 constexpr int kPreviewH = 158;
 }
 
 YuvOpenDialog::YuvOpenDialog(const QString &path, const YuvSpec &defaults, QWidget *parent)
-    : FramelessDialog(parent)
-    , m_path(path)
+    : FramelessDialog(parent), m_path(path)
 {
     setTitleText(QStringLiteral("YUV 参数"));
 
@@ -71,16 +71,23 @@ YuvOpenDialog::YuvOpenDialog(const QString &path, const YuvSpec &defaults, QWidg
     // 按扩展名预选：.rgb/.bgra/.rgb565 之类直接落到对应 RGB 格式
     QString preselect = defaults.fmt;
     const QString ext = QFileInfo(path).suffix().toLower();
-    if (defaults.isRgb) {
+    if (defaults.isRgb)
+    {
         preselect = QStringLiteral("rgb:") + defaults.fmt;
-    } else if (ext == QLatin1String("raw")) {
+    }
+    else if (ext == QLatin1String("raw"))
+    {
         // .raw 语义上就是裸像素流，默认按 RGB888 猜（长度不符时可改成 YUV）
         preselect = QStringLiteral("rgb:RGB888");
-    } else {
+    }
+    else
+    {
         // 扩展名与格式名一一对应（rgb / rgba / bgr / bgra / argb / abgr /
         // rgb565 / bgr565 / rgb555 / bgr555），统一走查表，不再写死 if 链
-        for (const yuv::RgbFormat &f : yuv::rgbFormats()) {
-            if (f.key.startsWith(ext, Qt::CaseInsensitive)) {
+        for (const yuv::RgbFormat &f : yuv::rgbFormats())
+        {
+            if (f.key.startsWith(ext, Qt::CaseInsensitive))
+            {
                 preselect = QStringLiteral("rgb:") + f.key;
                 break;
             }
@@ -115,9 +122,9 @@ YuvOpenDialog::YuvOpenDialog(const QString &path, const YuvSpec &defaults, QWidg
     m_preview = new QLabel(this);
     m_preview->setFixedSize(kPreviewW, kPreviewH);
     m_preview->setAlignment(Qt::AlignCenter);
-    m_preview->setStyleSheet(QStringLiteral("background:%1; border:1px solid %2; color:%3;")
-                                 .arg(theme::plotBg().name(), theme::border().name(),
-                                      theme::textDim().name()));
+    m_preview->setStyleSheet(
+        QStringLiteral("background:%1; border:1px solid %2; color:%3;")
+            .arg(theme::plotBg().name(), theme::border().name(), theme::textDim().name()));
     root->addWidget(m_preview, 0, Qt::AlignHCenter);
 
     m_hint = new QLabel(this);
@@ -138,15 +145,24 @@ YuvOpenDialog::YuvOpenDialog(const QString &path, const YuvSpec &defaults, QWidg
     m_timer->setInterval(120);
     connect(m_timer, &QTimer::timeout, this, &YuvOpenDialog::updatePreview);
 
-    connect(m_width, QOverload<int>::of(&QSpinBox::valueChanged), this, &YuvOpenDialog::schedulePreview);
-    connect(m_height, QOverload<int>::of(&QSpinBox::valueChanged), this, &YuvOpenDialog::schedulePreview);
-    connect(m_width, QOverload<int>::of(&QSpinBox::valueChanged), this, &YuvOpenDialog::onWidthEdited);
-    connect(m_height, QOverload<int>::of(&QSpinBox::valueChanged), this, &YuvOpenDialog::onHeightEdited);
-    connect(m_frame, QOverload<int>::of(&QSpinBox::valueChanged), this, &YuvOpenDialog::schedulePreview);
-    connect(m_fmt, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &YuvOpenDialog::schedulePreview);
-    connect(m_fmt, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &YuvOpenDialog::updateHint);
-    connect(m_matrix, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &YuvOpenDialog::schedulePreview);
-    connect(m_range, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &YuvOpenDialog::schedulePreview);
+    connect(m_width, QOverload<int>::of(&QSpinBox::valueChanged), this,
+            &YuvOpenDialog::schedulePreview);
+    connect(m_height, QOverload<int>::of(&QSpinBox::valueChanged), this,
+            &YuvOpenDialog::schedulePreview);
+    connect(m_width, QOverload<int>::of(&QSpinBox::valueChanged), this,
+            &YuvOpenDialog::onWidthEdited);
+    connect(m_height, QOverload<int>::of(&QSpinBox::valueChanged), this,
+            &YuvOpenDialog::onHeightEdited);
+    connect(m_frame, QOverload<int>::of(&QSpinBox::valueChanged), this,
+            &YuvOpenDialog::schedulePreview);
+    connect(m_fmt, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &YuvOpenDialog::schedulePreview);
+    connect(m_fmt, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &YuvOpenDialog::updateHint);
+    connect(m_matrix, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &YuvOpenDialog::schedulePreview);
+    connect(m_range, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &YuvOpenDialog::schedulePreview);
 
     // 按文件大小反推候选尺寸，写进提示（切格式时会重算，见 updateHint）
     updateHint();
@@ -179,13 +195,15 @@ void YuvOpenDialog::onWidthEdited(int w)
         return;
     const YuvSpec s = spec();
     const int bpp = s.isRgb ? yuv::rgbFormat(s.fmt).bytesPerPixel : 0;
-    if (bpp <= 0) {
+    if (bpp <= 0)
+    {
         // YUV 的帧字节数还跟色度抽样有关，交给 frameSize 反推
         const int fs = yuv::frameSize(1, 1, yuv::format(s.fmt));
         if (fs <= 0)
             return;
         const qint64 px = yuv::fileByteSize(m_path) / fs;
-        if (px > 0 && w > 0) {
+        if (px > 0 && w > 0)
+        {
             m_syncing = true;
             m_height->setValue(int(qBound<qint64>(2, px / w, 16384)));
             m_syncing = false;
@@ -206,12 +224,14 @@ void YuvOpenDialog::onHeightEdited(int h)
         return;
     const YuvSpec s = spec();
     const int bpp = s.isRgb ? yuv::rgbFormat(s.fmt).bytesPerPixel : 0;
-    if (bpp <= 0) {
+    if (bpp <= 0)
+    {
         const int fs = yuv::frameSize(1, 1, yuv::format(s.fmt));
         if (fs <= 0)
             return;
         const qint64 px = yuv::fileByteSize(m_path) / fs;
-        if (px > 0 && h > 0) {
+        if (px > 0 && h > 0)
+        {
             m_syncing = true;
             m_width->setValue(int(qBound<qint64>(2, px / h, 16384)));
             m_syncing = false;
@@ -230,7 +250,8 @@ void YuvOpenDialog::updateHint()
 {
     const qint64 size = yuv::fileByteSize(m_path);
     const QString curData = m_fmt->currentData().toString();
-    if (curData.startsWith(QLatin1String("rgb:"))) {
+    if (curData.startsWith(QLatin1String("rgb:")))
+    {
         // 裸 RGB 只能反推总像素数：宽×高 = 字节数 / 每像素字节数，
         // 宽高组合有无数种，必须由用户给一个维度或按来源填写。
         const yuv::RgbFormat rf = yuv::rgbFormat(curData.mid(4));
@@ -241,20 +262,29 @@ void YuvOpenDialog::updateHint()
                             .arg(rf.key)
                             .arg(rf.bytesPerPixel)
                             .arg(pixels / 10000.0, 0, 'f', 1));
-    } else {
+    }
+    else
+    {
         const auto guesses = yuv::guessSizes(size, yuv::format(curData), 4);
         QStringList parts;
-        for (const auto &g : guesses) {
+        for (const auto &g : guesses)
+        {
             parts << QStringLiteral("%1×%2（%3 帧）")
-                         .arg(g.first.first).arg(g.first.second).arg(g.second);
+                         .arg(g.first.first)
+                         .arg(g.first.second)
+                         .arg(g.second);
         }
-        if (!parts.isEmpty()) {
+        if (!parts.isEmpty())
+        {
             m_hint->setText(QStringLiteral("文件大小 %1 MB，可整除的候选：%2")
                                 .arg(size / 1024.0 / 1024.0, 0, 'f', 1)
                                 .arg(parts.join(QStringLiteral("、"))));
-        } else {
-            m_hint->setText(QStringLiteral("文件大小 %1 MB，没有常见分辨率能整除，请按来源填写宽高。")
-                                .arg(size / 1024.0 / 1024.0, 0, 'f', 1));
+        }
+        else
+        {
+            m_hint->setText(
+                QStringLiteral("文件大小 %1 MB，没有常见分辨率能整除，请按来源填写宽高。")
+                    .arg(size / 1024.0 / 1024.0, 0, 'f', 1));
         }
     }
 
@@ -268,28 +298,32 @@ void YuvOpenDialog::updatePreview()
 {
     const YuvSpec s = spec();
     QImage img;
-    if (s.isRgb) {
+    if (s.isRgb)
+    {
         const int bytes = yuv::rgbFormat(s.fmt).bytesPerPixel;
         QFile f(m_path);
-        if (f.open(QIODevice::ReadOnly)) {
+        if (f.open(QIODevice::ReadOnly))
+        {
             const qint64 frameBytes = qint64(s.width) * s.height * bytes;
-            if (frameBytes > 0 && f.size() >= frameBytes
-                && f.seek(qint64(s.frame) * frameBytes)) {
+            if (frameBytes > 0 && f.size() >= frameBytes && f.seek(qint64(s.frame) * frameBytes))
+            {
                 img = yuv::decodeRgb(f.read(frameBytes), s.width, s.height, s.fmt);
             }
         }
-    } else {
-        const yuv::Frame frame = yuv::readFrame(m_path, s.width, s.height, s.fmt, s.frame,
-                                                s.matrix, s.fullRange);
+    }
+    else
+    {
+        const yuv::Frame frame =
+            yuv::readFrame(m_path, s.width, s.height, s.fmt, s.frame, s.matrix, s.fullRange);
         img = frame.toImage();
     }
-    if (img.isNull()) {
+    if (img.isNull())
+    {
         m_preview->setPixmap(QPixmap());
         m_preview->setText(QStringLiteral("无法解码"));
         return;
     }
     m_preview->setText(QString());
-    m_preview->setPixmap(QPixmap::fromImage(img).scaled(kPreviewW, kPreviewH,
-                                                        Qt::KeepAspectRatio,
+    m_preview->setPixmap(QPixmap::fromImage(img).scaled(kPreviewW, kPreviewH, Qt::KeepAspectRatio,
                                                         Qt::SmoothTransformation));
 }

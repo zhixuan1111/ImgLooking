@@ -16,9 +16,12 @@
 
 #include <cmath>
 
-namespace mermaid {
-namespace native {
-namespace {
+namespace mermaid
+{
+namespace native
+{
+namespace
+{
 
 struct NativeState
 {
@@ -68,9 +71,8 @@ QString resultError(const MermanNativeResult &r, int status)
 {
     QString detail;
     if (r.metadata_or_error_json.data && r.metadata_or_error_json.len)
-        detail = QString::fromUtf8(
-                reinterpret_cast<const char *>(r.metadata_or_error_json.data),
-                int(r.metadata_or_error_json.len));
+        detail = QString::fromUtf8(reinterpret_cast<const char *>(r.metadata_or_error_json.data),
+                                   int(r.metadata_or_error_json.len));
     return detail.isEmpty() ? QStringLiteral("merman 状态码 %1").arg(status) : detail;
 }
 
@@ -81,8 +83,7 @@ QStringList dllCandidates()
     if (!env.isEmpty())
         out << env;
     const QString appDir = QCoreApplication::applicationDirPath();
-    out << appDir + QStringLiteral("/merman.dll")
-        << appDir + QStringLiteral("/merman_ffi.dll")
+    out << appDir + QStringLiteral("/merman.dll") << appDir + QStringLiteral("/merman_ffi.dll")
         << appDir + QStringLiteral("/rts/merman.dll")
         << appDir + QStringLiteral("/rts/merman_ffi.dll")
         << appDir + QStringLiteral("/../third_party/merman/merman_ffi.dll");
@@ -106,27 +107,28 @@ QByteArray renderPrefix(const QByteArray &source)
 
     // 1) 深色主题：mermaid 默认主题是为白底设计的（正文 #333、连线 #28253D），
     //    在本程序深色棋盘格上几乎看不见。用户源码里自己写了 theme 的不干预。
-    if (darkThemeFlag().loadAcquire() && !text.contains(QStringLiteral("theme"),
-                                                          Qt::CaseInsensitive))
+    if (darkThemeFlag().loadAcquire() &&
+        !text.contains(QStringLiteral("theme"), Qt::CaseInsensitive))
         parts << QStringLiteral("\"theme\": \"dark\"");
 
     // 2) gantt 画布宽度：merman 的自动刻度算法与 mermaid.live 一致（每 2 天一个刻度），
     //    但画布默认固定 800px——19 个刻度间距只有 ~34px，装不下 ~55px 的"2026-01-01"，
     //    日期必然重叠；mermaid.live 是按编辑器宽度（~1100px）出图的，所以那边显示正常。
     //    这里按任务跨度估算一个合适的宽度（37 天 ≈ 2100px），用户写了 useWidth 则尊重。
-    static const QRegularExpression ganttRe(
-            QStringLiteral("^\\s*gantt\\b"), QRegularExpression::MultilineOption);
+    static const QRegularExpression ganttRe(QStringLiteral("^\\s*gantt\\b"),
+                                            QRegularExpression::MultilineOption);
     static const QRegularExpression dateRe(QStringLiteral("\\d{4}-\\d{2}-\\d{2}"));
-    if (ganttRe.match(text).hasMatch()
-        && !text.contains(QStringLiteral("useWidth"), Qt::CaseInsensitive)) {
+    if (ganttRe.match(text).hasMatch() &&
+        !text.contains(QStringLiteral("useWidth"), Qt::CaseInsensitive))
+    {
         // 源码里出现的 ISO 日期取 min/max；但甘特图经常只有首个任务带显式日期
         // （其余全是 after 引用），所以再把任务行里的时长 token（7d / 2w / 12h）
         // 累加起来作为跨度估计，两者取大者
         QDate min, max;
         auto it = dateRe.globalMatch(text);
-        while (it.hasNext()) {
-            const QDate d = QDate::fromString(it.next().captured(0),
-                                              QStringLiteral("yyyy-MM-dd"));
+        while (it.hasNext())
+        {
+            const QDate d = QDate::fromString(it.next().captured(0), QStringLiteral("yyyy-MM-dd"));
             if (!d.isValid())
                 continue;
             if (!min.isValid() || d < min)
@@ -134,11 +136,11 @@ QByteArray renderPrefix(const QByteArray &source)
             if (!max.isValid() || d > max)
                 max = d;
         }
-        static const QRegularExpression durRe(
-                QStringLiteral("\\b(\\d+(?:\\.\\d+)?)(d|w|h)\\b"));
+        static const QRegularExpression durRe(QStringLiteral("\\b(\\d+(?:\\.\\d+)?)(d|w|h)\\b"));
         double totalDays = 0;
         auto itd = durRe.globalMatch(text);
-        while (itd.hasNext()) {
+        while (itd.hasNext())
+        {
             const auto m = itd.next();
             double v = m.captured(1).toDouble();
             const QString u = m.captured(2);
@@ -162,8 +164,7 @@ QByteArray renderPrefix(const QByteArray &source)
         return QByteArray();
     // parts 每项都是括号平衡的片段（"theme": "dark" / "gantt": {...}），
     // 模板只需两个收尾 } ：一个关 init 对象、一个关 %%{ }%% 指令本身
-    return QStringLiteral("%%{init: {%1}}%%\n").arg(parts.join(QStringLiteral(", ")))
-            .toUtf8();
+    return QStringLiteral("%%{init: {%1}}%%\n").arg(parts.join(QStringLiteral(", "))).toUtf8();
 }
 
 bool initLocked()
@@ -174,27 +175,32 @@ bool initLocked()
     s.tried = true;
 
     QString path;
-    for (const QString &c : dllCandidates()) {
-        if (QFileInfo::exists(c)) {
+    for (const QString &c : dllCandidates())
+    {
+        if (QFileInfo::exists(c))
+        {
             path = c;
             break;
         }
     }
-    if (path.isEmpty()) {
+    if (path.isEmpty())
+    {
         s.error = QStringLiteral("未找到 merman.dll");
         return false;
     }
 
     s.lib.setFileName(path);
-    if (!s.lib.load()) {
+    if (!s.lib.load())
+    {
         s.error = QStringLiteral("加载 %1 失败：%2").arg(path, s.lib.errorString());
         return false;
     }
 
-    const auto getApi = reinterpret_cast<MermanNativeStatus (*)(
-            const MermanNativeApiRequest *, MermanNativeApi *)>(
+    const auto getApi =
+        reinterpret_cast<MermanNativeStatus (*)(const MermanNativeApiRequest *, MermanNativeApi *)>(
             s.lib.resolve("merman_get_native_api"));
-    if (!getApi) {
+    if (!getApi)
+    {
         s.error = QStringLiteral("%1 中找不到 merman_get_native_api").arg(path);
         s.lib.unload();
         return false;
@@ -208,7 +214,8 @@ bool initLocked()
     s.api.struct_size = MERMAN_NATIVE_STRUCT_SIZE(MermanNativeApi);
 
     const int code = getApi(&disc, &s.api);
-    if (code != MERMAN_NATIVE_STATUS_OK) {
+    if (code != MERMAN_NATIVE_STATUS_OK)
+    {
         s.error = QStringLiteral("ABI 校验失败（状态码 %1），DLL 与头文件版本不匹配").arg(code);
         s.lib.unload();
         return false;
@@ -218,8 +225,8 @@ bool initLocked()
     // 不预载的话，每次 PNG 渲染都要做一次环境字体发现（实测 CJK 图 ~1.4 秒），
     // 预载后建引擎时一次性安装字体上下文，单次渲染降到 ~100ms。
     const QString fontDir = QStringLiteral("C:/Windows/Fonts");
-    for (const char *name : { "msyh.ttc", "msyhbd.ttc", "arial.ttf", "arialbd.ttf",
-                              "consola.ttf" }) {
+    for (const char *name : {"msyh.ttc", "msyhbd.ttc", "arial.ttf", "arialbd.ttf", "consola.ttf"})
+    {
         QFile f(fontDir + QLatin1Char('/') + QLatin1String(name));
         if (f.open(QIODevice::ReadOnly))
             s.fontBytes.append(f.readAll());
@@ -227,7 +234,8 @@ bool initLocked()
 
     MermanNativeResult res = MERMAN_NATIVE_RESULT_INIT;
     int newCode = -1;
-    if (!s.fontBytes.isEmpty() && s.api.engine_new_with_fonts) {
+    if (!s.fontBytes.isEmpty() && s.api.engine_new_with_fonts)
+    {
         // 显式字体：测量与绘制共用这一套，不再做环境字体发现
         QVector<MermanNativeSlice> fontSlices;
         fontSlices.reserve(s.fontBytes.size());
@@ -241,7 +249,8 @@ bool initLocked()
         fcfg.font_count = size_t(fontSlices.size());
         fcfg.use_bundled_fonts = 0;
         newCode = s.api.engine_new_with_fonts(&fcfg, &s.engine, &res);
-        if (newCode != MERMAN_NATIVE_STATUS_OK) {
+        if (newCode != MERMAN_NATIVE_STATUS_OK)
+        {
             // 字体预载失败不致命：回退到环境字体发现
             s.engine = 0;
             if (s.api.result_free)
@@ -249,7 +258,8 @@ bool initLocked()
             res = MERMAN_NATIVE_RESULT_INIT;
         }
     }
-    if (s.engine == 0) {
+    if (s.engine == 0)
+    {
         MermanNativeEngineConfig cfg = {};
         cfg.struct_size = MERMAN_NATIVE_STRUCT_SIZE(MermanNativeEngineConfig);
         cfg.options_json = emptySlice();
@@ -257,7 +267,8 @@ bool initLocked()
         cfg.text_measure_user_data = nullptr;
         newCode = s.api.engine_new ? s.api.engine_new(&cfg, &s.engine, &res) : -1;
     }
-    if (newCode != MERMAN_NATIVE_STATUS_OK || s.engine == 0) {
+    if (newCode != MERMAN_NATIVE_STATUS_OK || s.engine == 0)
+    {
         s.error = QStringLiteral("创建渲染引擎失败：%1").arg(resultError(res, newCode));
         if (s.api.result_free)
             s.api.result_free(&res);
@@ -271,11 +282,12 @@ bool initLocked()
     return true;
 }
 
-bool renderLocked(MermanNativeOperationCode op, const QByteArray &source,
-                  const QByteArray &options, QByteArray *out, QString *error)
+bool renderLocked(MermanNativeOperationCode op, const QByteArray &source, const QByteArray &options,
+                  QByteArray *out, QString *error)
 {
     NativeState &s = st();
-    if (!s.ready) {
+    if (!s.ready)
+    {
         if (error)
             *error = s.error;
         return false;
@@ -290,7 +302,8 @@ bool renderLocked(MermanNativeOperationCode op, const QByteArray &source,
 
     MermanNativeResult res = MERMAN_NATIVE_RESULT_INIT;
     const int code = s.api.execute_collect(s.engine, &req, &res);
-    if (code != MERMAN_NATIVE_STATUS_OK) {
+    if (code != MERMAN_NATIVE_STATUS_OK)
+    {
         if (error)
             *error = resultError(res, code);
         if (s.api.result_free)
@@ -331,14 +344,14 @@ QString loadError()
 bool renderPng(const QByteArray &source, int scale, QByteArray *png, QString *error)
 {
     QMutexLocker lock(&mtx());
-    if (!initLocked()) {
+    if (!initLocked())
+    {
         if (error)
             *error = st().error;
         return false;
     }
-    const QByteArray opts = QStringLiteral("{\"raster\":{\"scale\":%1}}")
-                                    .arg(qMax(1, scale))
-                                    .toUtf8();
+    const QByteArray opts =
+        QStringLiteral("{\"raster\":{\"scale\":%1}}").arg(qMax(1, scale)).toUtf8();
     const QByteArray prefix = renderPrefix(source);
     return renderLocked(MERMAN_NATIVE_OPERATION_PNG, prefix + source, opts, png, error);
 }
@@ -346,7 +359,8 @@ bool renderPng(const QByteArray &source, int scale, QByteArray *png, QString *er
 bool renderSvg(const QByteArray &source, QByteArray *svg, QString *error)
 {
     QMutexLocker lock(&mtx());
-    if (!initLocked()) {
+    if (!initLocked())
+    {
         if (error)
             *error = st().error;
         return false;

@@ -9,7 +9,8 @@
 #include "exif.h"
 #include "yuv.h"
 
-struct YuvSpec {
+struct YuvSpec
+{
     int width = 0;
     int height = 0;
     QString fmt = QStringLiteral("I420");
@@ -20,7 +21,8 @@ struct YuvSpec {
     bool isRgb = false;
 };
 
-struct LoadedImage {
+struct LoadedImage
+{
     bool ok = false;
     QString error;
     QString path;
@@ -53,7 +55,6 @@ QImage makeThumb(const QImage &image, const QSize &box);
 // SVG 是矢量：先栅格化到合适分辨率再交给后面的通用流程。
 // target 为空时按「小图放大到 1024、中等图到 2048、大图保持原尺寸」自动选。
 bool isSvgPath(const QString &path);
-QImage renderSvg(const QString &path, const QSize &target = QSize(),
-                 QString *error = nullptr);
+QImage renderSvg(const QString &path, const QSize &target = QSize(), QString *error = nullptr);
 
 Q_DECLARE_METATYPE(LoadedImage)

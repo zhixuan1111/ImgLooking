@@ -21,9 +21,15 @@ public:
     void setTitleText(const QString &text);
 
     // 内容区：子类把控件加到这里（不要直接往 dialog 的 layout 里加）
-    QVBoxLayout *bodyLayout() const { return m_body; }
+    QVBoxLayout *bodyLayout() const
+    {
+        return m_body;
+    }
     // 标题栏右侧（关闭按钮左边）可放轻量控件
-    QHBoxLayout *titleLayout() const { return m_titleRow; }
+    QHBoxLayout *titleLayout() const
+    {
+        return m_titleRow;
+    }
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -44,7 +50,8 @@ private:
 };
 
 // 与主题一致的消息框，替代 QMessageBox（后者会带系统标题栏，风格不统一）
-namespace msgbox {
+namespace msgbox
+{
 
 void info(QWidget *parent, const QString &title, const QString &text);
 void warning(QWidget *parent, const QString &title, const QString &text);

@@ -34,7 +34,8 @@
 
 using lanshare::LanDiscovery;
 
-namespace {
+namespace
+{
 constexpr qint64 kRequestCountdownMs = 30 * 1000;
 
 QString humanSize(qint64 bytes)
@@ -67,8 +68,7 @@ public:
         return QSize(0, 46);
     }
 
-    void paint(QPainter *p, const QStyleOptionViewItem &opt,
-               const QModelIndex &idx) const override
+    void paint(QPainter *p, const QStyleOptionViewItem &opt, const QModelIndex &idx) const override
     {
         const style::Tokens &t = theme::tokens();
         const bool sel = opt.state & QStyle::State_Selected;
@@ -103,21 +103,17 @@ public:
         p->setFont(nf);
         p->setPen(sel ? t.selectionText : t.text);
         p->drawText(QRect(x, yTop, wText, hName), Qt::AlignLeft | Qt::AlignVCenter,
-                    nm.elidedText(idx.data(Qt::UserRole + 2).toString(),
-                                  Qt::ElideRight, wText));
+                    nm.elidedText(idx.data(Qt::UserRole + 2).toString(), Qt::ElideRight, wText));
         p->setFont(iof);
         p->setPen(sel ? t.selectionText : t.textFaint);
-        p->drawText(QRect(x, yTop + hName + 2, wText, hIp),
-                    Qt::AlignLeft | Qt::AlignVCenter,
-                    im.elidedText(idx.data(Qt::UserRole + 3).toString(),
-                                  Qt::ElideRight, wText));
+        p->drawText(QRect(x, yTop + hName + 2, wText, hIp), Qt::AlignLeft | Qt::AlignVCenter,
+                    im.elidedText(idx.data(Qt::UserRole + 3).toString(), Qt::ElideRight, wText));
         p->restore();
     }
 };
 } // namespace
 
-LanTransferDialog::LanTransferDialog(QWidget *parent)
-    : FramelessDialog(parent)
+LanTransferDialog::LanTransferDialog(QWidget *parent) : FramelessDialog(parent)
 {
     setTitleText(QStringLiteral("局域网传图"));
     resize(640, 460);
@@ -131,11 +127,11 @@ LanTransferDialog::LanTransferDialog(QWidget *parent)
     auto *top = new QHBoxLayout;
     top->setSpacing(8);
     m_recvToggle = new ToggleSwitch(this);
-    m_recvToggle->setToolTip(QStringLiteral("打开后本机才会出现在其它设备的列表里；关闭面板不影响"));
+    m_recvToggle->setToolTip(
+        QStringLiteral("打开后本机才会出现在其它设备的列表里；关闭面板不影响"));
     m_recvToggle->setChecked(LanShareService::instance()->receiveEnabled());
-    connect(m_recvToggle, &QAbstractButton::toggled, this, [](bool on) {
-        LanShareService::instance()->setReceiveEnabled(on);
-    });
+    connect(m_recvToggle, &QAbstractButton::toggled, this,
+            [](bool on) { LanShareService::instance()->setReceiveEnabled(on); });
     m_recvLabel = new QLabel(QStringLiteral("允许接收"), this);
     QFont recvFont = m_recvLabel->font();
     recvFont.setWeight(QFont::Medium);
@@ -196,10 +192,12 @@ LanTransferDialog::LanTransferDialog(QWidget *parent)
     m_devices->setUniformItemSizes(true);
     m_devices->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_devices->setItemDelegate(new DeviceDelegate(m_devices));
-    connect(m_devices, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *) {
-        emit currentImageRequested(); // MainWindow 回填当前图（没有则清空）
-        sendToCurrentDevice();        // 双击设备 = 发送当前正在看的这张
-    });
+    connect(m_devices, &QListWidget::itemDoubleClicked, this,
+            [this](QListWidgetItem *)
+            {
+                emit currentImageRequested(); // MainWindow 回填当前图（没有则清空）
+                sendToCurrentDevice();        // 双击设备 = 发送当前正在看的这张
+            });
     leftCol->addWidget(m_devices, 1);
     auto *manual = new QPushButton(QStringLiteral("手动添加 IP…"), this);
     connect(manual, &QPushButton::clicked, this, &LanTransferDialog::addManualIp);
@@ -316,13 +314,15 @@ LanTransferDialog::LanTransferDialog(QWidget *parent)
     progRoot->addLayout(barRow);
     progRoot->addLayout(footRow);
     progRoot->addStretch(1);
-    connect(cancelBtn, &QPushButton::clicked, this, [this]() {
-        if (m_receiving && !m_token.isEmpty())
-            LanShareService::instance()->cancelReceive(m_token);
-        else
-            LanShareService::instance()->rawSender()->cancel();
-        showIdleCard();
-    });
+    connect(cancelBtn, &QPushButton::clicked, this,
+            [this]()
+            {
+                if (m_receiving && !m_token.isEmpty())
+                    LanShareService::instance()->cancelReceive(m_token);
+                else
+                    LanShareService::instance()->rawSender()->cancel();
+                showIdleCard();
+            });
     m_stack->addWidget(progCard);
 
     m_stack->setCurrentIndex(0);
@@ -337,7 +337,7 @@ LanTransferDialog::LanTransferDialog(QWidget *parent)
     m_sendAll = new QPushButton(QStringLiteral("发送全部图片"), this);
     m_sendFiles = new QPushButton(QStringLiteral("发送文件…"), this);
     m_sendCurrent->setProperty("accent", true);
-    for (QPushButton *b : { m_sendCurrent, m_sendAll, m_sendFiles })
+    for (QPushButton *b : {m_sendCurrent, m_sendAll, m_sendFiles})
         b->setCursor(Qt::PointingHandCursor);
     m_sendAll->setEnabled(false); // 只有 >1 张时才有意义（由 setOpenImageCount 决定）
     auto *bottomHint = new QLabel(QStringLiteral("双击设备 = 发送当前图片"), this);
@@ -350,51 +350,61 @@ LanTransferDialog::LanTransferDialog(QWidget *parent)
     bottom->addWidget(bottomHint);
     root->addLayout(bottom);
 
-    connect(m_sendCurrent, &QPushButton::clicked, this, [this]() {
-        emit currentImageRequested(); // MainWindow 同步回填 m_pending
-        sendToCurrentDevice();
-    });
-    connect(m_sendAll, &QPushButton::clicked, this, [this]() {
-        emit openImagesRequested(); // MainWindow 同步回填全部打开的图片
-        sendToCurrentDevice();
-    });
-    connect(m_sendFiles, &QPushButton::clicked, this, [this]() {
-        const QStringList files = QFileDialog::getOpenFileNames(
-                this, QStringLiteral("选择要发送的文件"),
-                QString(), QStringLiteral("所有文件 (*.*)"));
-        if (files.isEmpty())
-            return;
-        setPendingFiles(files);
-        sendToCurrentDevice();
-    });
+    connect(m_sendCurrent, &QPushButton::clicked, this,
+            [this]()
+            {
+                emit currentImageRequested(); // MainWindow 同步回填 m_pending
+                sendToCurrentDevice();
+            });
+    connect(m_sendAll, &QPushButton::clicked, this,
+            [this]()
+            {
+                emit openImagesRequested(); // MainWindow 同步回填全部打开的图片
+                sendToCurrentDevice();
+            });
+    connect(m_sendFiles, &QPushButton::clicked, this,
+            [this]()
+            {
+                const QStringList files =
+                    QFileDialog::getOpenFileNames(this, QStringLiteral("选择要发送的文件"),
+                                                  QString(), QStringLiteral("所有文件 (*.*)"));
+                if (files.isEmpty())
+                    return;
+                setPendingFiles(files);
+                sendToCurrentDevice();
+            });
 
     // 请求倒计时
     m_countdown = new QTimer(this);
     m_countdown->setInterval(100);
     m_left = 0;
-    connect(m_countdown, &QTimer::timeout, this, [this]() {
-        m_left -= m_countdown->interval();
-        if (m_left <= 0) {
-            m_countdown->stop();
-            rejectRequest(); // 与右下角提示条同语义：超时 = 默认拒绝
-            return;
-        }
-        m_reqCountdown->setText(QStringLiteral("%1 秒后自动拒绝").arg(
-                int((m_left + 999) / 1000)));
-    });
+    connect(m_countdown, &QTimer::timeout, this,
+            [this]()
+            {
+                m_left -= m_countdown->interval();
+                if (m_left <= 0)
+                {
+                    m_countdown->stop();
+                    rejectRequest(); // 与右下角提示条同语义：超时 = 默认拒绝
+                    return;
+                }
+                m_reqCountdown->setText(
+                    QStringLiteral("%1 秒后自动拒绝").arg(int((m_left + 999) / 1000)));
+            });
 
     // 服务信号
     auto *svc = LanShareService::instance();
-    connect(svc, &LanShareService::devicesChanged, this,
-            &LanTransferDialog::refreshDevices);
+    connect(svc, &LanShareService::devicesChanged, this, &LanTransferDialog::refreshDevices);
     connect(svc, &LanShareService::receiveProgress, this,
-            [this](const QString &, int index, qint64 rec, qint64 total) {
+            [this](const QString &, int index, qint64 rec, qint64 total)
+            {
                 if (m_stack->currentIndex() != 2 || !m_receiving)
                     return;
                 updateProgressUi(rec, total);
                 // 速度按单文件算：rec 是当前文件的字节数，时钟必须同文件对齐，
                 // 否则跨文件累计会把 MB/s 算成几十 KB/s（实测踩坑）
-                if (index != m_speedFileIndex) {
+                if (index != m_speedFileIndex)
+                {
                     m_speedFileIndex = index;
                     m_speedClock.restart();
                 }
@@ -402,23 +412,25 @@ LanTransferDialog::LanTransferDialog(QWidget *parent)
                     m_speedClock.start();
                 const qint64 el = m_speedClock.elapsed();
                 if (el > 400)
-                    m_progressSpeed->setText(
-                            humanSize(el > 1000 ? rec * 1000 / el : 0) + QStringLiteral("/s"));
+                    m_progressSpeed->setText(humanSize(el > 1000 ? rec * 1000 / el : 0) +
+                                             QStringLiteral("/s"));
                 m_progressBytes->setText(
-                        QStringLiteral("已收 %1 / %2").arg(humanSize(rec), humanSize(total)));
+                    QStringLiteral("已收 %1 / %2").arg(humanSize(rec), humanSize(total)));
                 m_progressText->setText(QStringLiteral("正在接收 %1 / %2 · %3")
-                                                .arg(index + 1)
-                                                .arg(m_reqCount)
-                                                .arg(shortName(m_reqFileName)));
+                                            .arg(index + 1)
+                                            .arg(m_reqCount)
+                                            .arg(shortName(m_reqFileName)));
             });
     connect(svc, &LanShareService::sendProgress, this,
-            [this](qint64 sent, qint64 total) {
+            [this](qint64 sent, qint64 total)
+            {
                 if (m_stack->currentIndex() != 2 || m_receiving)
                     return;
                 updateProgressUi(sent, total);
             });
     connect(svc, &LanShareService::sendFileStarted, this,
-            [this](int index, int count, const QString &name) {
+            [this](int index, int count, const QString &name)
+            {
                 if (m_receiving)
                     return;
                 m_reqCount = count;
@@ -426,50 +438,55 @@ LanTransferDialog::LanTransferDialog(QWidget *parent)
                 m_speedFileIndex = index;
                 m_speedClock.restart();
                 m_progressText->setText(QStringLiteral("正在发送 %1 / %2 · %3")
-                                                .arg(index + 1)
-                                                .arg(count)
-                                                .arg(shortName(name)));
+                                            .arg(index + 1)
+                                            .arg(count)
+                                            .arg(shortName(name)));
                 m_progressSpeed->setText(QString());
                 m_progressBytes->setText(QString());
             });
     // 接收完成/失败：进度卡片给结果定格，几秒后回到空态
     connect(svc, &LanShareService::receiveFinished, this,
-            [this](const QString &token, int count, const QString &error,
-                   const QStringList &saved) {
+            [this](const QString &token, int count, const QString &error, const QStringList &saved)
+            {
                 // 拒绝走 reject() 也会发 finished(0, "")，没有东西可展示
-                if (!m_receiving || token != m_token
-                    || (error.isEmpty() && count == 0 && saved.isEmpty()))
+                if (!m_receiving || token != m_token ||
+                    (error.isEmpty() && count == 0 && saved.isEmpty()))
                     return;
                 m_token.clear();
                 m_receiving = false;
                 m_speedClock.invalidate();
                 updateProgressUi(1, 1); // 满格定格
                 m_progressText->setText(error.isEmpty()
-                                                ? QStringLiteral("接收完成，共 %1 张图片").arg(count)
-                                                : QStringLiteral("接收失败：%1").arg(error));
+                                            ? QStringLiteral("接收完成，共 %1 张图片").arg(count)
+                                            : QStringLiteral("接收失败：%1").arg(error));
                 m_progressSpeed->setText(QString());
                 m_progressBytes->setText(QString());
-                QTimer::singleShot(4000, this, [this]() {
-                    if (!m_receiving && m_token.isEmpty())
-                        showIdleCard();
-                });
+                QTimer::singleShot(4000, this,
+                                   [this]()
+                                   {
+                                       if (!m_receiving && m_token.isEmpty())
+                                           showIdleCard();
+                                   });
             });
     // 发送完成/失败：同样在卡片上给结果（此前只有状态栏提示，容易看不到）
     connect(svc, &LanShareService::sendFinished, this,
-            [this](int count, const QString &error) {
+            [this](int count, const QString &error)
+            {
                 if (m_receiving)
                     return;
                 m_speedClock.invalidate();
                 updateProgressUi(1, 1);
                 m_progressText->setText(error.isEmpty()
-                                                ? QStringLiteral("发送完成，共 %1 个文件").arg(count)
-                                                : QStringLiteral("发送失败：%1").arg(error));
+                                            ? QStringLiteral("发送完成，共 %1 个文件").arg(count)
+                                            : QStringLiteral("发送失败：%1").arg(error));
                 m_progressSpeed->setText(QString());
                 m_progressBytes->setText(QString());
-                QTimer::singleShot(4000, this, [this]() {
-                    if (!m_receiving && m_token.isEmpty())
-                        showIdleCard();
-                });
+                QTimer::singleShot(4000, this,
+                                   [this]()
+                                   {
+                                       if (!m_receiving && m_token.isEmpty())
+                                           showIdleCard();
+                                   });
             });
     m_speedClock.invalidate();
 
@@ -481,9 +498,11 @@ LanTransferDialog::LanTransferDialog(QWidget *parent)
 void LanTransferDialog::closeEvent(QCloseEvent *event)
 {
     // 正在传输时确认中断；纯浏览状态直接关
-    if (m_stack->currentIndex() == 2) {
+    if (m_stack->currentIndex() == 2)
+    {
         if (!msgbox::confirm(this, QStringLiteral("局域网传图"),
-                             QStringLiteral("正在传输，关闭面板将中断本次传输。确定吗？"))) {
+                             QStringLiteral("正在传输，关闭面板将中断本次传输。确定吗？")))
+        {
             event->ignore();
             return;
         }
@@ -498,12 +517,15 @@ void LanTransferDialog::closeEvent(QCloseEvent *event)
 
 bool LanTransferDialog::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == m_saveChip) {
-        if (event->type() == QEvent::MouseButtonRelease) {
+    if (watched == m_saveChip)
+    {
+        if (event->type() == QEvent::MouseButtonRelease)
+        {
             pickSaveDir();
             return true;
         }
-        if (event->type() == QEvent::Enter || event->type() == QEvent::Leave) {
+        if (event->type() == QEvent::Enter || event->type() == QEvent::Leave)
+        {
             const bool on = event->type() == QEvent::Enter;
             m_saveChip->setProperty("hover", on);
             m_saveChip->style()->unpolish(m_saveChip);
@@ -511,7 +533,8 @@ bool LanTransferDialog::eventFilter(QObject *watched, QEvent *event)
         }
     }
     // 点「允许接收」四个字等同点开关本身
-    if (watched == m_recvLabel && event->type() == QEvent::MouseButtonRelease) {
+    if (watched == m_recvLabel && event->type() == QEvent::MouseButtonRelease)
+    {
         m_recvToggle->toggle();
         return true;
     }
@@ -520,37 +543,37 @@ bool LanTransferDialog::eventFilter(QObject *watched, QEvent *event)
 
 void LanTransferDialog::refreshDevices()
 {
-    const QVector<LanDiscovery::Device> devs =
-            LanShareService::instance()->devices();
+    const QVector<LanDiscovery::Device> devs = LanShareService::instance()->devices();
     // 记住当前选中项：心跳每 2 秒重建列表，不保留选择会被强行拉回第一行
     const QString keep = m_devices->currentItem()
-            ? m_devices->currentItem()->data(Qt::UserRole).toString()
-            : QString();
+                             ? m_devices->currentItem()->data(Qt::UserRole).toString()
+                             : QString();
     m_devices->clear();
     // 两行式：名称在上、IP 在下（由 DeviceDelegate 自绘，行高 46）
-    const auto addDevice = [this](const LanDiscovery::Device &d, bool manual) {
+    const auto addDevice = [this](const LanDiscovery::Device &d, bool manual)
+    {
         auto *it = new QListWidgetItem(m_devices);
         it->setSizeHint(QSize(0, 46));
         it->setData(Qt::UserRole, d.host);
         it->setData(Qt::UserRole + 1, d.port);
         it->setData(Qt::UserRole + 2, manual ? QStringLiteral("手动添加") : d.name);
         it->setData(Qt::UserRole + 3, d.host);
-        it->setToolTip(manual
-                               ? QStringLiteral("手动添加的设备（已探测连通）\n%1 : %2")
-                                         .arg(d.host)
-                                         .arg(d.port)
-                               : QStringLiteral("%1\n%2 : %3").arg(d.name, d.host)
-                                         .arg(d.port));
+        it->setToolTip(
+            manual ? QStringLiteral("手动添加的设备（已探测连通）\n%1 : %2").arg(d.host).arg(d.port)
+                   : QStringLiteral("%1\n%2 : %3").arg(d.name, d.host).arg(d.port));
     };
     for (const LanDiscovery::Device &d : devs)
         addDevice(d, false);
     for (const LanDiscovery::Device &d : m_manual)
         addDevice(d, true);
     m_deviceCount->setText(QStringLiteral("附近设备 (%1)").arg(m_devices->count()));
-    if (m_devices->count() > 0) {
+    if (m_devices->count() > 0)
+    {
         int row = 0;
-        for (int i = 0; i < m_devices->count(); ++i) {
-            if (m_devices->item(i)->data(Qt::UserRole).toString() == keep) {
+        for (int i = 0; i < m_devices->count(); ++i)
+        {
+            if (m_devices->item(i)->data(Qt::UserRole).toString() == keep)
+            {
                 row = i;
                 break;
             }
@@ -563,25 +586,28 @@ void LanTransferDialog::refreshDevices()
 void LanTransferDialog::addManualIp()
 {
     bool ok = false;
-    const QString ip = QInputDialog::getText(
-            this, QStringLiteral("手动添加设备"),
-            QStringLiteral("输入对方 IPv4 地址："), QLineEdit::Normal, QString(), &ok)
-                               .trimmed();
+    const QString ip = QInputDialog::getText(this, QStringLiteral("手动添加设备"),
+                                             QStringLiteral("输入对方 IPv4 地址："),
+                                             QLineEdit::Normal, QString(), &ok)
+                           .trimmed();
     if (!ok || ip.isEmpty())
         return;
 
     // 可达性探测：对方 TCP 端口范围 49501~49510 逐个试（约 2 秒）
     int found = 0;
-    for (int p = 49501; p <= 49510 && !found; ++p) {
+    for (int p = 49501; p <= 49510 && !found; ++p)
+    {
         QTcpSocket probe;
         probe.connectToHost(QHostAddress(ip), quint16(p));
         if (probe.waitForConnected(300))
             found = p;
     }
-    if (!found) {
+    if (!found)
+    {
         msgbox::warning(this, QStringLiteral("手动添加设备"),
                         QStringLiteral("没有连通 %1（对方可能没有开启 ImgLooking，\n"
-                                       "或没打开「允许接收」，或防火墙拦截了端口）。").arg(ip));
+                                       "或没打开「允许接收」，或防火墙拦截了端口）。")
+                            .arg(ip));
         return;
     }
     LanDiscovery::Device d;
@@ -598,12 +624,13 @@ void LanTransferDialog::addManualIp()
 void LanTransferDialog::sendToCurrentDevice()
 {
     auto *it = m_devices->currentItem();
-    if (!it) {
-        emit notice(QStringLiteral("附近没有设备：请让对方打开面板并打开「允许接收」"),
-                    6000);
+    if (!it)
+    {
+        emit notice(QStringLiteral("附近没有设备：请让对方打开面板并打开「允许接收」"), 6000);
         return;
     }
-    if (m_pending.isEmpty()) {
+    if (m_pending.isEmpty())
+    {
         emit notice(QStringLiteral("没有要发送的文件，请先点「发送当前图片」或「发送文件…」"),
                     6000);
         return;
@@ -614,13 +641,12 @@ void LanTransferDialog::sendToCurrentDevice()
     LanShareService::instance()->sendTo(dev, m_pending);
     m_receiving = false;
     m_token.clear();
-    showProgressCard(QStringLiteral("正在连接 %1 …").arg(dev.host),
-                     m_pendingTotal);
+    showProgressCard(QStringLiteral("正在连接 %1 …").arg(dev.host), m_pendingTotal);
 }
 
 void LanTransferDialog::showRequest(const QString &token, const QString &peer,
-                                    const QVector<lanshare::IncomingFile> &files,
-                                    qint64 total, qint64 remainingMs)
+                                    const QVector<lanshare::IncomingFile> &files, qint64 total,
+                                    qint64 remainingMs)
 {
     m_token = token;
     m_receiving = true;
@@ -629,34 +655,33 @@ void LanTransferDialog::showRequest(const QString &token, const QString &peer,
     QStringList shown;
     // 卡片高度有限，最多列 3 个文件，其余折成一行
     for (int i = 0; i < files.size() && i < 3; ++i)
-        shown << QStringLiteral("%1 · %2").arg(files.at(i).name,
-                                               humanSize(files.at(i).size));
+        shown << QStringLiteral("%1 · %2").arg(files.at(i).name, humanSize(files.at(i).size));
     if (files.size() > 3)
         shown << QStringLiteral("… 等共 %1 个文件").arg(files.size());
     // 全是常见图片就叫「张图片」，混了别的格式就叫「个文件」，别把 exe 说成图片
     static const QStringList kPicExt = {
-        QStringLiteral("jpg"),  QStringLiteral("jpeg"), QStringLiteral("png"),
-        QStringLiteral("bmp"),  QStringLiteral("gif"),  QStringLiteral("webp"),
-        QStringLiteral("tif"),  QStringLiteral("tiff"), QStringLiteral("svg"),
-        QStringLiteral("ico"),  QStringLiteral("heic"), QStringLiteral("avif"),
+        QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("png"),
+        QStringLiteral("bmp"), QStringLiteral("gif"),  QStringLiteral("webp"),
+        QStringLiteral("tif"), QStringLiteral("tiff"), QStringLiteral("svg"),
+        QStringLiteral("ico"), QStringLiteral("heic"), QStringLiteral("avif"),
     };
     bool allPics = !files.isEmpty();
-    for (const lanshare::IncomingFile &f : files) {
-        if (!kPicExt.contains(QFileInfo(f.name).suffix().toLower())) {
+    for (const lanshare::IncomingFile &f : files)
+    {
+        if (!kPicExt.contains(QFileInfo(f.name).suffix().toLower()))
+        {
             allPics = false;
             break;
         }
     }
     m_reqTitle->setText(QStringLiteral("来自 %1 的请求").arg(peer));
     m_reqSummary->setText(QStringLiteral("%1 %2 · 共 %3")
-                                  .arg(files.size())
-                                  .arg(allPics ? QStringLiteral("张图片")
-                                               : QStringLiteral("个文件"))
-                                  .arg(humanSize(total)));
+                              .arg(files.size())
+                              .arg(allPics ? QStringLiteral("张图片") : QStringLiteral("个文件"))
+                              .arg(humanSize(total)));
     m_reqFiles->setText(shown.join(QLatin1Char('\n')));
     m_left = remainingMs >= 0 ? remainingMs : kRequestCountdownMs;
-    m_reqCountdown->setText(QStringLiteral("%1 秒后自动拒绝").arg(
-            int((m_left + 999) / 1000)));
+    m_reqCountdown->setText(QStringLiteral("%1 秒后自动拒绝").arg(int((m_left + 999) / 1000)));
     m_countdown->start();
     updateProgressUi(0, total);
     m_stack->setCurrentIndex(1);
@@ -669,7 +694,8 @@ void LanTransferDialog::showRequestPending(const QString &token, const QString &
 {
     QVector<lanshare::IncomingFile> files;
     const qint64 each = names.isEmpty() ? 0 : total / qint64(names.size());
-    for (const QString &n : names) {
+    for (const QString &n : names)
+    {
         lanshare::IncomingFile f;
         f.name = n;
         f.size = each;
@@ -678,9 +704,8 @@ void LanTransferDialog::showRequestPending(const QString &token, const QString &
     showRequest(token, peer, files, total, remainingMs);
 }
 
-void LanTransferDialog::showReceiveProgress(const QString &token,
-                                            const QString &peer, int fileCount,
-                                            qint64 total)
+void LanTransferDialog::showReceiveProgress(const QString &token, const QString &peer,
+                                            int fileCount, qint64 total)
 {
     // 提示条「接收」直达：跳过请求卡片，直接进入接收进度
     m_token = token;
@@ -712,8 +737,8 @@ void LanTransferDialog::rejectRequest()
 void LanTransferDialog::pickSaveDir()
 {
     auto *svc = LanShareService::instance();
-    const QString dir = QFileDialog::getExistingDirectory(
-            this, QStringLiteral("选择接收保存位置"), svc->saveDir());
+    const QString dir =
+        QFileDialog::getExistingDirectory(this, QStringLiteral("选择接收保存位置"), svc->saveDir());
     if (dir.isEmpty())
         return;
     svc->setSaveDir(dir);
@@ -727,8 +752,8 @@ void LanTransferDialog::setSaveDirLabel(const QString &dir)
     if (name.isEmpty())
         name = QDir::toNativeSeparators(dir);
     m_saveDirLabel->setText(QStringLiteral("保存到 %1").arg(name));
-    m_saveChip->setToolTip(QStringLiteral("接收的文件保存到：\n%1\n点击可修改")
-                                   .arg(QDir::toNativeSeparators(dir)));
+    m_saveChip->setToolTip(
+        QStringLiteral("接收的文件保存到：\n%1\n点击可修改").arg(QDir::toNativeSeparators(dir)));
 }
 
 void LanTransferDialog::setPendingFiles(const QStringList &paths)
@@ -744,9 +769,9 @@ void LanTransferDialog::setOpenImageCount(int count)
     m_openImageCount = count;
     m_sendAll->setText(QStringLiteral("发送全部图片 (%1)").arg(count));
     m_sendAll->setEnabled(count > 1);
-    m_sendAll->setToolTip(count > 1
-                                  ? QStringLiteral("把主窗口当前打开的全部 %1 张图片一起发送").arg(count)
-                                  : QStringLiteral("当前只打开了一张图片"));
+    m_sendAll->setToolTip(
+        count > 1 ? QStringLiteral("把主窗口当前打开的全部 %1 张图片一起发送").arg(count)
+                  : QStringLiteral("当前只打开了一张图片"));
 }
 
 void LanTransferDialog::updateSelfLabel()
@@ -754,11 +779,9 @@ void LanTransferDialog::updateSelfLabel()
     auto *svc = LanShareService::instance();
     const QVector<LanDiscovery::Device> devs = svc->devices();
     // 有对端时按「同网段」取本机地址，比默认路由出口更贴近实际通信路径
-    const QString ip = devs.isEmpty()
-            ? LanShareService::localAddress()
-            : LanShareService::localAddressForPeer(devs.first().host);
-    m_selfLabel->setText(QStringLiteral("本机  %1 · %2")
-                                 .arg(LanShareService::selfName(), ip));
+    const QString ip = devs.isEmpty() ? LanShareService::localAddress()
+                                      : LanShareService::localAddressForPeer(devs.first().host);
+    m_selfLabel->setText(QStringLiteral("本机  %1 · %2").arg(LanShareService::selfName(), ip));
 }
 
 void LanTransferDialog::updateProgressUi(qint64 done, qint64 total)
@@ -766,8 +789,7 @@ void LanTransferDialog::updateProgressUi(qint64 done, qint64 total)
     const qint64 maxV = qMax<qint64>(total, 1);
     m_progressBar->setMaximum(int(maxV));
     m_progressBar->setValue(int(qBound<qint64>(0, done, maxV)));
-    m_progressPercent->setText(
-            QStringLiteral("%1%").arg(int(done * 100 / maxV)));
+    m_progressPercent->setText(QStringLiteral("%1%").arg(int(done * 100 / maxV)));
 }
 
 void LanTransferDialog::showProgressCard(const QString &text, qint64 total)

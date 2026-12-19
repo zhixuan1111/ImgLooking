@@ -42,12 +42,10 @@ quint64 ImageLoader::request(const QString &path, const YuvSpec &spec, bool hasS
     const quint64 id = ++m_seq;
     LoadWorker *worker = m_worker;
     // 先投递「最新请求号」，再投递任务：队列保序，旧任务到时会自行放弃
-    QMetaObject::invokeMethod(worker, [worker, id]() { worker->setLatest(id); },
-                              Qt::QueuedConnection);
-    QMetaObject::invokeMethod(worker,
-                              [worker, id, path, spec, hasSpec]() {
-                                  worker->load(id, path, spec, hasSpec);
-                              },
-                              Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        worker, [worker, id]() { worker->setLatest(id); }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        worker, [worker, id, path, spec, hasSpec]() { worker->load(id, path, spec, hasSpec); },
+        Qt::QueuedConnection);
     return id;
 }

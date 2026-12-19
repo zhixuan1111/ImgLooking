@@ -22,7 +22,8 @@
 #include <QVBoxLayout>
 #include <QWheelEvent>
 
-namespace {
+namespace
+{
 constexpr int kMargin = 16;
 constexpr int kTextMin = 72;
 // 标题 / 状态 / 按钮行等除正文之外的固定开销（量过实际界面，留一点余量）
@@ -34,21 +35,20 @@ QString elide(const QLabel *label, const QString &text, int width)
 }
 } // namespace
 
-namespace aicard {
+namespace aicard
+{
 
 int preferredWidth()
 {
     QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
-    return qBound(kWidthMin,
-                  st.value(QStringLiteral("aiCard/width"), kWidthDefault).toInt(),
+    return qBound(kWidthMin, st.value(QStringLiteral("aiCard/width"), kWidthDefault).toInt(),
                   kWidthMax);
 }
 
 int preferredHeightPct()
 {
     QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
-    return qBound(kHeightMin,
-                  st.value(QStringLiteral("aiCard/heightPct"), kHeightDefault).toInt(),
+    return qBound(kHeightMin, st.value(QStringLiteral("aiCard/heightPct"), kHeightDefault).toInt(),
                   kHeightMax);
 }
 
@@ -61,10 +61,8 @@ void setPreferredSize(int width, int heightPct)
 
 } // namespace aicard
 
-
 AiResultCard::AiResultCard(ai::Session *session, QWidget *parent)
-    : QFrame(parent)
-    , m_session(session)
+    : QFrame(parent), m_session(session)
 {
     setObjectName(QStringLiteral("aiResultCard"));
     setFrameShape(QFrame::NoFrame);
@@ -139,7 +137,8 @@ AiResultCard::AiResultCard(ai::Session *session, QWidget *parent)
     actions->setContentsMargins(0, 0, 0, 0);
     actions->setSpacing(6);
 
-    const auto makeBtn = [this](const QString &text, const QString &tip) {
+    const auto makeBtn = [this](const QString &text, const QString &tip)
+    {
         auto *b = new QPushButton(text, this);
         b->setObjectName(QStringLiteral("aiCardBtn"));
         b->setFocusPolicy(Qt::NoFocus);
@@ -152,7 +151,8 @@ AiResultCard::AiResultCard(ai::Session *session, QWidget *parent)
     m_translate = makeBtn(QStringLiteral("翻译"), QStringLiteral("把原文翻译成目标语言"));
     m_retry = makeBtn(QStringLiteral("重试"), QStringLiteral("重新识别（可用工作台里的修正说明）"));
     m_cancel = makeBtn(QStringLiteral("取消"), QStringLiteral("中止这次请求，保留已有结果"));
-    m_expand = makeBtn(QStringLiteral("展开"), QStringLiteral("在右侧工作台里查看原文 / 译文与修正重试"));
+    m_expand =
+        makeBtn(QStringLiteral("展开"), QStringLiteral("在右侧工作台里查看原文 / 译文与修正重试"));
 
     actions->addWidget(m_copySrc);
     actions->addWidget(m_copyTrans);
@@ -168,22 +168,24 @@ AiResultCard::AiResultCard(ai::Session *session, QWidget *parent)
     connect(m_tick, &QTimer::timeout, this, &AiResultCard::updateStatusOnly);
 
     connect(m_close, &QToolButton::clicked, this, &AiResultCard::dismiss);
-    connect(m_copySrc, &QPushButton::clicked, this, [this]() {
-        if (!m_session->sourceText().isEmpty())
-            QApplication::clipboard()->setText(m_session->sourceText());
-        m_status->setText(QStringLiteral("原文已复制"));
-    });
-    connect(m_copyTrans, &QPushButton::clicked, this, [this]() {
-        if (!m_session->translatedText().isEmpty())
-            QApplication::clipboard()->setText(m_session->translatedText());
-        m_status->setText(QStringLiteral("译文已复制"));
-    });
+    connect(m_copySrc, &QPushButton::clicked, this,
+            [this]()
+            {
+                if (!m_session->sourceText().isEmpty())
+                    QApplication::clipboard()->setText(m_session->sourceText());
+                m_status->setText(QStringLiteral("原文已复制"));
+            });
+    connect(m_copyTrans, &QPushButton::clicked, this,
+            [this]()
+            {
+                if (!m_session->translatedText().isEmpty())
+                    QApplication::clipboard()->setText(m_session->translatedText());
+                m_status->setText(QStringLiteral("译文已复制"));
+            });
     connect(m_translate, &QPushButton::clicked, this, [this]() { m_session->runTranslate(); });
     connect(m_retry, &QPushButton::clicked, this, [this]() { m_session->retryOcr(QString()); });
     connect(m_cancel, &QPushButton::clicked, this, [this]() { m_session->cancel(); });
-    connect(m_expand, &QPushButton::clicked, this, [this]() {
-        emit expandRequested();
-    });
+    connect(m_expand, &QPushButton::clicked, this, [this]() { emit expandRequested(); });
     connect(m_session, &ai::Session::changed, this, &AiResultCard::refresh);
 
     m_head->installEventFilter(this);
@@ -219,26 +221,33 @@ void AiResultCard::dismiss()
 
 bool AiResultCard::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == m_head) {
-        switch (event->type()) {
-        case QEvent::MouseButtonPress: {
+    if (watched == m_head)
+    {
+        switch (event->type())
+        {
+        case QEvent::MouseButtonPress:
+        {
             auto *me = static_cast<QMouseEvent *>(event);
-            if (me->button() == Qt::LeftButton) {
+            if (me->button() == Qt::LeftButton)
+            {
                 beginDrag(me->globalPos());
                 return true;
             }
             break;
         }
-        case QEvent::MouseMove: {
+        case QEvent::MouseMove:
+        {
             auto *me = static_cast<QMouseEvent *>(event);
-            if (m_dragging && (me->buttons() & Qt::LeftButton)) {
+            if (m_dragging && (me->buttons() & Qt::LeftButton))
+            {
                 dragTo(me->globalPos());
                 return true;
             }
             break;
         }
         case QEvent::MouseButtonRelease:
-            if (m_dragging) {
+            if (m_dragging)
+            {
                 m_dragging = false;
                 m_userMoved = true;
                 // 拖动期间跳过的尺寸重算在这里补一次（位置保持不动）
@@ -250,7 +259,8 @@ bool AiResultCard::eventFilter(QObject *watched, QEvent *event)
             break;
         }
     }
-    if (watched == parentWidget() && event->type() == QEvent::Resize) {
+    if (watched == parentWidget() && event->type() == QEvent::Resize)
+    {
         if (!m_dragging && isVisible())
             relayout();
         raise();
@@ -288,7 +298,8 @@ void AiResultCard::wheelEvent(QWheelEvent *event)
     // 卡片是画布的子控件：滚轮在这里没人管就会冒泡到 Canvas，
     // 那里的滚轮语义是「缩放图片」—— 结果看长文时整张图跟着放大缩小。
     // 所以滚轮只服务正文区，滚到头也在这里吃掉，不再往上冒。
-    if (m_text) {
+    if (m_text)
+    {
         QCoreApplication::sendEvent(m_text, event);
         if (event->isAccepted())
             return;
@@ -314,13 +325,14 @@ void AiResultCard::relayout()
     setFixedWidth(w);
 
     // 高度上限 = 画布高度的百分比（设置项）；正文拿走扣掉标题 / 状态 / 按钮后的余量
-    const int maxH = qMax(kChromeHeight + kTextMin,
-                          int(p->height() * aicard::preferredHeightPct() / 100.0));
+    const int maxH =
+        qMax(kChromeHeight + kTextMin, int(p->height() * aicard::preferredHeightPct() / 100.0));
     const int textMax = qMax(kTextMin, maxH - kChromeHeight);
 
     // 正文的自然高度：短文本贴内容，长文本吃到上限（其余内部滚动）
     int textNatural = kTextMin;
-    if (!m_bodyCache.isEmpty()) {
+    if (!m_bodyCache.isEmpty())
+    {
         const int docH = int(m_text->document()->size().height()) + 12;
         textNatural = qBound(kTextMin, docH, textMax);
     }
@@ -341,9 +353,12 @@ void AiResultCard::relayout()
     m_text->setFixedHeight(textH);
     resize(w, h);
 
-    if (!m_userMoved) {
+    if (!m_userMoved)
+    {
         move(qMax(0, p->width() - w - kMargin), qMax(0, p->height() - h - kMargin));
-    } else {
+    }
+    else
+    {
         m_title->setText(elide(m_title, m_fullTitle, width() - 80));
         QPoint pos = this->pos();
         pos.setX(qBound(0, pos.x(), qMax(0, p->width() - w)));
@@ -357,19 +372,19 @@ void AiResultCard::refresh()
     const bool busy = m_session->busy();
     const bool belongs = m_session->belongsToCurrent();
 
-    m_fullTitle = m_session->resultTitle().isEmpty() ? m_session->currentTitle()
-                                                     : m_session->resultTitle();
+    m_fullTitle =
+        m_session->resultTitle().isEmpty() ? m_session->currentTitle() : m_session->resultTitle();
     if (m_fullTitle.isEmpty())
         m_fullTitle = QStringLiteral("AI 结果");
     m_title->setText(elide(m_title, m_fullTitle, width() - 80));
     m_title->setToolTip(m_fullTitle);
 
-    if (!belongs) {
-        const QString owner = m_session->resultTitle().isEmpty()
-                ? QStringLiteral("另一张图")
-                : m_session->resultTitle();
+    if (!belongs)
+    {
+        const QString owner = m_session->resultTitle().isEmpty() ? QStringLiteral("另一张图")
+                                                                 : m_session->resultTitle();
         m_badge->setText(
-                QStringLiteral("此结果属于 %1，当前已是另一张图 · 翻译 / 重试已停用").arg(owner));
+            QStringLiteral("此结果属于 %1，当前已是另一张图 · 翻译 / 重试已停用").arg(owner));
     }
     m_badge->setVisible(!belongs);
 
@@ -381,17 +396,16 @@ void AiResultCard::refresh()
         body = m_session->translatedText();
     else if (!m_session->sourceText().isEmpty())
         body = m_session->sourceText();
-    if (body != m_bodyCache) {
+    if (body != m_bodyCache)
+    {
         m_bodyCache = body;
         m_text->setPlainText(body);
-        m_text->verticalScrollBar()->setValue(
-                m_text->verticalScrollBar()->minimum());
+        m_text->verticalScrollBar()->setValue(m_text->verticalScrollBar()->minimum());
     }
 
-    m_status->setProperty("aiState",
-                          m_session->state() == ai::Session::State::Failed
-                                  ? QStringLiteral("error")
-                                  : QStringLiteral("normal"));
+    m_status->setProperty("aiState", m_session->state() == ai::Session::State::Failed
+                                         ? QStringLiteral("error")
+                                         : QStringLiteral("normal"));
     m_status->style()->unpolish(m_status);
     m_status->style()->polish(m_status);
 
@@ -411,23 +425,31 @@ void AiResultCard::updateStatusOnly()
 {
     const qint64 ms = m_session->elapsedMs();
     QString text;
-    if (m_session->busy()) {
+    if (m_session->busy())
+    {
         text = QStringLiteral("%1中… %2s · 可取消")
-                       .arg(m_session->jobLabel())
-                       .arg(ms / 1000.0, 0, 'f', 1);
-    } else if (m_session->state() == ai::Session::State::Failed) {
+                   .arg(m_session->jobLabel())
+                   .arg(ms / 1000.0, 0, 'f', 1);
+    }
+    else if (m_session->state() == ai::Session::State::Failed)
+    {
         text = m_session->error();
-    } else if (m_session->hasTranslation()) {
+    }
+    else if (m_session->hasTranslation())
+    {
         // 正文只剩译文，语言信息挪到状态行
         const QString lang = m_session->translatedLang();
-        text = lang.isEmpty()
-                ? QStringLiteral("识别 + 翻译完成 · %1s").arg(ms / 1000.0, 0, 'f', 1)
-                : QStringLiteral("识别 + 翻译完成（%1）· %2s")
-                          .arg(lang)
-                          .arg(ms / 1000.0, 0, 'f', 1);
-    } else if (m_session->hasSource()) {
+        text = lang.isEmpty() ? QStringLiteral("识别 + 翻译完成 · %1s").arg(ms / 1000.0, 0, 'f', 1)
+                              : QStringLiteral("识别 + 翻译完成（%1）· %2s")
+                                    .arg(lang)
+                                    .arg(ms / 1000.0, 0, 'f', 1);
+    }
+    else if (m_session->hasSource())
+    {
         text = QStringLiteral("识别完成 · %1s").arg(ms / 1000.0, 0, 'f', 1);
-    } else {
+    }
+    else
+    {
         text = QStringLiteral("还没有结果");
     }
     if (m_session->state() == ai::Session::State::Failed)

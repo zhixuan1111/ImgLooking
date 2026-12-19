@@ -39,7 +39,8 @@
 
 using namespace urlshare;
 
-namespace {
+namespace
+{
 
 constexpr int kGenDelayMs = 140;
 
@@ -59,12 +60,18 @@ void repolish(QWidget *w)
 
 QString statusToneName(int tone)
 {
-    switch (tone) {
-    case 1: return QStringLiteral("ok");
-    case 2: return QStringLiteral("warn");
-    case 3: return QStringLiteral("danger");
-    case 4: return QStringLiteral("accent");
-    default: return QString();
+    switch (tone)
+    {
+    case 1:
+        return QStringLiteral("ok");
+    case 2:
+        return QStringLiteral("warn");
+    case 3:
+        return QStringLiteral("danger");
+    case 4:
+        return QStringLiteral("accent");
+    default:
+        return QString();
     }
 }
 
@@ -92,14 +99,17 @@ QPixmap roundedThumb(const QImage &img, int logical)
     clip.addRoundedRect(r, 6, 6);
     p.setClipPath(clip);
     p.fillRect(r, theme::panelAlt());
-    if (!img.isNull()) {
+    if (!img.isNull())
+    {
         const QImage scaled = img.scaled(int(logical * dpr), int(logical * dpr),
                                          Qt::KeepAspectRatio, Qt::SmoothTransformation);
         const QSizeF sz(scaled.width() / dpr, scaled.height() / dpr);
-        p.drawImage(QRectF((logical - sz.width()) / 2.0, (logical - sz.height()) / 2.0,
-                           sz.width(), sz.height()),
+        p.drawImage(QRectF((logical - sz.width()) / 2.0, (logical - sz.height()) / 2.0, sz.width(),
+                           sz.height()),
                     scaled);
-    } else {
+    }
+    else
+    {
         const QPixmap ic = icons::pixmap(QStringLiteral("imageurl"), 22, theme::textFaint());
         p.drawPixmap(int((logical - 22) / 2.0), int((logical - 22) / 2.0), ic);
     }
@@ -111,7 +121,9 @@ QPixmap roundedThumb(const QImage &img, int logical)
 class ElidedLabel : public QLabel
 {
 public:
-    explicit ElidedLabel(QWidget *parent = nullptr) : QLabel(parent) {}
+    explicit ElidedLabel(QWidget *parent = nullptr) : QLabel(parent)
+    {
+    }
 
     void setFullText(const QString &text)
     {
@@ -136,14 +148,14 @@ protected:
 private:
     void updateElide()
     {
-        if (m_full.isEmpty()) {
+        if (m_full.isEmpty())
+        {
             QLabel::setText(QString());
             return;
         }
         const int avail = qMax(0, width());
-        QLabel::setText(avail > 0
-                                ? fontMetrics().elidedText(m_full, Qt::ElideMiddle, avail)
-                                : m_full);
+        QLabel::setText(avail > 0 ? fontMetrics().elidedText(m_full, Qt::ElideMiddle, avail)
+                                  : m_full);
     }
     QString m_full;
 };
@@ -167,9 +179,11 @@ public:
     QSize sizeHint() const override
     {
         int h = 0;
-        if (QWidget *w = widget()) {
+        if (QWidget *w = widget())
+        {
             QLayout *lay = w->layout();
-            if (lay && lay->hasHeightForWidth()) {
+            if (lay && lay->hasHeightForWidth())
+            {
                 // 换行标签的高度取决于宽度：按列表区实际宽度算真实内容高度，
                 // 布局空间不足时以它为参考下限，避免出现不该有的滚动条
                 const int ww = qMax(80, width() - 2);
@@ -181,7 +195,10 @@ public:
         }
         return QSize(200, qMax(minimumHeight(), h));
     }
-    QSize minimumSizeHint() const override { return QSize(120, minimumHeight()); }
+    QSize minimumSizeHint() const override
+    {
+        return QSize(120, minimumHeight());
+    }
 
 protected:
     void resizeEvent(QResizeEvent *e) override
@@ -205,9 +222,7 @@ class UrlRowWidget : public QFrame
 {
 public:
     UrlRowWidget(const QString &key, UrlPanel *panel, bool last, QWidget *parent = nullptr)
-        : QFrame(parent)
-        , m_key(key)
-        , m_panel(panel)
+        : QFrame(parent), m_key(key), m_panel(panel)
     {
         setObjectName(QStringLiteral("urlRow"));
         setProperty("selected", false);
@@ -335,11 +350,15 @@ public:
                 [this](const QPoint &pos) { m_panel->onMore(m_key, mapToGlobal(pos)); });
     }
 
-    bool noRemindChecked() const { return m_noRemind->isChecked(); }
+    bool noRemindChecked() const
+    {
+        return m_noRemind->isChecked();
+    }
 
     void apply(const UrlPanel::RowInfo &info)
     {
-        if (property("selected").toBool() != info.selected) {
+        if (property("selected").toBool() != info.selected)
+        {
             setProperty("selected", info.selected);
             repolish(this);
         }
@@ -353,7 +372,8 @@ public:
 
         m_badge->setVisible(!info.badge.isEmpty());
         m_badge->setText(info.badge);
-        if (m_badge->property("accent").toBool() != info.badgeAccent) {
+        if (m_badge->property("accent").toBool() != info.badgeAccent)
+        {
             m_badge->setProperty("accent", info.badgeAccent);
             repolish(m_badge);
         }
@@ -371,10 +391,14 @@ public:
         m_aux->setText(info.aux);
 
         m_bar->setVisible(info.progressVisible);
-        if (info.progressVisible) {
-            if (info.progressIndeterminate) {
+        if (info.progressVisible)
+        {
+            if (info.progressIndeterminate)
+            {
                 m_bar->setRange(0, 0);
-            } else {
+            }
+            else
+            {
                 m_bar->setRange(0, 100);
                 m_bar->setValue(qBound(0, info.progress, 100));
             }
@@ -383,14 +407,16 @@ public:
         m_primary->setVisible(!info.primary.isEmpty());
         m_primary->setText(info.primary);
         m_primary->setEnabled(info.primaryEnabled);
-        if (m_primary->property("accent").toBool() != info.primaryAccent) {
+        if (m_primary->property("accent").toBool() != info.primaryAccent)
+        {
             m_primary->setProperty("accent", info.primaryAccent);
             repolish(m_primary);
         }
         m_primary->setToolTip(info.primaryTip);
 
         m_confirm->setVisible(info.showConfirm);
-        if (info.showConfirm) {
+        if (info.showConfirm)
+        {
             m_confirmText->setText(info.confirmText);
             m_cA->setVisible(!info.confirmA.isEmpty());
             m_cA->setText(info.confirmA);
@@ -407,11 +433,15 @@ public:
     }
 
 protected:
-    bool hasHeightForWidth() const override { return true; }
+    bool hasHeightForWidth() const override
+    {
+        return true;
+    }
     int heightForWidth(int w) const override
     {
         const int avail = qMax(120, w);
-        if (QLayout *lay = layout()) {
+        if (QLayout *lay = layout())
+        {
             const int h = lay->heightForWidth(avail);
             if (h > 0)
                 return h;
@@ -432,9 +462,11 @@ protected:
 
     bool eventFilter(QObject *watched, QEvent *event) override
     {
-        if (m_mouseOpen && event->type() == QEvent::MouseButtonRelease) {
+        if (m_mouseOpen && event->type() == QEvent::MouseButtonRelease)
+        {
             auto *me = static_cast<QMouseEvent *>(event);
-            if (me->button() == Qt::LeftButton) {
+            if (me->button() == Qt::LeftButton)
+            {
                 m_panel->onOpenRow(m_key);
                 return true;
             }
@@ -473,25 +505,29 @@ private:
 // UrlPanel
 // ---------------------------------------------------------------------------
 
-UrlPanel::UrlPanel(QWidget *parent)
-    : QWidget(parent)
+UrlPanel::UrlPanel(QWidget *parent) : QWidget(parent)
 {
     setObjectName(QStringLiteral("urlPanel"));
     buildUi();
 
     auto &svc = ShareService::instance();
     connect(&svc, &ShareService::recordsChanged, this, &UrlPanel::onRecordsChanged);
-    connect(&svc, &ShareService::serverStateChanged, this, [this]() {
-        updateServiceStatus();
-        rebuildRows();
-    });
-    if (theme::Notifier *n = theme::notifier()) {
-        connect(n, &theme::Notifier::changed, this, [this]() {
-            updateServiceStatus();
-            updateDetail();
-            for (const QString &k : m_rowOrder)
-                applyRowInfo(k);
-        });
+    connect(&svc, &ShareService::serverStateChanged, this,
+            [this]()
+            {
+                updateServiceStatus();
+                rebuildRows();
+            });
+    if (theme::Notifier *n = theme::notifier())
+    {
+        connect(n, &theme::Notifier::changed, this,
+                [this]()
+                {
+                    updateServiceStatus();
+                    updateDetail();
+                    for (const QString &k : m_rowOrder)
+                        applyRowInfo(k);
+                });
     }
     updateServiceStatus();
     rebuildRows();
@@ -501,8 +537,10 @@ UrlPanel::UrlPanel(QWidget *parent)
 UrlPanel::~UrlPanel()
 {
     // 本面板不拥有服务里的记录；只清理自己的临时对象
-    for (RemoteItem *r : m_remotes) {
-        if (r->loader) {
+    for (RemoteItem *r : m_remotes)
+    {
+        if (r->loader)
+        {
             r->loader->disconnect(this);
             r->loader->cancel();
             r->loader->deleteLater();
@@ -510,8 +548,10 @@ UrlPanel::~UrlPanel()
         delete r;
     }
     m_remotes.clear();
-    for (Job *j : m_jobs) {
-        if (j->timer) {
+    for (Job *j : m_jobs)
+    {
+        if (j->timer)
+        {
             j->timer->stop();
             j->timer->deleteLater();
         }
@@ -613,8 +653,8 @@ void UrlPanel::buildUi()
     emptyTitle->setObjectName(QStringLiteral("urlEmptyTitle"));
     emptyTitle->setAlignment(Qt::AlignCenter);
     ev->addWidget(emptyTitle);
-    auto *emptyHint = new QLabel(QStringLiteral("在软件中打开一张图片，或在上方粘贴图片 URL 加载"),
-                                 m_emptyState);
+    auto *emptyHint =
+        new QLabel(QStringLiteral("在软件中打开一张图片，或在上方粘贴图片 URL 加载"), m_emptyState);
     emptyHint->setProperty("role", QStringLiteral("hint"));
     emptyHint->setAlignment(Qt::AlignCenter);
     emptyHint->setWordWrap(true);
@@ -694,17 +734,20 @@ void UrlPanel::buildUi()
     connect(m_detailCopy, &QPushButton::clicked, this, &UrlPanel::onDetailCopy);
     connect(m_detailRevoke, &QPushButton::clicked, this, &UrlPanel::onDetailRevoke);
     connect(m_detailRegen, &QPushButton::clicked, this, &UrlPanel::onDetailRegen);
-    connect(m_detail, &QWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
-        if (!m_selectedKey.isEmpty())
-            onMore(m_selectedKey, m_detail->mapToGlobal(pos));
-    });
+    connect(m_detail, &QWidget::customContextMenuRequested, this,
+            [this](const QPoint &pos)
+            {
+                if (!m_selectedKey.isEmpty())
+                    onMore(m_selectedKey, m_detail->mapToGlobal(pos));
+            });
 }
 
 void UrlPanel::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
     // 面板真正显示出来才启动本机分享服务，避免一开软件就监听端口 / 弹防火墙
-    if (!m_activated) {
+    if (!m_activated)
+    {
         m_activated = true;
         ShareService::instance().reloadConfig();
         ShareService::instance().ensureServerStarted();
@@ -722,7 +765,8 @@ void UrlPanel::activate(bool focusInput)
     updateServiceStatus();
     rebuildRows();
     updateDetail();
-    if (focusInput) {
+    if (focusInput)
+    {
         m_input->setFocus(Qt::OtherFocusReason);
         m_input->selectAll();
     }
@@ -755,7 +799,8 @@ QString UrlPanel::currentKey() const
 {
     if (m_currentPath.isEmpty())
         return QString();
-    for (RemoteItem *r : m_remotes) {
+    for (RemoteItem *r : m_remotes)
+    {
         if (r->load == 1 && r->tempPath == m_currentPath)
             return remoteKey(r);
     }
@@ -764,7 +809,8 @@ QString UrlPanel::currentKey() const
 
 UrlPanel::RemoteItem *UrlPanel::remoteByKey(const QString &key) const
 {
-    for (RemoteItem *r : m_remotes) {
+    for (RemoteItem *r : m_remotes)
+    {
         if (remoteKey(r) == key)
             return r;
     }
@@ -773,7 +819,8 @@ UrlPanel::RemoteItem *UrlPanel::remoteByKey(const QString &key) const
 
 UrlPanel::RemoteItem *UrlPanel::remoteByTempPath(const QString &path) const
 {
-    for (RemoteItem *r : m_remotes) {
+    for (RemoteItem *r : m_remotes)
+    {
         if (r->load == 1 && r->tempPath == path)
             return r;
     }
@@ -782,7 +829,8 @@ UrlPanel::RemoteItem *UrlPanel::remoteByTempPath(const QString &path) const
 
 UrlPanel::RemoteItem *UrlPanel::remoteByUrl(const QString &normalized) const
 {
-    for (RemoteItem *r : m_remotes) {
+    for (RemoteItem *r : m_remotes)
+    {
         if (r->normalized == normalized)
             return r;
     }
@@ -791,7 +839,8 @@ UrlPanel::RemoteItem *UrlPanel::remoteByUrl(const QString &normalized) const
 
 UrlPanel::RemoteItem *UrlPanel::remoteByToken(quint64 token) const
 {
-    for (RemoteItem *r : m_remotes) {
+    for (RemoteItem *r : m_remotes)
+    {
         if (r->token == token)
             return r;
     }
@@ -801,7 +850,8 @@ UrlPanel::RemoteItem *UrlPanel::remoteByToken(quint64 token) const
 ShareRecord *UrlPanel::primaryRecord(const QString &key, qint64 now) const
 {
     const QVector<ShareRecord *> recs = ShareService::instance().recordsForSource(key);
-    for (ShareRecord *r : recs) {
+    for (ShareRecord *r : recs)
+    {
         if (ShareService::isActive(r, now))
             return r;
     }
@@ -819,18 +869,21 @@ void UrlPanel::pruneOrphans()
     auto &svc = ShareService::instance();
     const QString ck = currentKey();
     const QStringList fkeys = m_failures.keys();
-    for (const QString &k : fkeys) {
-        const bool exists = (k == ck) || remoteByKey(k) || !svc.recordsForSource(k).isEmpty()
-                || m_jobs.contains(k);
-        if (!exists) {
+    for (const QString &k : fkeys)
+    {
+        const bool exists =
+            (k == ck) || remoteByKey(k) || !svc.recordsForSource(k).isEmpty() || m_jobs.contains(k);
+        if (!exists)
+        {
             delete m_failures.take(k);
             m_gpsDecision.remove(k);
         }
     }
     const QStringList ckeys = m_confirms.keys();
-    for (const QString &k : ckeys) {
-        const bool exists = (k == ck) || remoteByKey(k) || !svc.recordsForSource(k).isEmpty()
-                || m_jobs.contains(k) || m_failures.contains(k);
+    for (const QString &k : ckeys)
+    {
+        const bool exists = (k == ck) || remoteByKey(k) || !svc.recordsForSource(k).isEmpty() ||
+                            m_jobs.contains(k) || m_failures.contains(k);
         if (!exists)
             clearConfirm(k);
     }
@@ -838,8 +891,10 @@ void UrlPanel::pruneOrphans()
 
 void UrlPanel::validateRemotes()
 {
-    for (RemoteItem *r : m_remotes) {
-        if (r->load == 1 && (r->tempPath.isEmpty() || !QFileInfo::exists(r->tempPath))) {
+    for (RemoteItem *r : m_remotes)
+    {
+        if (r->load == 1 && (r->tempPath.isEmpty() || !QFileInfo::exists(r->tempPath)))
+        {
             r->load = 2;
             r->error = QStringLiteral("临时图片已被移除，请重新加载");
             r->errorCategory = QStringLiteral("decode");
@@ -857,13 +912,15 @@ QStringList UrlPanel::computeRowKeys()
     const QString ck = currentKey();
     if (!ck.isEmpty())
         keys << ck;
-    for (RemoteItem *r : m_remotes) {
+    for (RemoteItem *r : m_remotes)
+    {
         const QString k = remoteKey(r);
         if (!keys.contains(k))
             keys << k;
     }
     auto &svc = ShareService::instance();
-    for (ShareRecord *rec : svc.records()) {
+    for (ShareRecord *rec : svc.records())
+    {
         if (!keys.contains(rec->sourceKey))
             keys << rec->sourceKey;
     }
@@ -886,12 +943,14 @@ QStringList UrlPanel::rowKeys() const
     const QString ck = currentKey();
     if (!ck.isEmpty())
         keys << ck;
-    for (RemoteItem *r : m_remotes) {
+    for (RemoteItem *r : m_remotes)
+    {
         const QString k = remoteKey(r);
         if (!keys.contains(k))
             keys << k;
     }
-    for (ShareRecord *rec : ShareService::instance().records()) {
+    for (ShareRecord *rec : ShareService::instance().records())
+    {
         if (!keys.contains(rec->sourceKey))
             keys << rec->sourceKey;
     }
@@ -903,38 +962,46 @@ QStringList UrlPanel::rowKeys() const
 
 QString UrlPanel::sessionLabel(const RemoteItem *r) const
 {
-    return QStringLiteral("链接图片 · %1").arg(r->name.isEmpty() ? QStringLiteral("图片") : r->name);
+    return QStringLiteral("链接图片 · %1")
+        .arg(r->name.isEmpty() ? QStringLiteral("图片") : r->name);
 }
 
 bool UrlPanel::resolveSource(const QString &key, QByteArray *bytes, QString *name, QImage *thumb,
                              int *width, int *height, QString *sourcePath, QString *sourceUrl,
                              QString *error) const
 {
-    auto readFile = [&](const QString &path, QString *why) -> bool {
-        if (path.isEmpty() || !QFileInfo::exists(path)) {
+    auto readFile = [&](const QString &path, QString *why) -> bool
+    {
+        if (path.isEmpty() || !QFileInfo::exists(path))
+        {
             *why = QStringLiteral("找不到原图文件，无法生成");
             return false;
         }
         QFile f(path);
-        if (!f.open(QIODevice::ReadOnly)) {
+        if (!f.open(QIODevice::ReadOnly))
+        {
             *why = QStringLiteral("无法读取原图文件，请检查文件权限");
             return false;
         }
         *bytes = f.readAll();
-        if (bytes->isEmpty()) {
+        if (bytes->isEmpty())
+        {
             *why = QStringLiteral("原图文件是空的，无法生成");
             return false;
         }
         return true;
     };
 
-    if (RemoteItem *rm = remoteByKey(key)) {
-        if (rm->load != 1) {
+    if (RemoteItem *rm = remoteByKey(key))
+    {
+        if (rm->load != 1)
+        {
             *error = QStringLiteral("图片还未加载完成，请稍候再试");
             return false;
         }
         QString why;
-        if (!readFile(rm->tempPath, &why)) {
+        if (!readFile(rm->tempPath, &why))
+        {
             *error = QStringLiteral("原图已不在本地，请重新加载该链接");
             return false;
         }
@@ -946,9 +1013,11 @@ bool UrlPanel::resolveSource(const QString &key, QByteArray *bytes, QString *nam
         *sourceUrl = rm->url;
         return true;
     }
-    if (key == currentKey() && !m_currentPath.isEmpty()) {
+    if (key == currentKey() && !m_currentPath.isEmpty())
+    {
         QString why;
-        if (!readFile(m_currentPath, &why)) {
+        if (!readFile(m_currentPath, &why))
+        {
             *error = why;
             return false;
         }
@@ -962,18 +1031,22 @@ bool UrlPanel::resolveSource(const QString &key, QByteArray *bytes, QString *nam
     }
     // 历史 / 非当前记录：优先用最近一条还带原图路径的记录
     ShareRecord *src = nullptr;
-    for (ShareRecord *r : ShareService::instance().recordsForSource(key)) {
-        if (!r->sourcePath.isEmpty() && QFileInfo::exists(r->sourcePath)) {
+    for (ShareRecord *r : ShareService::instance().recordsForSource(key))
+    {
+        if (!r->sourcePath.isEmpty() && QFileInfo::exists(r->sourcePath))
+        {
             src = r;
             break;
         }
     }
-    if (!src) {
+    if (!src)
+    {
         *error = QStringLiteral("找不到原图，请重新打开图片后再生成");
         return false;
     }
     QString why;
-    if (!readFile(src->sourcePath, &why)) {
+    if (!readFile(src->sourcePath, &why))
+    {
         *error = why;
         return false;
     }
@@ -1013,8 +1086,10 @@ UrlPanel::RowInfo UrlPanel::makeRowInfo(const QString &key) const
     RemoteItem *rm = remoteByKey(key);
     const QVector<ShareRecord *> recs = svc.recordsForSource(key);
     ShareRecord *rec = nullptr;
-    for (ShareRecord *r : recs) {
-        if (ShareService::isActive(r, now)) {
+    for (ShareRecord *r : recs)
+    {
+        if (ShareService::isActive(r, now))
+        {
             rec = r;
             break;
         }
@@ -1028,49 +1103,68 @@ UrlPanel::RowInfo UrlPanel::makeRowInfo(const QString &key) const
     // —— 名称 / 缩略图 / 第二行 meta / 徽标 ——
     QString baseMeta;
     qint64 knownBytes = 0;
-    if (rm) {
+    if (rm)
+    {
         info.name = rm->name.isEmpty() ? QStringLiteral("链接图片") : rm->name;
         info.thumb = rm->thumb;
         const QString host = QUrl(rm->url).host();
-        if (rm->load == 1) {
+        if (rm->load == 1)
+        {
             if (isCurrent)
-                baseMeta = QStringLiteral("%1×%2 · %3").arg(rm->width).arg(rm->height)
-                                   .arg(urlshare::humanBytes(rm->bytes));
+                baseMeta = QStringLiteral("%1×%2 · %3")
+                               .arg(rm->width)
+                               .arg(rm->height)
+                               .arg(urlshare::humanBytes(rm->bytes));
             else
                 baseMeta = QStringLiteral("来自链接 · %1×%2").arg(rm->width).arg(rm->height);
             knownBytes = rm->bytes;
             info.mouseOpen = !isCurrent;
-        } else {
-            baseMeta = QStringLiteral("来自 %1")
-                               .arg(host.isEmpty() ? QStringLiteral("链接") : host);
         }
-        if (isCurrent) {
+        else
+        {
+            baseMeta =
+                QStringLiteral("来自 %1").arg(host.isEmpty() ? QStringLiteral("链接") : host);
+        }
+        if (isCurrent)
+        {
             info.badge = QStringLiteral("当前");
             info.badgeAccent = true;
         }
-    } else if (isCurrent) {
+    }
+    else if (isCurrent)
+    {
         info.name = m_currentName.isEmpty() ? QFileInfo(m_currentPath).fileName() : m_currentName;
         info.thumb = m_currentThumb;
         info.badge = QStringLiteral("当前");
         info.badgeAccent = true;
-        if (m_currentW > 0) {
-            baseMeta = QStringLiteral("%1×%2 · %3").arg(m_currentW).arg(m_currentH)
-                               .arg(urlshare::humanBytes(m_currentBytes));
+        if (m_currentW > 0)
+        {
+            baseMeta = QStringLiteral("%1×%2 · %3")
+                           .arg(m_currentW)
+                           .arg(m_currentH)
+                           .arg(urlshare::humanBytes(m_currentBytes));
         }
         knownBytes = m_currentBytes;
-    } else if (rec) {
+    }
+    else if (rec)
+    {
         info.name = rec->name;
         info.thumb = rec->thumb;
         info.badge = QStringLiteral("历史");
-        baseMeta = QStringLiteral("%1×%2 · %3").arg(rec->width).arg(rec->height)
-                           .arg(urlshare::humanBytes(rec->sizeBytes));
+        baseMeta = QStringLiteral("%1×%2 · %3")
+                       .arg(rec->width)
+                       .arg(rec->height)
+                       .arg(urlshare::humanBytes(rec->sizeBytes));
         knownBytes = rec->sizeBytes;
-    } else {
+    }
+    else
+    {
         info.name = QStringLiteral("图片");
     }
     info.meta = baseMeta;
 
-    auto attachConfirm = [&](RowInfo &i) {
+    auto attachConfirm = [&](RowInfo &i)
+    {
         const Confirm *cf = m_confirms.value(key, nullptr);
         if (!cf)
             return;
@@ -1085,21 +1179,22 @@ UrlPanel::RowInfo UrlPanel::makeRowInfo(const QString &key) const
         if (UrlRowWidget *w = m_rows.value(key, nullptr))
             i.noRemindChecked = w->noRemindChecked();
     };
-    auto finish = [&](RowInfo &i) {
+    auto finish = [&](RowInfo &i)
+    {
         attachConfirm(i);
         return i;
     };
 
     // —— 远程加载状态优先 ——
-    if (rm && rm->load == 0) {
+    if (rm && rm->load == 0)
+    {
         info.statusTone = 4;
         info.progressVisible = true;
         info.progressIndeterminate = rm->progress < 0;
         info.progress = qMax(0, rm->progress);
         if (rm->total > 0)
             info.status = QStringLiteral("已下载 %1 / %2")
-                                  .arg(urlshare::humanBytes(rm->got),
-                                       urlshare::humanBytes(rm->total));
+                              .arg(urlshare::humanBytes(rm->got), urlshare::humanBytes(rm->total));
         else if (rm->got > 0)
             info.status = QStringLiteral("已下载 %1").arg(urlshare::humanBytes(rm->got));
         else
@@ -1107,11 +1202,13 @@ UrlPanel::RowInfo UrlPanel::makeRowInfo(const QString &key) const
         info.primary = QStringLiteral("取消");
         return finish(info);
     }
-    if (rm && rm->load == 2) {
+    if (rm && rm->load == 2)
+    {
         info.status = rm->error;
         info.statusTone = 3;
-        if (!rm->errorCategory.isEmpty() && rm->errorCategory != QStringLiteral("decode")
-            && rm->errorCategory != QStringLiteral("toolarge")) {
+        if (!rm->errorCategory.isEmpty() && rm->errorCategory != QStringLiteral("decode") &&
+            rm->errorCategory != QStringLiteral("toolarge"))
+        {
             info.aux = QStringLiteral("在浏览器中打开");
             info.auxAction = 2;
         }
@@ -1121,12 +1218,14 @@ UrlPanel::RowInfo UrlPanel::makeRowInfo(const QString &key) const
 
     const bool serverBad = !svc.serverRunning() && !svc.serverError().isEmpty();
     const bool overLimit = knownBytes > qint64(st.maxSizeMb) * 1024 * 1024;
-    auto copyLabel = [&]() {
+    auto copyLabel = [&]()
+    {
         return (m_copiedKey == key && now < m_copiedUntil) ? QStringLiteral("已复制")
-                                                            : QStringLiteral("复制");
+                                                           : QStringLiteral("复制");
     };
 
-    if (job) {
+    if (job)
+    {
         info.statusTone = 4;
         info.progressVisible = true;
         info.progressIndeterminate = true;
@@ -1140,10 +1239,12 @@ UrlPanel::RowInfo UrlPanel::makeRowInfo(const QString &key) const
         return finish(info);
     }
 
-    if (fail && !recActive) {
+    if (fail && !recActive)
+    {
         info.status = fail->message;
         info.statusTone = 3;
-        if (fail->needsSettings) {
+        if (fail->needsSettings)
+        {
             info.aux = QStringLiteral("去设置");
             info.auxAction = 1;
         }
@@ -1151,44 +1252,58 @@ UrlPanel::RowInfo UrlPanel::makeRowInfo(const QString &key) const
         return finish(info);
     }
 
-    if (rec) {
-        if (rec->revoked) {
+    if (rec)
+    {
+        if (rec->revoked)
+        {
             info.status = QStringLiteral("已撤销 · 链接已失效");
             info.statusTone = 0;
             info.primary = QStringLiteral("重新生成");
-        } else if (now >= rec->expiresAt) {
+        }
+        else if (now >= rec->expiresAt)
+        {
             info.status = QStringLiteral("已过期 · %1 失效").arg(fmtExpiry(rec->expiresAt));
             info.statusTone = 0;
             info.primary = QStringLiteral("重新生成");
-        } else {
+        }
+        else
+        {
             const qint64 remain = rec->expiresAt - now;
             const bool soon = remain < 5 * 60 * 1000;
             info.status = QStringLiteral("● 有效 · 剩 %1").arg(remainingShort(remain));
             info.statusTone = soon ? 2 : 1;
             info.primary = copyLabel();
             info.primaryAccent = true;
-            if (fail) {
+            if (fail)
+            {
                 info.status = QStringLiteral("重新生成失败：%1（旧链接仍有效）").arg(fail->message);
                 info.statusTone = 3;
-                if (fail->needsSettings) {
+                if (fail->needsSettings)
+                {
                     info.aux = QStringLiteral("去设置");
                     info.auxAction = 1;
                 }
             }
         }
-    } else {
+    }
+    else
+    {
         info.primary = QStringLiteral("生成链接");
     }
 
-    if (!job && info.primary != QStringLiteral("复制") && info.primary != QStringLiteral("已复制")) {
-        if (overLimit) {
+    if (!job && info.primary != QStringLiteral("复制") && info.primary != QStringLiteral("已复制"))
+    {
+        if (overLimit)
+        {
             info.primaryEnabled = false;
             info.status = QStringLiteral("超出 %1 MB 上限，无法生成").arg(st.maxSizeMb);
             info.statusTone = 2;
             info.aux = QStringLiteral("去设置");
             info.auxAction = 1;
             info.primaryTip = QStringLiteral("可在 设置 → 图片 URL 中调整单张大小上限");
-        } else if (serverBad) {
+        }
+        else if (serverBad)
+        {
             info.primaryEnabled = false;
             info.status = QStringLiteral("分享服务不可用，请先在设置中处理");
             info.statusTone = 3;
@@ -1202,7 +1317,8 @@ UrlPanel::RowInfo UrlPanel::makeRowInfo(const QString &key) const
 
 void UrlPanel::applyRowInfo(const QString &key)
 {
-    if (UrlRowWidget *w = m_rows.value(key, nullptr)) {
+    if (UrlRowWidget *w = m_rows.value(key, nullptr))
+    {
         w->apply(makeRowInfo(key));
         updateListGeometry();
     }
@@ -1219,20 +1335,24 @@ void UrlPanel::updateListGeometry()
 void UrlPanel::rebuildRows()
 {
     const QStringList keys = computeRowKeys();
-    if (keys != m_rowOrder) {
+    if (keys != m_rowOrder)
+    {
         const auto old = m_rows;
         m_rows.clear();
         m_rowOrder.clear();
         // 先移除布局项，再延迟销毁旧行控件
-        while (QLayoutItem *it = m_listLayout->takeAt(0)) {
-            if (QWidget *w = it->widget()) {
+        while (QLayoutItem *it = m_listLayout->takeAt(0))
+        {
+            if (QWidget *w = it->widget())
+            {
                 w->hide();
                 w->deleteLater();
             }
             delete it;
         }
         Q_UNUSED(old)
-        for (int i = 0; i < keys.size(); ++i) {
+        for (int i = 0; i < keys.size(); ++i)
+        {
             const QString &k = keys.at(i);
             auto *w = new UrlRowWidget(k, this, i == keys.size() - 1, m_listHost);
             w->setProperty("first", i == 0);
@@ -1261,7 +1381,8 @@ void UrlPanel::selectRow(const QString &key)
 {
     if (key.isEmpty())
         return;
-    if (m_selectedKey == key) {
+    if (m_selectedKey == key)
+    {
         updateDetail();
         return;
     }
@@ -1289,13 +1410,16 @@ void UrlPanel::updateDetail()
     const qint64 now = svc.nowMs();
     const QString key = m_selectedKey;
     ShareRecord *rec = nullptr;
-    for (ShareRecord *r : svc.recordsForSource(key)) {
-        if (ShareService::isActive(r, now)) {
+    for (ShareRecord *r : svc.recordsForSource(key))
+    {
+        if (ShareService::isActive(r, now))
+        {
             rec = r;
             break;
         }
     }
-    if (!rec) {
+    if (!rec)
+    {
         const QVector<ShareRecord *> recs = svc.recordsForSource(key);
         if (!recs.isEmpty())
             rec = recs.first();
@@ -1311,17 +1435,17 @@ void UrlPanel::updateDetail()
     m_detailCopy->setVisible(active);
     m_detailRevoke->setVisible(active);
     m_detailRegen->setVisible(true);
-    if (active) {
+    if (active)
+    {
         m_detailUrl->setText(rec->url);
         m_detailUrl->setCursorPosition(0);
-        m_detailCopy->setIcon(icons::pixmap(copied ? QStringLiteral("check")
-                                                   : QStringLiteral("copy"),
-                                            14, copied ? theme::success() : theme::accent()));
-        m_detailCopy->setToolTip(copied ? QStringLiteral("已复制")
-                                        : QStringLiteral("复制链接"));
-        QString meta = QStringLiteral("有效期至 %1 · 剩 %2")
-                               .arg(fmtExpiry(rec->expiresAt),
-                                    urlshare::remainingText(rec->expiresAt - now));
+        m_detailCopy->setIcon(
+            icons::pixmap(copied ? QStringLiteral("check") : QStringLiteral("copy"), 14,
+                          copied ? theme::success() : theme::accent()));
+        m_detailCopy->setToolTip(copied ? QStringLiteral("已复制") : QStringLiteral("复制链接"));
+        QString meta =
+            QStringLiteral("有效期至 %1 · 剩 %2")
+                .arg(fmtExpiry(rec->expiresAt), urlshare::remainingText(rec->expiresAt - now));
         int extra = 0;
         for (ShareRecord *r : svc.recordsForSource(key))
             if (r != rec && ShareService::isActive(r, now))
@@ -1335,17 +1459,22 @@ void UrlPanel::updateDetail()
         m_detailMeta->setText(meta);
         m_detailRegen->setText(QStringLiteral("重新生成…"));
         m_detailRegen->setToolTip(QStringLiteral("重新上传原图，按设置处理旧链接"));
-    } else {
+    }
+    else
+    {
         m_detailCopy->setVisible(false);
         m_detailRevoke->setVisible(false);
-        if (rec->revoked) {
+        if (rec->revoked)
+        {
             m_detailUrl->setText(QStringLiteral("链接已撤销，无法恢复"));
             m_detailMeta->setText(
-                    QStringLiteral("已撤销的链接永久作废，拿到旧链接的人会看到「链接已失效」。"));
-        } else {
+                QStringLiteral("已撤销的链接永久作废，拿到旧链接的人会看到「链接已失效」。"));
+        }
+        else
+        {
             m_detailUrl->setText(QStringLiteral("链接已于 %1 过期").arg(fmtExpiry(rec->expiresAt)));
             m_detailMeta->setText(
-                    QStringLiteral("过期链接永久作废，拿到旧链接的人会看到「链接已过期」。"));
+                QStringLiteral("过期链接永久作废，拿到旧链接的人会看到「链接已过期」。"));
         }
         m_detailRegen->setText(QStringLiteral("重新生成"));
         m_detailRegen->setToolTip(QStringLiteral("重新上传原图，生成一条全新的链接"));
@@ -1356,26 +1485,31 @@ void UrlPanel::updateDetail()
 void UrlPanel::updateServiceStatus()
 {
     auto &svc = ShareService::instance();
-    if (svc.serverRunning()) {
+    if (svc.serverRunning())
+    {
         m_serviceStatus->setText(QStringLiteral("● 分享服务运行中"));
         m_serviceStatus->setToolTip(
-                QStringLiteral("本机分享地址：%1\n"
-                               "拿到链接的人无需登录即可查看；到期或撤销后立即失效。\n"
-                               "仅在 ImgLooking 运行期间有效，对方需要能访问这台电脑"
-                               "（同一局域网，或已做端口映射）。")
-                        .arg(svc.baseUrl()));
+            QStringLiteral("本机分享地址：%1\n"
+                           "拿到链接的人无需登录即可查看；到期或撤销后立即失效。\n"
+                           "仅在 ImgLooking 运行期间有效，对方需要能访问这台电脑"
+                           "（同一局域网，或已做端口映射）。")
+                .arg(svc.baseUrl()));
         m_serviceStatus->setProperty("tone", QStringLiteral("ok"));
         m_settingsBtn->setText(QStringLiteral("设置"));
         m_settingsBtn->setProperty("tone", QString());
         m_settingsBtn->setToolTip(QStringLiteral("打开设置 → 图片 URL"));
-    } else if (!svc.serverError().isEmpty()) {
+    }
+    else if (!svc.serverError().isEmpty())
+    {
         m_serviceStatus->setText(QStringLiteral("● 分享服务不可用"));
         m_serviceStatus->setToolTip(svc.serverError());
         m_serviceStatus->setProperty("tone", QStringLiteral("bad"));
         m_settingsBtn->setText(QStringLiteral("去处理"));
         m_settingsBtn->setProperty("tone", QStringLiteral("danger"));
         m_settingsBtn->setToolTip(QStringLiteral("打开设置 → 图片 URL 处理分享服务"));
-    } else {
+    }
+    else
+    {
         m_serviceStatus->setText(QStringLiteral("○ 分享服务未启动"));
         m_serviceStatus->setToolTip(QStringLiteral("打开本面板或生成链接时会自动启动本机分享服务"));
         m_serviceStatus->setProperty("tone", QStringLiteral("idle"));
@@ -1391,14 +1525,15 @@ void UrlPanel::setInputHint(const QString &text, int tone)
 {
     const bool show = !text.isEmpty();
     m_inputHint->setVisible(show);
-    if (!show) {
+    if (!show)
+    {
         m_inputHint->clear();
         return;
     }
     m_inputHint->setText(text);
-    m_inputHint->setProperty("tone", tone == 3 ? QStringLiteral("error")
-                                  : tone == 1 ? QStringLiteral("ok")
-                                              : QString());
+    m_inputHint->setProperty("tone", tone == 3   ? QStringLiteral("error")
+                                     : tone == 1 ? QStringLiteral("ok")
+                                                 : QString());
     repolish(m_inputHint);
 }
 
@@ -1409,33 +1544,39 @@ void UrlPanel::setInputHint(const QString &text, int tone)
 void UrlPanel::onInputChanged(const QString &text)
 {
     const urlshare::UrlCheckResult r = urlshare::checkUrlInput(text);
-    auto setInvalid = [&](bool invalid) {
+    auto setInvalid = [&](bool invalid)
+    {
         if (m_input->property("invalid").toBool() == invalid)
             return;
         m_input->setProperty("invalid", invalid);
         repolish(m_input);
     };
-    if (text.trimmed().isEmpty()) {
+    if (text.trimmed().isEmpty())
+    {
         m_loadBtn->setEnabled(false);
         setInvalid(false);
         setInputHint(QString(), 0);
         return;
     }
-    if (!r.ok) {
+    if (!r.ok)
+    {
         m_loadBtn->setEnabled(false);
         setInvalid(true);
         setInputHint(r.error, 3);
         return;
     }
     setInvalid(false);
-    if (r.extracted) {
+    if (r.extracted)
+    {
         {
             const QSignalBlocker b(m_input);
             m_input->setText(r.normalized);
             m_input->setCursorPosition(0);
         }
         setInputHint(QStringLiteral("已提取链接"), 1);
-    } else {
+    }
+    else
+    {
         setInputHint(QString(), 0);
     }
     m_loadBtn->setEnabled(true);
@@ -1444,20 +1585,24 @@ void UrlPanel::onInputChanged(const QString &text)
 void UrlPanel::onLoadClicked()
 {
     const urlshare::UrlCheckResult r = urlshare::checkUrlInput(m_input->text());
-    if (!r.ok) {
+    if (!r.ok)
+    {
         setInputHint(r.error, 3);
         m_loadBtn->setEnabled(false);
         return;
     }
     RemoteItem *rm = remoteByUrl(r.normalized);
-    if (rm) {
+    if (rm)
+    {
         const QString key = remoteKey(rm);
-        if (rm->load == 0) {
+        if (rm->load == 0)
+        {
             selectRow(key);
             setInputHint(QStringLiteral("该链接正在加载中，已为你选中"), 0);
             return;
         }
-        if (rm->load == 1) {
+        if (rm->load == 1)
+        {
             selectRow(key);
             setInputHint(QStringLiteral("该链接已在列表中，已为你选中"), 0);
             statusMessage(QStringLiteral("该链接已在列表中"));
@@ -1487,7 +1632,8 @@ void UrlPanel::onLoadClicked()
 
 void UrlPanel::startLoad(RemoteItem *rm)
 {
-    if (rm->loader) {
+    if (rm->loader)
+    {
         rm->loader->disconnect(this);
         rm->loader->cancel();
         rm->loader->deleteLater();
@@ -1508,12 +1654,11 @@ void UrlPanel::startLoad(RemoteItem *rm)
     connect(ld, &RemoteLoader::progress, this,
             [this, token](qint64 got, qint64 total) { onRemoteProgress(token, got, total); });
     connect(ld, &RemoteLoader::finished, this,
-            [this, token](const QByteArray &b, const QString &m, const QString &u,
-                          const QString &n) { onRemoteFinished(token, b, m, u, n); });
+            [this, token](const QByteArray &b, const QString &m, const QString &u, const QString &n)
+            { onRemoteFinished(token, b, m, u, n); });
     connect(ld, &RemoteLoader::failed, this,
-            [this, token](const QString &msg, const QString &cat, int st) {
-                onRemoteFailed(token, msg, cat, st);
-            });
+            [this, token](const QString &msg, const QString &cat, int st)
+            { onRemoteFailed(token, msg, cat, st); });
     ld->start(rm->url);
 }
 
@@ -1521,7 +1666,8 @@ void UrlPanel::cancelLoad(RemoteItem *rm)
 {
     const QString key = remoteKey(rm);
     const QString url = rm->url;
-    if (rm->loader) {
+    if (rm->loader)
+    {
         rm->loader->disconnect(this);
         rm->loader->cancel();
         rm->loader->deleteLater();
@@ -1555,13 +1701,15 @@ void UrlPanel::onRemoteFinished(quint64 token, const QByteArray &bytes, const QS
     RemoteItem *rm = remoteByToken(token);
     if (!rm || rm->load != 0)
         return;
-    if (QObject *s = sender()) {
+    if (QObject *s = sender())
+    {
         s->disconnect(this);
         s->deleteLater();
     }
     rm->loader = nullptr;
 
-    auto failHere = [&](const QString &msg, const QString &cat) {
+    auto failHere = [&](const QString &msg, const QString &cat)
+    {
         rm->load = 2;
         rm->error = msg;
         rm->errorCategory = cat;
@@ -1571,22 +1719,27 @@ void UrlPanel::onRemoteFinished(quint64 token, const QByteArray &bytes, const QS
     };
 
     const QString ext = urlshare::extensionForMime(mime);
-    if (ext == QLatin1String("img")) {
-        failHere(QStringLiteral("无法识别这张图片（格式不支持或文件已损坏）"), QStringLiteral("decode"));
+    if (ext == QLatin1String("img"))
+    {
+        failHere(QStringLiteral("无法识别这张图片（格式不支持或文件已损坏）"),
+                 QStringLiteral("decode"));
         return;
     }
     const QString hash = QString::fromLatin1(
-            QCryptographicHash::hash(bytes, QCryptographicHash::Sha1).toHex().left(12));
+        QCryptographicHash::hash(bytes, QCryptographicHash::Sha1).toHex().left(12));
     const QString fileName = QStringLiteral("url-%1.%2").arg(hash, ext);
     QString path;
     QString err;
-    if (!clipboard::writeTemp(bytes, fileName, &path, &err)) {
+    if (!clipboard::writeTemp(bytes, fileName, &path, &err))
+    {
         failHere(QStringLiteral("无法保存临时图片：%1").arg(err), QStringLiteral("decode"));
         return;
     }
     const LoadedImage li = loadImage(path, nullptr, false);
-    if (!li.ok) {
-        failHere(QStringLiteral("无法识别这张图片（格式不支持或文件已损坏）"), QStringLiteral("decode"));
+    if (!li.ok)
+    {
+        failHere(QStringLiteral("无法识别这张图片（格式不支持或文件已损坏）"),
+                 QStringLiteral("decode"));
         return;
     }
     rm->load = 1;
@@ -1600,15 +1753,16 @@ void UrlPanel::onRemoteFinished(quint64 token, const QByteArray &bytes, const QS
     rm->error.clear();
     QString dispName = name.trimmed();
     if (dispName.isEmpty())
-        dispName = urlshare::fileNameFromResponse(finalUrl.isEmpty() ? rm->url : finalUrl,
-                                                  QString());
+        dispName =
+            urlshare::fileNameFromResponse(finalUrl.isEmpty() ? rm->url : finalUrl, QString());
     if (QFileInfo(dispName).suffix().isEmpty() && !ext.isEmpty())
         dispName += QLatin1Char('.') + ext;
     rm->name = dispName;
 
     const QString key = remoteKey(rm);
     const urlshare::UrlCheckResult cur = urlshare::checkUrlInput(m_input->text());
-    if (cur.ok && cur.normalized == rm->normalized) {
+    if (cur.ok && cur.normalized == rm->normalized)
+    {
         const QSignalBlocker b(m_input);
         m_input->clear();
         setInputHint(QString(), 0);
@@ -1617,10 +1771,14 @@ void UrlPanel::onRemoteFinished(quint64 token, const QByteArray &bytes, const QS
     rebuildRows();
     updateDetail();
 
-    if (m_currentPath == rm->startedFromPath) {
+    if (m_currentPath == rm->startedFromPath)
+    {
         emit viewTempImageRequested(rm->tempPath, sessionLabel(rm));
-        statusMessage(QStringLiteral("已加载 %1 · %2×%3").arg(rm->name).arg(rm->width).arg(rm->height));
-    } else {
+        statusMessage(
+            QStringLiteral("已加载 %1 · %2×%3").arg(rm->name).arg(rm->width).arg(rm->height));
+    }
+    else
+    {
         statusMessage(QStringLiteral("图片已加载到列表，点击缩略图查看"));
     }
 }
@@ -1631,7 +1789,8 @@ void UrlPanel::onRemoteFailed(quint64 token, const QString &message, const QStri
     RemoteItem *rm = remoteByToken(token);
     if (!rm || rm->load != 0)
         return;
-    if (QObject *s = sender()) {
+    if (QObject *s = sender())
+    {
         s->disconnect(this);
         s->deleteLater();
     }
@@ -1652,8 +1811,10 @@ void UrlPanel::onOpenRow(const QString &key)
 {
     if (key == currentKey())
         return;
-    if (RemoteItem *rm = remoteByKey(key)) {
-        if (rm->load == 1 && QFileInfo::exists(rm->tempPath)) {
+    if (RemoteItem *rm = remoteByKey(key))
+    {
+        if (rm->load == 1 && QFileInfo::exists(rm->tempPath))
+        {
             emit viewTempImageRequested(rm->tempPath, sessionLabel(rm));
             return;
         }
@@ -1661,18 +1822,22 @@ void UrlPanel::onOpenRow(const QString &key)
         return;
     }
     ShareRecord *rec = nullptr;
-    for (ShareRecord *r : ShareService::instance().recordsForSource(key)) {
-        if (!r->sourcePath.isEmpty() && QFileInfo::exists(r->sourcePath)) {
+    for (ShareRecord *r : ShareService::instance().recordsForSource(key))
+    {
+        if (!r->sourcePath.isEmpty() && QFileInfo::exists(r->sourcePath))
+        {
             rec = r;
             break;
         }
     }
-    if (!rec) {
+    if (!rec)
+    {
         statusMessage(QStringLiteral("原图已不在本地，无法查看"));
         return;
     }
     if (clipboard::isTempPath(rec->sourcePath))
-        emit viewTempImageRequested(rec->sourcePath, QStringLiteral("链接图片 · %1").arg(rec->name));
+        emit viewTempImageRequested(rec->sourcePath,
+                                    QStringLiteral("链接图片 · %1").arg(rec->name));
     else
         emit openLocalImageRequested(rec->sourcePath);
 }
@@ -1683,29 +1848,35 @@ void UrlPanel::onOpenRow(const QString &key)
 
 void UrlPanel::onPrimary(const QString &key)
 {
-    if (RemoteItem *rm = remoteByKey(key)) {
-        if (rm->load == 0) {
+    if (RemoteItem *rm = remoteByKey(key))
+    {
+        if (rm->load == 0)
+        {
             cancelLoad(rm);
             return;
         }
-        if (rm->load == 2) {
+        if (rm->load == 2)
+        {
             rm->startedFromPath = m_currentPath;
             startLoad(rm);
             applyRowInfo(key);
             return;
         }
     }
-    if (m_jobs.contains(key)) {
+    if (m_jobs.contains(key))
+    {
         cancelGenerate(key);
         return;
     }
-    if (m_failures.contains(key)) {
+    if (m_failures.contains(key))
+    {
         // 失败后重试：若之前是重新生成（旧链接仍有效时主按钮是复制，不会走到这里）
         startGenerate(key, false);
         return;
     }
     ShareRecord *rec = primaryRecord(key, ShareService::instance().nowMs());
-    if (rec && ShareService::isActive(rec, ShareService::instance().nowMs())) {
+    if (rec && ShareService::isActive(rec, ShareService::instance().nowMs()))
+    {
         copyLink(key);
         return;
     }
@@ -1715,18 +1886,22 @@ void UrlPanel::onPrimary(const QString &key)
 void UrlPanel::onAux(const QString &key)
 {
     // 仅"去设置"与"在浏览器中打开"两种辅助动作，由当前状态决定
-    if (RemoteItem *rm = remoteByKey(key)) {
-        if (rm->load == 2 && !rm->errorCategory.isEmpty()
-            && rm->errorCategory != QStringLiteral("decode")
-            && rm->errorCategory != QStringLiteral("toolarge")
-            && rm->errorCategory != QStringLiteral("notimage")) {
+    if (RemoteItem *rm = remoteByKey(key))
+    {
+        if (rm->load == 2 && !rm->errorCategory.isEmpty() &&
+            rm->errorCategory != QStringLiteral("decode") &&
+            rm->errorCategory != QStringLiteral("toolarge") &&
+            rm->errorCategory != QStringLiteral("notimage"))
+        {
             QDesktopServices::openUrl(QUrl(rm->url));
             return;
         }
     }
-    if (m_failures.contains(key) || m_confirms.contains(key)) {
+    if (m_failures.contains(key) || m_confirms.contains(key))
+    {
         const RowInfo info = makeRowInfo(key);
-        if (info.auxAction == 2) {
+        if (info.auxAction == 2)
+        {
             if (RemoteItem *rm = remoteByKey(key))
                 QDesktopServices::openUrl(QUrl(rm->url));
             return;
@@ -1741,20 +1916,23 @@ void UrlPanel::onMore(const QString &key, const QPoint &globalPos)
     auto &svc = ShareService::instance();
     const qint64 now = svc.nowMs();
     RemoteItem *rm = remoteByKey(key);
-    if (rm) {
+    if (rm)
+    {
         QAction *open = menu.addAction(QStringLiteral("在浏览器中打开"));
         connect(open, &QAction::triggered, this,
                 [url = rm->url]() { QDesktopServices::openUrl(QUrl(url)); });
     }
     ShareRecord *rec = primaryRecord(key, now);
     const bool active = rec && ShareService::isActive(rec, now);
-    if (active) {
+    if (active)
+    {
         QAction *regen = menu.addAction(QStringLiteral("重新生成…"));
         connect(regen, &QAction::triggered, this, [this, key]() { startGenerate(key, false); });
         QAction *revoke = menu.addAction(QStringLiteral("撤销链接"));
         connect(revoke, &QAction::triggered, this, [this, key]() { requestRevoke(key); });
     }
-    if (key != currentKey()) {
+    if (key != currentKey())
+    {
         QAction *rem = menu.addAction(QStringLiteral("从列表移除"));
         connect(rem, &QAction::triggered, this, [this, key]() { requestRemove(key); });
     }
@@ -1798,12 +1976,15 @@ void UrlPanel::onConfirm(const QString &key, int which)
     const int type = cf->type;
     auto &svc = ShareService::instance();
 
-    if (type == 1) { // 首次公开提示
-        if (which == 0) {
+    if (type == 1)
+    { // 首次公开提示
+        if (which == 0)
+        {
             bool noRemind = false;
             if (UrlRowWidget *w = m_rows.value(key, nullptr))
                 noRemind = w->noRemindChecked();
-            if (noRemind) {
+            if (noRemind)
+            {
                 Settings st = loadSettings();
                 st.firstConfirmDone = true;
                 saveSettings(st);
@@ -1814,27 +1995,34 @@ void UrlPanel::onConfirm(const QString &key, int which)
             clearConfirm(key);
             rebuildRows();
             startGenerate(key, false, true);
-        } else {
+        }
+        else
+        {
             clearConfirm(key);
             rebuildRows();
             statusMessage(QStringLiteral("已取消生成"));
         }
         return;
     }
-    if (type == 2) { // 定位信息警告
-        if (which == 0 || which == 1) {
+    if (type == 2)
+    { // 定位信息警告
+        if (which == 0 || which == 1)
+        {
             m_gpsDecision.insert(key, which == 0 ? 1 : 2);
             clearConfirm(key);
             rebuildRows();
             startGenerate(key, true, true);
-        } else {
+        }
+        else
+        {
             clearConfirm(key);
             rebuildRows();
             statusMessage(QStringLiteral("已取消生成"));
         }
         return;
     }
-    if (type == 3) { // 重新生成确认
+    if (type == 3)
+    { // 重新生成确认
         clearConfirm(key);
         rebuildRows();
         if (which == 0)
@@ -1843,26 +2031,33 @@ void UrlPanel::onConfirm(const QString &key, int which)
             statusMessage(QStringLiteral("已取消重新生成"));
         return;
     }
-    if (type == 4) { // 撤销链接
-        if (which == 0) {
+    if (type == 4)
+    { // 撤销链接
+        if (which == 0)
+        {
             ShareRecord *rec = primaryRecord(key, svc.nowMs());
-            const bool ok = rec && ShareService::isActive(rec, svc.nowMs())
-                    && svc.revoke(rec->id);
+            const bool ok = rec && ShareService::isActive(rec, svc.nowMs()) && svc.revoke(rec->id);
             clearConfirm(key);
             rebuildRows();
             updateDetail();
             statusMessage(ok ? QStringLiteral("链接已撤销") : QStringLiteral("撤销失败，请重试"));
-        } else {
+        }
+        else
+        {
             clearConfirm(key);
             rebuildRows();
         }
         return;
     }
-    if (type == 5) { // 移除
-        if (which == 0) {
+    if (type == 5)
+    { // 移除
+        if (which == 0)
+        {
             clearConfirm(key);
             removeRow(key, true);
-        } else {
+        }
+        else
+        {
             clearConfirm(key);
             rebuildRows();
         }
@@ -1891,7 +2086,8 @@ void UrlPanel::applyServiceError(const QString &key, const QString &message, boo
 
 void UrlPanel::startGenerate(const QString &key, bool regenConfirmed, bool publicConfirmed)
 {
-    if (m_jobs.contains(key)) {
+    if (m_jobs.contains(key))
+    {
         statusMessage(QStringLiteral("正在生成中，请稍候…"));
         return;
     }
@@ -1905,23 +2101,29 @@ void UrlPanel::startGenerate(const QString &key, bool regenConfirmed, bool publi
     int w = 0, h = 0;
     QString sourcePath, sourceUrl, err;
     const bool haveOld = hasActiveRecord(key, now);
-    if (!resolveSource(key, &bytes, &name, &thumb, &w, &h, &sourcePath, &sourceUrl, &err)) {
+    if (!resolveSource(key, &bytes, &name, &thumb, &w, &h, &sourcePath, &sourceUrl, &err))
+    {
         applyServiceError(key, err, false, haveOld);
         return;
     }
     const qint64 maxBytes = qint64(st.maxSizeMb) * 1024 * 1024;
-    if (bytes.size() > maxBytes) {
-        applyServiceError(key, QStringLiteral("图片超过分享服务允许的大小（%1 MB）").arg(st.maxSizeMb),
+    if (bytes.size() > maxBytes)
+    {
+        applyServiceError(key,
+                          QStringLiteral("图片超过分享服务允许的大小（%1 MB）").arg(st.maxSizeMb),
                           true, haveOld);
         return;
     }
-    if (urlshare::sniffMime(bytes).isEmpty()) {
+    if (urlshare::sniffMime(bytes).isEmpty())
+    {
         applyServiceError(key, QStringLiteral("无法识别这张图片的格式，无法生成"), false, haveOld);
         return;
     }
     QString serverErr;
-    if (!svc.ensureServerStarted(&serverErr)) {
-        applyServiceError(key, QStringLiteral("分享服务启动失败：%1").arg(serverErr), true, haveOld);
+    if (!svc.ensureServerStarted(&serverErr))
+    {
+        applyServiceError(key, QStringLiteral("分享服务启动失败：%1").arg(serverErr), true,
+                          haveOld);
         updateServiceStatus();
         return;
     }
@@ -1929,29 +2131,36 @@ void UrlPanel::startGenerate(const QString &key, bool regenConfirmed, bool publi
     // 首次生成：一次性公开提示（勾「不再提示」后写入设置）。
     // 只看 publicConfirmed（本次流程里用户已经点过确认），不能再靠 m_confirms 判断，
     // 否则确认条刚被清掉又会被重新弹出来，表现成「点了确认没反应」。
-    if (!st.firstConfirmDone && !publicConfirmed) {
-        askConfirm(key, 1,
-                   QStringLiteral("将在本机分享服务上生成公开链接。任何拿到链接的人都能查看这张图片，无需登录。"),
-                   QStringLiteral("确认生成"), QStringLiteral("取消"), QString(), true);
+    if (!st.firstConfirmDone && !publicConfirmed)
+    {
+        askConfirm(
+            key, 1,
+            QStringLiteral(
+                "将在本机分享服务上生成公开链接。任何拿到链接的人都能查看这张图片，无需登录。"),
+            QStringLiteral("确认生成"), QStringLiteral("取消"), QString(), true);
         return;
     }
     // 重复生成：确认（旧链接在新链接成功前保持有效）
-    if (haveOld && !regenConfirmed) {
+    if (haveOld && !regenConfirmed)
+    {
         const ShareRecord *old = primaryRecord(key, now);
         QString text;
         if (st.keepOldOnRegen)
-            text = QStringLiteral("将重新上传这张图片，生成一条新链接。旧链接仍可使用到 %1（每张图最多保留 3 条）。")
-                           .arg(fmtExpiry(old ? old->expiresAt : now));
+            text =
+                QStringLiteral(
+                    "将重新上传这张图片，生成一条新链接。旧链接仍可使用到 %1（每张图最多保留 3 条）。")
+                    .arg(fmtExpiry(old ? old->expiresAt : now));
         else
-            text = QStringLiteral("将重新上传这张图片。新链接生成成功后，当前链接立即失效，已分享出去的人将无法再打开。");
+            text = QStringLiteral(
+                "将重新上传这张图片。新链接生成成功后，当前链接立即失效，已分享出去的人将无法再打开。");
         askConfirm(key, 3, text, QStringLiteral("重新生成"), QStringLiteral("取消"));
         return;
     }
     // 定位信息提示（仅当设置里关掉了自动移除）
     const bool hasGps = urlshare::hasGps(bytes);
-    if (!st.stripExif && hasGps && !m_gpsDecision.contains(key)) {
-        askConfirm(key, 2,
-                   QStringLiteral("这张图片包含拍摄位置信息，生成链接后会一并公开。"),
+    if (!st.stripExif && hasGps && !m_gpsDecision.contains(key))
+    {
+        askConfirm(key, 2, QStringLiteral("这张图片包含拍摄位置信息，生成链接后会一并公开。"),
                    QStringLiteral("移除位置信息并生成（推荐）"), QStringLiteral("仍然生成"),
                    QStringLiteral("取消"));
         return;
@@ -1963,18 +2172,20 @@ void UrlPanel::startGenerate(const QString &key, bool regenConfirmed, bool publi
     auto *job = new Job;
     job->seq = ++m_seq;
     job->wasRegen = haveOld;
-    job->stripMeta = (st.stripExif || m_gpsDecision.value(key, 0) == 1)
-            && (urlshare::hasMetadata(bytes) || hasGps);
+    job->stripMeta = (st.stripExif || m_gpsDecision.value(key, 0) == 1) &&
+                     (urlshare::hasMetadata(bytes) || hasGps);
     auto *timer = new QTimer(this);
     timer->setSingleShot(true);
     job->timer = timer;
     m_jobs.insert(key, job);
     const quint64 seq = job->seq;
-    connect(timer, &QTimer::timeout, this, [this, key, seq]() {
-        const Job *j = m_jobs.value(key, nullptr);
-        if (j && j->seq == seq)
-            doGenerateNow(key);
-    });
+    connect(timer, &QTimer::timeout, this,
+            [this, key, seq]()
+            {
+                const Job *j = m_jobs.value(key, nullptr);
+                if (j && j->seq == seq)
+                    doGenerateNow(key);
+            });
     m_selectedKey = key;
     rebuildRows();
     updateDetail();
@@ -1994,7 +2205,8 @@ void UrlPanel::doGenerateNow(const QString &key)
     QImage thumb;
     int w = 0, h = 0;
     QString sourcePath, sourceUrl, err;
-    if (!resolveSource(key, &bytes, &name, &thumb, &w, &h, &sourcePath, &sourceUrl, &err)) {
+    if (!resolveSource(key, &bytes, &name, &thumb, &w, &h, &sourcePath, &sourceUrl, &err))
+    {
         finishGenerateFailure(key, err, false, job->wasRegen);
         return;
     }
@@ -2007,17 +2219,20 @@ void UrlPanel::doGenerateNow(const QString &key)
     if (!thumb.isNull())
         small = thumb.scaled(96, 96, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     QString createErr;
-    ShareRecord *rec = svc.createLink(bytes, key, name, small, w, h, sourcePath, sourceUrl,
-                                      &createErr);
-    if (!rec) {
-        const bool needsSettings = createErr.contains(QStringLiteral("上限"))
-                || createErr.contains(QStringLiteral("端口"))
-                || createErr.contains(QStringLiteral("启动"));
+    ShareRecord *rec =
+        svc.createLink(bytes, key, name, small, w, h, sourcePath, sourceUrl, &createErr);
+    if (!rec)
+    {
+        const bool needsSettings = createErr.contains(QStringLiteral("上限")) ||
+                                   createErr.contains(QStringLiteral("端口")) ||
+                                   createErr.contains(QStringLiteral("启动"));
         finishGenerateFailure(key, createErr, needsSettings, job->wasRegen);
         return;
     }
-    if (Job *j = m_jobs.take(key)) {
-        if (j->timer) {
+    if (Job *j = m_jobs.take(key))
+    {
+        if (j->timer)
+        {
             j->timer->stop();
             j->timer->deleteLater();
         }
@@ -2034,11 +2249,13 @@ void UrlPanel::doGenerateNow(const QString &key)
     statusMessage(QStringLiteral("链接已生成，有效期至 %1").arg(fmtExpiry(rec->expiresAt)));
 }
 
-void UrlPanel::finishGenerateFailure(const QString &key, const QString &message,
-                                     bool needsSettings, bool wasRegen)
+void UrlPanel::finishGenerateFailure(const QString &key, const QString &message, bool needsSettings,
+                                     bool wasRegen)
 {
-    if (Job *j = m_jobs.take(key)) {
-        if (j->timer) {
+    if (Job *j = m_jobs.take(key))
+    {
+        if (j->timer)
+        {
             j->timer->stop();
             j->timer->deleteLater();
         }
@@ -2062,7 +2279,8 @@ void UrlPanel::cancelGenerate(const QString &key)
     Job *job = m_jobs.take(key);
     if (!job)
         return;
-    if (job->timer) {
+    if (job->timer)
+    {
         job->timer->stop();
         job->timer->deleteLater();
     }
@@ -2082,7 +2300,8 @@ void UrlPanel::copyLink(const QString &key)
         return;
     const Settings st = loadSettings();
     QString text = rec->url;
-    if (st.markdownCopy) {
+    if (st.markdownCopy)
+    {
         QString alt = rec->name;
         const int dot = alt.lastIndexOf(QLatin1Char('.'));
         if (dot > 0)
@@ -2095,15 +2314,21 @@ void UrlPanel::copyLink(const QString &key)
     m_copiedUntil = now + 1500;
     applyRowInfo(key);
     updateDetail();
-    statusMessage(st.markdownCopy ? QStringLiteral("已复制 Markdown 链接 · 有效期至 %1").arg(fmtExpiry(rec->expiresAt))
-                                  : QStringLiteral("链接已复制 · 有效期至 %1").arg(fmtExpiry(rec->expiresAt)));
-    QTimer::singleShot(1550, this, [this, key]() {
-        if (m_copiedKey == key && QDateTime::currentMSecsSinceEpoch() >= m_copiedUntil) {
-            m_copiedKey.clear();
-            applyRowInfo(key);
-            updateDetail();
-        }
-    });
+    statusMessage(
+        st.markdownCopy
+            ? QStringLiteral("已复制 Markdown 链接 · 有效期至 %1").arg(fmtExpiry(rec->expiresAt))
+            : QStringLiteral("链接已复制 · 有效期至 %1").arg(fmtExpiry(rec->expiresAt)));
+    QTimer::singleShot(1550, this,
+                       [this, key]()
+                       {
+                           if (m_copiedKey == key &&
+                               QDateTime::currentMSecsSinceEpoch() >= m_copiedUntil)
+                           {
+                               m_copiedKey.clear();
+                               applyRowInfo(key);
+                               updateDetail();
+                           }
+                       });
 }
 
 void UrlPanel::requestRevoke(const QString &key)
@@ -2112,9 +2337,11 @@ void UrlPanel::requestRevoke(const QString &key)
     ShareRecord *rec = primaryRecord(key, svc.nowMs());
     if (!rec || !ShareService::isActive(rec, svc.nowMs()))
         return;
-    askConfirm(key, 4,
-               QStringLiteral("撤销后链接立即失效且无法恢复，拿到链接的人会看到「链接已失效」。已发到聊天工具里的预览图可能已被缓存，无法收回。"),
-               QStringLiteral("撤销链接"), QStringLiteral("取消"));
+    askConfirm(
+        key, 4,
+        QStringLiteral(
+            "撤销后链接立即失效且无法恢复，拿到链接的人会看到「链接已失效」。已发到聊天工具里的预览图可能已被缓存，无法收回。"),
+        QStringLiteral("撤销链接"), QStringLiteral("取消"));
 }
 
 void UrlPanel::requestRemove(const QString &key)
@@ -2132,15 +2359,19 @@ void UrlPanel::removeRow(const QString &key, bool confirmed)
     for (ShareRecord *r : svc.recordsForSource(key))
         if (ShareService::isActive(r, now))
             ++active;
-    if (active > 0 && !confirmed) {
-        askConfirm(key, 5,
-                   QStringLiteral("移除后将同时撤销 %1 条有效链接。本地图片文件不受影响。").arg(active),
-                   QStringLiteral("移除并撤销"), QStringLiteral("取消"));
+    if (active > 0 && !confirmed)
+    {
+        askConfirm(
+            key, 5,
+            QStringLiteral("移除后将同时撤销 %1 条有效链接。本地图片文件不受影响。").arg(active),
+            QStringLiteral("移除并撤销"), QStringLiteral("取消"));
         return;
     }
     // 清掉本行的临时状态
-    if (Job *j = m_jobs.take(key)) {
-        if (j->timer) {
+    if (Job *j = m_jobs.take(key))
+    {
+        if (j->timer)
+        {
             j->timer->stop();
             j->timer->deleteLater();
         }
@@ -2151,8 +2382,10 @@ void UrlPanel::removeRow(const QString &key, bool confirmed)
     m_gpsDecision.remove(key);
     clearConfirm(key);
 
-    if (RemoteItem *rm = remoteByKey(key)) {
-        if (rm->loader) {
+    if (RemoteItem *rm = remoteByKey(key))
+    {
+        if (rm->loader)
+        {
             rm->loader->disconnect(this);
             rm->loader->cancel();
             rm->loader->deleteLater();
@@ -2206,8 +2439,8 @@ void UrlPanel::onDetailRegen()
 // 主窗口同步
 // ---------------------------------------------------------------------------
 
-void UrlPanel::setCurrentImage(const QString &path, const QString &displayName,
-                               const QImage &thumb, int width, int height, qint64 bytes)
+void UrlPanel::setCurrentImage(const QString &path, const QString &displayName, const QImage &thumb,
+                               int width, int height, qint64 bytes)
 {
     const bool pathChanged = (path != m_currentPath);
     m_currentPath = path;
@@ -2216,16 +2449,20 @@ void UrlPanel::setCurrentImage(const QString &path, const QString &displayName,
     m_currentW = width;
     m_currentH = height;
     m_currentBytes = bytes;
-    if (pathChanged) {
+    if (pathChanged)
+    {
         // 新当前图若是列表里已有的一行，自动选中它；否则选中当前行
         const QString ck = currentKey();
         if (!ck.isEmpty())
             m_selectedKey = ck;
-        else {
+        else
+        {
             const QStringList keys = computeRowKeys();
             m_selectedKey = keys.isEmpty() ? QString() : keys.first();
         }
-    } else if (m_selectedKey.isEmpty()) {
+    }
+    else if (m_selectedKey.isEmpty())
+    {
         m_selectedKey = currentKey();
     }
     rebuildRows();

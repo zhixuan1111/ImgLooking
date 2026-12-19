@@ -33,8 +33,8 @@ public:
     // 菜单/页签激活：确保本机分享服务已启动、刷新并（可选）聚焦 URL 输入框
     void activate(bool focusInput = true);
     // 主窗口当前图变化（加载成功/关闭/失败清空）时调用
-    void setCurrentImage(const QString &path, const QString &displayName,
-                         const QImage &thumb, int width, int height, qint64 bytes);
+    void setCurrentImage(const QString &path, const QString &displayName, const QImage &thumb,
+                         int width, int height, qint64 bytes);
     // 设置页改动后调用
     void refreshFromSettings();
 
@@ -56,17 +56,17 @@ private:
     struct RemoteItem
     {
         quint64 token = 0;
-        QString url;        // 规整后的原始地址
+        QString url; // 规整后的原始地址
         QString normalized;
-        QString name;       // 建议文件名
-        QString tempPath;   // 成功后的临时文件
+        QString name;     // 建议文件名
+        QString tempPath; // 成功后的临时文件
         QString mime;
         QImage thumb;
         int width = 0;
         int height = 0;
         qint64 bytes = 0;
-        int load = 0;       // 0=加载中 1=已加载 2=失败
-        int progress = -1;  // 0..100，-1 表示总长未知
+        int load = 0;      // 0=加载中 1=已加载 2=失败
+        int progress = -1; // 0..100，-1 表示总长未知
         qint64 got = 0;
         qint64 total = 0;
         QString error;
@@ -109,13 +109,13 @@ private:
         QString key;
         QString name;
         QImage thumb;
-        QString badge;        // 只有「当前」(强调) 与「历史」(中性)
+        QString badge; // 只有「当前」(强调) 与「历史」(中性)
         bool badgeAccent = false;
-        QString meta;         // 第二行：尺寸 / 大小 / 来源
-        QString status;       // 第三行：状态 / 倒计时 / 错误
-        int statusTone = 0;   // 0 次要 1 正常(绿) 2 警告 3 危险 4 强调(进行中)
-        QString aux;          // 状态行右侧文字按钮：去设置 / 在浏览器中打开
-        int auxAction = 0;    // 1 去设置 2 浏览器打开
+        QString meta;       // 第二行：尺寸 / 大小 / 来源
+        QString status;     // 第三行：状态 / 倒计时 / 错误
+        int statusTone = 0; // 0 次要 1 正常(绿) 2 警告 3 危险 4 强调(进行中)
+        QString aux;        // 状态行右侧文字按钮：去设置 / 在浏览器中打开
+        int auxAction = 0;  // 1 去设置 2 浏览器打开
         bool progressVisible = false;
         bool progressIndeterminate = false;
         int progress = 0;

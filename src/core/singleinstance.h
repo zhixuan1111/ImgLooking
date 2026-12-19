@@ -10,7 +10,8 @@
 // WM_COPYDATA），不引入 QtNetwork，dist 里不会多出 DLL。
 //
 // 需要刻意多开时，命令行带 --new-instance 跳过这套判定（见 main.cpp）。
-namespace singleInstance {
+namespace singleInstance
+{
 
 // 尝试成为唯一实例：true = 本进程是第一个（已持有会话级锁）；
 // false = 本会话已有实例在跑。锁失败时按“独占”处理（宁可多开也别打不开）。

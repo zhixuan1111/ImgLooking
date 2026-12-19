@@ -7,7 +7,8 @@
 
 class QTcpServer;
 
-namespace lanshare {
+namespace lanshare
+{
 
 // ---------------------------------------------------------------------------
 // 接收端：监听 TCP 端口，按「长度前缀 + JSON 帧握手、裸字节流传文件」的协议收图。
@@ -31,13 +32,28 @@ public:
     bool start(const QString &saveDir, int preferredPort = 49501);
     void stop();
 
-    int port() const { return m_port; }
-    QString saveDir() const { return m_dir; }
-    void setSaveDir(const QString &dir) { m_dir = dir; }
+    int port() const
+    {
+        return m_port;
+    }
+    QString saveDir() const
+    {
+        return m_dir;
+    }
+    void setSaveDir(const QString &dir)
+    {
+        m_dir = dir;
+    }
 
     // 「允许接收」总开关：关闭后新请求一律自动回绝（进行中的传输不受影响）
-    void setAccepting(bool on) { m_accepting = on; }
-    bool accepting() const { return m_accepting; }
+    void setAccepting(bool on)
+    {
+        m_accepting = on;
+    }
+    bool accepting() const
+    {
+        return m_accepting;
+    }
 
     // 回应 requestArrived；token 是本次请求的凭据
     void accept(const QString &token);

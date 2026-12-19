@@ -34,8 +34,8 @@ int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
 
-    const QString outDir = argc > 1 ? QString::fromLocal8Bit(argv[1])
-                                    : QStringLiteral("build/svg_out");
+    const QString outDir =
+        argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral("build/svg_out");
     QDir().mkpath(outDir);
 
     const QString svgPath = QDir(outDir).filePath(QStringLiteral("sample.svg"));
@@ -46,7 +46,8 @@ int main(int argc, char **argv)
   <rect x="20" y="220" width="120" height="60" fill="#1ec864"/>
 </svg>
 )";
-    if (!writeFile(svgPath, svg)) {
+    if (!writeFile(svgPath, svg))
+    {
         out << "cannot write fixture\n";
         return 1;
     }
@@ -55,15 +56,15 @@ int main(int argc, char **argv)
     const LoadedImage loaded = loadImage(svgPath, nullptr, true);
     check(loaded.ok, QStringLiteral("SVG 加载成功"));
     check(loaded.width == 1024 && loaded.height == 768,
-          QStringLiteral("按长边 1024 栅格化（实际 %1x%2）")
-              .arg(loaded.width).arg(loaded.height));
+          QStringLiteral("按长边 1024 栅格化（实际 %1x%2）").arg(loaded.width).arg(loaded.height));
     check(loaded.formatName == QLatin1String("SVG"), QStringLiteral("格式识别为 SVG"));
     check(!loaded.histogram.isEmpty(), QStringLiteral("直方图可用"));
 
     const QColor corner = loaded.image.pixelColor(loaded.width / 2, loaded.height / 2);
-    check(corner.red() > 150 && corner.green() < 90,
-          QStringLiteral("像素颜色正确（%1,%2,%3）")
-              .arg(corner.red()).arg(corner.green()).arg(corner.blue()));
+    check(corner.red() > 150 && corner.green() < 90, QStringLiteral("像素颜色正确（%1,%2,%3）")
+                                                         .arg(corner.red())
+                                                         .arg(corner.green())
+                                                         .arg(corner.blue()));
 
     const QImage thumb = readThumbnail(svgPath, 208, nullptr);
     check(!thumb.isNull() && thumb.width() <= 208 && thumb.height() <= 208,
@@ -98,22 +99,23 @@ int main(int argc, char **argv)
     toSvg.nameSuffix = QStringLiteral("_frompng"); // 避免与 fixture 同名
     toSvg.overwrite = true;
     const QString backSvg = convertOne(pngPath, toSvg, &err);
-    check(!backSvg.isEmpty(), QStringLiteral("PNG → SVG：%1").arg(backSvg.isEmpty() ? err : backSvg));
+    check(!backSvg.isEmpty(),
+          QStringLiteral("PNG → SVG：%1").arg(backSvg.isEmpty() ? err : backSvg));
     QFile f(backSvg);
     f.open(QIODevice::ReadOnly);
     const QByteArray body = f.readAll();
     f.close();
     check(body.contains("<svg") && body.contains("base64"),
-          QStringLiteral("输出包含 SVG 头与内嵌位图数据（%1 KB）")
-              .arg(body.size() / 1024));
+          QStringLiteral("输出包含 SVG 头与内嵌位图数据（%1 KB）").arg(body.size() / 1024));
 
     const LoadedImage reLoaded = loadImage(backSvg);
     check(reLoaded.ok, QStringLiteral("内嵌位图的 SVG 能被重新打开"));
-    if (reLoaded.ok) {
+    if (reLoaded.ok)
+    {
         const QColor a = reLoaded.image.pixelColor(reLoaded.width / 2, reLoaded.height / 2);
         const QColor b = png.pixelColor(png.width() / 2, png.height() / 2);
-        const int diff = qAbs(a.red() - b.red()) + qAbs(a.green() - b.green())
-                + qAbs(a.blue() - b.blue());
+        const int diff =
+            qAbs(a.red() - b.red()) + qAbs(a.green() - b.green()) + qAbs(a.blue() - b.blue());
         check(diff <= 6, QStringLiteral("往返颜色一致（差值 %1）").arg(diff));
     }
 

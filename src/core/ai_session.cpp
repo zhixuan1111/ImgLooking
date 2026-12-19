@@ -2,10 +2,10 @@
 
 #include <QString>
 
-namespace ai {
+namespace ai
+{
 
-Session::Session(QObject *parent)
-    : QObject(parent)
+Session::Session(QObject *parent) : QObject(parent)
 {
 }
 
@@ -61,7 +61,8 @@ void Session::start(Job job)
 
 void Session::runOcr(const QImage &image, const QString &key, const QString &title)
 {
-    if (image.isNull()) {
+    if (image.isNull())
+    {
         emitNotice(QStringLiteral("当前没有图片，无法识别"), 5000);
         return;
     }
@@ -69,7 +70,8 @@ void Session::runOcr(const QImage &image, const QString &key, const QString &tit
     m_key = key;
     m_title = title;
     // 换了图：旧结果不属于这张，先清掉再识别（同图重试则保留，失败可回看）
-    if (!m_resultKey.isEmpty() && m_resultKey != key) {
+    if (!m_resultKey.isEmpty() && m_resultKey != key)
+    {
         m_source.clear();
         m_translated.clear();
         m_translatedLang.clear();
@@ -82,14 +84,16 @@ void Session::runOcr(const QImage &image, const QString &key, const QString &tit
 
 void Session::runOcrThenTranslate(const QImage &image, const QString &key, const QString &title)
 {
-    if (image.isNull()) {
+    if (image.isNull())
+    {
         emitNotice(QStringLiteral("当前没有图片，无法翻译"), 5000);
         return;
     }
     m_image = image;
     m_key = key;
     m_title = title;
-    if (!m_resultKey.isEmpty() && m_resultKey != key) {
+    if (!m_resultKey.isEmpty() && m_resultKey != key)
+    {
         m_source.clear();
         m_translated.clear();
         m_translatedLang.clear();
@@ -102,14 +106,15 @@ void Session::runOcrThenTranslate(const QImage &image, const QString &key, const
 
 void Session::runTranslate()
 {
-    if (!hasSource()) {
+    if (!hasSource())
+    {
         emitNotice(QStringLiteral("还没有原文，请先「识别文字」"), 5000);
         return;
     }
-    if (!belongsToCurrent()) {
+    if (!belongsToCurrent())
+    {
         emitNotice(QStringLiteral("结果属于 %1，切回那张图后再翻译")
-                           .arg(m_resultTitle.isEmpty() ? QStringLiteral("另一张图")
-                                                        : m_resultTitle),
+                       .arg(m_resultTitle.isEmpty() ? QStringLiteral("另一张图") : m_resultTitle),
                    6000);
         return;
     }
@@ -119,14 +124,15 @@ void Session::runTranslate()
 
 void Session::retryOcr(const QString &correction)
 {
-    if (!belongsToCurrent()) {
+    if (!belongsToCurrent())
+    {
         emitNotice(QStringLiteral("结果属于 %1，切回那张图后再重试")
-                           .arg(m_resultTitle.isEmpty() ? QStringLiteral("另一张图")
-                                                        : m_resultTitle),
+                       .arg(m_resultTitle.isEmpty() ? QStringLiteral("另一张图") : m_resultTitle),
                    6000);
         return;
     }
-    if (m_image.isNull()) {
+    if (m_image.isNull())
+    {
         emitNotice(QStringLiteral("当前没有图片，无法识别"), 5000);
         return;
     }
@@ -138,7 +144,7 @@ void Session::cancel()
 {
     if (!busy())
         return;
-    ++m_gen;                    // 迟到的回调按代号丢弃
+    ++m_gen; // 迟到的回调按代号丢弃
     Client::instance().cancel(this);
     m_state = State::Idle;
     m_job = Job::None;
@@ -153,10 +159,12 @@ void Session::doOcr(const QString &previous, const QString &correction, bool the
     const int gen = m_gen;
     const QSize sentSize = imageForUpload(m_image).size();
 
-    auto cb = [this, gen, thenTranslate, sentSize](bool ok, const QString &text) {
+    auto cb = [this, gen, thenTranslate, sentSize](bool ok, const QString &text)
+    {
         if (gen != m_gen)
             return; // 已取消，或被新请求取代
-        if (!ok) {
+        if (!ok)
+        {
             // 失败保留上一份结果：一次网络抖动不该把已经识别好的文本弄丢
             m_state = State::Failed;
             m_error = text;
@@ -166,7 +174,7 @@ void Session::doOcr(const QString &previous, const QString &correction, bool the
             return;
         }
         m_source = text;
-        m_translated.clear();       // 原文变了，旧译文失效
+        m_translated.clear(); // 原文变了，旧译文失效
         m_translatedLang.clear();
         m_resultKey = m_key;
         m_resultTitle = m_title;
@@ -175,16 +183,17 @@ void Session::doOcr(const QString &previous, const QString &correction, bool the
         m_lastMs = m_timer.elapsed();
         emit changed();
         emitNotice(QStringLiteral("识别完成（%1s，发送 %2×%3）")
-                           .arg(m_lastMs / 1000.0, 0, 'f', 1)
-                           .arg(sentSize.width())
-                           .arg(sentSize.height()),
+                       .arg(m_lastMs / 1000.0, 0, 'f', 1)
+                       .arg(sentSize.width())
+                       .arg(sentSize.height()),
                    3000);
         if (thenTranslate)
             runTranslate();
     };
 
 #ifdef IMGLOOKING_TEST_HOOKS
-    if (m_backend) {
+    if (m_backend)
+    {
         Request r;
         r.job = Job::Ocr;
         r.image = m_image;
@@ -204,10 +213,12 @@ void Session::doTranslate()
     const QString src = m_source;
     const QString lang = m_lang;
 
-    auto cb = [this, gen, lang](bool ok, const QString &text) {
+    auto cb = [this, gen, lang](bool ok, const QString &text)
+    {
         if (gen != m_gen)
             return;
-        if (!ok) {
+        if (!ok)
+        {
             m_state = State::Failed;
             m_error = text;
             m_lastMs = m_timer.elapsed();
@@ -225,7 +236,8 @@ void Session::doTranslate()
     };
 
 #ifdef IMGLOOKING_TEST_HOOKS
-    if (m_backend) {
+    if (m_backend)
+    {
         Request r;
         r.job = Job::Translate;
         r.text = src;

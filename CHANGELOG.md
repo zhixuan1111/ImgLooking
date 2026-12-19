@@ -3,6 +3,11 @@
 每版一行记录：版本号 · 日期 · 更新了什么。新版本写在最上面。
 版本号规则：新功能升 minor（0.8.0 → 0.9.0），缺陷修复 / 文案微调升 patch（0.8.0 → 0.8.1）。
 
+## 0.25.5 · 2026-12-20
+
+- 改进：**全项目 C++ 源码统一为 Allman 风格**——新增根目录 `.clang-format`（基于 LLVM、`BreakBeforeBraces: Allman`、4 空格缩进、100 列、指针靠右；不重排 include、不拆长字符串、不回流注释），用本机 `clang-format 20.1.8` 格式化 `src/` 与 `tools/` 下 104 个 `.cpp/.h`（排除自动生成的 `src/core/version.h`、`vendor/` 与构建产物）；纯排版变化，不改任何逻辑
+- 回归：`clang-format --dry-run --Werror` 幂等通过、`git diff --check` 无空白错误；完整重编译 466 步全绿（仅既有 Qt 弃用告警），`ui_test` 全绿（含 `about version ok v=0.25.5`）、`binview_test` 47/47；版本 0.25.4 → 0.25.5
+
 ## 0.25.4 · 2026-12-19
 
 - 修复：**边缘光标能变但窗口拉不动**——`WM_NCHITTEST` 返回边缘命中后，Windows 把按下派发为 `WM_NCLBUTTONDOWN`，原先依赖的 Qt `MouseButtonPress → startSystemResize` 路径收不到；在 Win32 子类过程里拦截四边四角的 `WM_NCLBUTTONDOWN`，调用 `MainWindow::startResizeFromNcHit()` 直接启动原生缩放（必要时退回手动缩放）

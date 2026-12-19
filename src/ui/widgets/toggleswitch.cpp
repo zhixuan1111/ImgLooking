@@ -5,7 +5,8 @@
 #include <QPainter>
 #include <QVariantAnimation>
 
-namespace {
+namespace
+{
 
 QColor mix(const QColor &a, const QColor &b, qreal k)
 {
@@ -17,8 +18,7 @@ QColor mix(const QColor &a, const QColor &b, qreal k)
 
 } // namespace
 
-ToggleSwitch::ToggleSwitch(QWidget *parent)
-    : QAbstractButton(parent)
+ToggleSwitch::ToggleSwitch(QWidget *parent) : QAbstractButton(parent)
 {
     setCheckable(true);
     setCursor(Qt::PointingHandCursor);
@@ -28,16 +28,20 @@ ToggleSwitch::ToggleSwitch(QWidget *parent)
     m_anim = new QVariantAnimation(this);
     m_anim->setDuration(140);
     m_anim->setEasingCurve(QEasingCurve::OutCubic);
-    connect(m_anim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
-        m_pos = v.toReal();
-        update();
-    });
-    connect(this, &QAbstractButton::toggled, this, [this](bool on) {
-        m_anim->stop();
-        m_anim->setStartValue(m_pos);
-        m_anim->setEndValue(on ? 1.0 : 0.0);
-        m_anim->start();
-    });
+    connect(m_anim, &QVariantAnimation::valueChanged, this,
+            [this](const QVariant &v)
+            {
+                m_pos = v.toReal();
+                update();
+            });
+    connect(this, &QAbstractButton::toggled, this,
+            [this](bool on)
+            {
+                m_anim->stop();
+                m_anim->setStartValue(m_pos);
+                m_anim->setEndValue(on ? 1.0 : 0.0);
+                m_anim->start();
+            });
     connect(theme::notifier(), &theme::Notifier::changed, this, [this]() { update(); });
 }
 

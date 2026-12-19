@@ -11,7 +11,8 @@
 // 想换一套外观：在 tokens.cpp 的 builtins() 里加一条记录即可，其余代码不用动。
 // 想改控件长相（圆角、内边距、悬停效果）：改 style/stylesheet.cpp，不碰这里。
 // ---------------------------------------------------------------------------
-namespace style {
+namespace style
+{
 
 struct Tokens
 {
@@ -34,15 +35,15 @@ struct Tokens
 
     // —— 文字三级层次 ——
     QColor text;
-    QColor textMuted;  // 次要说明
-    QColor textFaint;  // 提示、单位、占位
+    QColor textMuted; // 次要说明
+    QColor textFaint; // 提示、单位、占位
 
     // —— 强调色 ——
-    QColor accent;        // 可直接当背景，配 onAccent
+    QColor accent; // 可直接当背景，配 onAccent
     QColor accentHover;
     QColor accentPressed;
     QColor onAccent;
-    QColor accentSoft;    // 浅底：选中项、标签、勾选态
+    QColor accentSoft; // 浅底：选中项、标签、勾选态
     QColor onAccentSoft;
 
     QColor success; // 在线 / 完成
@@ -62,23 +63,23 @@ struct Tokens
     QColor selectionText;
 
     // —— 画布辅助 ——
-    QColor plotBg;       // 直方图底
-    QColor checkerA;     // 透明棋盘格
+    QColor plotBg;   // 直方图底
+    QColor checkerA; // 透明棋盘格
     QColor checkerB;
     QColor imageBorder;
-    QColor placeholder;  // 空状态图标
+    QColor placeholder; // 空状态图标
 
     // —— 度量（像素） ——
-    int radiusCard = 12;    // 卡片、对话框
-    int radiusControl = 8;  // 按钮、输入框
-    int radiusChip = 5;     // 小标签、菜单项
+    int radiusCard = 12;   // 卡片、对话框
+    int radiusControl = 8; // 按钮、输入框
+    int radiusChip = 5;    // 小标签、菜单项
     // 统一字号阶梯（100% 缩放下逻辑像素；外观页可按级别覆盖）
-    int fontPage = 16;      // L1 页面标题（设置页 / 关于）
-    int fontItem = 14;      // L2 条目标题（对话框标题 / 行名称 / 空状态标题）
-    int fontBody = 13;      // L3/L4 区块标题、正文与所有可操作控件
-    int fontSmall = 12;     // L5 辅助信息（提示语 / 表头 / 计数 / 刻度）
-    int fontHint = 11;      // L6 微型标签（徽标 / 胶囊 / 角标）
-    int fontMono = 13;      // 等宽文本（URL / Hex）
+    int fontPage = 16;  // L1 页面标题（设置页 / 关于）
+    int fontItem = 14;  // L2 条目标题（对话框标题 / 行名称 / 空状态标题）
+    int fontBody = 13;  // L3/L4 区块标题、正文与所有可操作控件
+    int fontSmall = 12; // L5 辅助信息（提示语 / 表头 / 计数 / 刻度）
+    int fontHint = 11;  // L6 微型标签（徽标 / 胶囊 / 角标）
+    int fontMono = 13;  // 等宽文本（URL / Hex）
     int rowHeight = 26;
 
     // 旧字段：基准字号现由 fontBody 换算（px × 0.75 = pt），保留仅作回退

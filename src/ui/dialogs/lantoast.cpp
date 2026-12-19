@@ -13,7 +13,8 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
-namespace {
+namespace
+{
 
 constexpr int kToastW = 340;
 constexpr int kToastH = 86;
@@ -44,7 +45,8 @@ LanToast::LanToast(QWidget *parent)
     f.setWeight(QFont::Medium);
     m_title->setFont(f);
     m_detail = new QLabel(this);
-    for (QLabel *l : { m_title, m_detail }) {
+    for (QLabel *l : {m_title, m_detail})
+    {
         l->setWordWrap(false);
         l->setAttribute(Qt::WA_TransparentForMouseEvents);
     }
@@ -66,25 +68,32 @@ LanToast::LanToast(QWidget *parent)
     // 倒计时：50ms 一跳，进度条右边缘向左收缩
     m_tick = new QTimer(this);
     m_tick->setInterval(50);
-    connect(m_tick, &QTimer::timeout, this, [this]() {
-        m_left -= m_tick->interval();
-        if (m_left <= 0) {
-            m_tick->stop();
-            hide();
-            emit autoRejected(); // 缩到 0 = 默认拒绝
-            return;
-        }
-        update(); // 重画进度条
-    });
+    connect(m_tick, &QTimer::timeout, this,
+            [this]()
+            {
+                m_left -= m_tick->interval();
+                if (m_left <= 0)
+                {
+                    m_tick->stop();
+                    hide();
+                    emit autoRejected(); // 缩到 0 = 默认拒绝
+                    return;
+                }
+                update(); // 重画进度条
+            });
 
-    connect(m_accept, &QPushButton::clicked, this, [this]() {
-        dismiss();
-        emit accepted();
-    });
-    connect(m_inspect, &QPushButton::clicked, this, [this]() {
-        dismiss();
-        emit inspectRequested();
-    });
+    connect(m_accept, &QPushButton::clicked, this,
+            [this]()
+            {
+                dismiss();
+                emit accepted();
+            });
+    connect(m_inspect, &QPushButton::clicked, this,
+            [this]()
+            {
+                dismiss();
+                emit inspectRequested();
+            });
 
     // 主题切换时重画（accent / surface 都来自皮肤）
     connect(theme::notifier(), &theme::Notifier::changed, this, [this]() { update(); });
@@ -92,12 +101,10 @@ LanToast::LanToast(QWidget *parent)
 
 void LanToast::present(const QString &peer, int fileCount, qint64 totalBytes)
 {
-    m_title->setText(QStringLiteral("%1 想发来 %2 张照片")
-                             .arg(peer)
-                             .arg(fileCount));
+    m_title->setText(QStringLiteral("%1 想发来 %2 张照片").arg(peer).arg(fileCount));
     m_detail->setText(QStringLiteral("共 %1 · %2 秒后自动拒绝")
-                              .arg(humanSize(totalBytes))
-                              .arg(int(kCountdownMs / 1000)));
+                          .arg(humanSize(totalBytes))
+                          .arg(int(kCountdownMs / 1000)));
     m_total = kCountdownMs;
     m_left = kCountdownMs;
     reposition();
@@ -117,11 +124,11 @@ void LanToast::reposition()
     QScreen *cur = QApplication::screenAt(QCursor::pos());
     if (!cur)
         cur = QApplication::primaryScreen();
-    if (cur) {
+    if (cur)
+    {
         const QRect avail = cur->availableGeometry();
         // 从右下角屏幕外滑入
-        const QPoint finalPos(avail.right() - kToastW - 16,
-                              avail.bottom() - kToastH - 16);
+        const QPoint finalPos(avail.right() - kToastW - 16, avail.bottom() - kToastH - 16);
         move(finalPos + QPoint(kToastW + 20, 0));
         auto *anim = new QPropertyAnimation(this, "pos", this);
         anim->setDuration(220);

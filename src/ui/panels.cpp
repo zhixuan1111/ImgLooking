@@ -18,7 +18,8 @@
 
 #include <cmath>
 
-namespace {
+namespace
+{
 
 QString humanSize(qint64 bytes)
 {
@@ -58,9 +59,21 @@ public:
         setAutoFillBackground(false);
     }
 
-    void setData(const QVector<int> &hist) { m_hist = hist; update(); }
-    void setMode(int mode) { m_mode = mode; update(); }
-    void setLog(bool on) { m_log = on; update(); }
+    void setData(const QVector<int> &hist)
+    {
+        m_hist = hist;
+        update();
+    }
+    void setMode(int mode)
+    {
+        m_mode = mode;
+        update();
+    }
+    void setLog(bool on)
+    {
+        m_log = on;
+        update();
+    }
 
 protected:
     void paintEvent(QPaintEvent *) override
@@ -70,7 +83,8 @@ protected:
         p.setRenderHint(QPainter::Antialiasing, true);
 
         const QRectF area = rect().adjusted(6, 6, -6, -14);
-        if (m_hist.size() < 1024 || area.width() < 10) {
+        if (m_hist.size() < 1024 || area.width() < 10)
+        {
             p.setPen(theme::textDim());
             p.drawText(rect(), Qt::AlignCenter, QStringLiteral("无直方图"));
             return;
@@ -78,7 +92,8 @@ protected:
 
         // 网格
         p.setPen(QPen(theme::border(), 1, Qt::DotLine));
-        for (int i = 1; i < 4; ++i) {
+        for (int i = 1; i < 4; ++i)
+        {
             const double y = area.top() + area.height() * i / 4.0;
             p.drawLine(QPointF(area.left(), y), QPointF(area.right(), y));
         }
@@ -95,23 +110,27 @@ protected:
             active = {m_mode - 1};
 
         int peak = 1;
-        for (int idx : active) {
+        for (int idx : active)
+        {
             const int *c = chans[idx];
             for (int i = 0; i < 256; ++i)
                 peak = qMax(peak, c[i]);
         }
 
-        auto valueAt = [&](int idx, int bin) {
+        auto valueAt = [&](int idx, int bin)
+        {
             const int v = chans[idx][bin];
             if (!m_log)
                 return double(v) / peak;
             return std::log1p(double(v)) / std::log1p(double(peak));
         };
 
-        for (int idx : active) {
+        for (int idx : active)
+        {
             QPainterPath path;
             path.moveTo(area.left(), area.bottom());
-            for (int i = 0; i < 256; ++i) {
+            for (int i = 0; i < 256; ++i)
+            {
                 const double x = area.left() + area.width() * i / 255.0;
                 const double y = area.bottom() - area.height() * valueAt(idx, i);
                 path.lineTo(x, y);
@@ -136,10 +155,10 @@ protected:
         const QFontMetrics fm(f);
         const int th = fm.height();
         p.drawText(QPointF(area.left(), height() - 3), QStringLiteral("0"));
-        p.drawText(QRectF(area.center().x() - 20, height() - th - 1, 40, th),
-                   Qt::AlignCenter, QStringLiteral("128"));
-        p.drawText(QRectF(area.right() - 24, height() - th - 1, 24, th),
-                   Qt::AlignRight, QStringLiteral("255"));
+        p.drawText(QRectF(area.center().x() - 20, height() - th - 1, 40, th), Qt::AlignCenter,
+                   QStringLiteral("128"));
+        p.drawText(QRectF(area.right() - 24, height() - th - 1, 24, th), Qt::AlignRight,
+                   QStringLiteral("255"));
     }
 
 private:
@@ -152,8 +171,7 @@ private:
 // InfoPanel
 // ---------------------------------------------------------------------------
 
-InfoPanel::InfoPanel(QWidget *parent)
-    : QWidget(parent)
+InfoPanel::InfoPanel(QWidget *parent) : QWidget(parent)
 {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -185,9 +203,11 @@ InfoPanel::InfoPanel(QWidget *parent)
     tabs->addTab(m_exif, QStringLiteral("EXIF"));
     layout->addWidget(tabs);
 
-    connect(theme::notifier(), &theme::Notifier::changed, this, [this]() {
-        setLoaded(m_loaded); // 重新着色（表格项的前景色是逐项设置的）
-    });
+    connect(theme::notifier(), &theme::Notifier::changed, this,
+            [this]()
+            {
+                setLoaded(m_loaded); // 重新着色（表格项的前景色是逐项设置的）
+            });
 }
 
 void InfoPanel::clear()
@@ -210,8 +230,7 @@ void InfoPanel::setLoaded(const LoadedImage &loaded)
                       QStringLiteral("%1 × %2").arg(loaded.width).arg(loaded.height));
     rows << qMakePair(QStringLiteral("格式"), loaded.formatName);
     rows << qMakePair(QStringLiteral("文件大小"), humanSize(loaded.fileSize));
-    rows << qMakePair(QStringLiteral("位深"),
-                      QStringLiteral("%1 位").arg(loaded.bitDepth));
+    rows << qMakePair(QStringLiteral("位深"), QStringLiteral("%1 位").arg(loaded.bitDepth));
     if (loaded.frameCount > 1)
         rows << qMakePair(QStringLiteral("帧数"), QString::number(loaded.frameCount));
     if (loaded.animated)
@@ -221,30 +240,36 @@ void InfoPanel::setLoaded(const LoadedImage &loaded)
     rows << qMakePair(QStringLiteral("透明通道"),
                       loaded.hasAlpha ? QStringLiteral("是") : QStringLiteral("否"));
 
-    if (loaded.isYuv) {
+    if (loaded.isYuv)
+    {
         rows << qMakePair(QStringLiteral("YUV 格式"), loaded.spec.fmt);
         rows << qMakePair(QStringLiteral("色彩矩阵"), matrixLabel(loaded.spec.matrix));
-        rows << qMakePair(QStringLiteral("量化范围"),
-                          loaded.spec.fullRange ? QStringLiteral("Full 0-255")
-                                                : QStringLiteral("Limited 16-235"));
+        rows << qMakePair(QStringLiteral("量化范围"), loaded.spec.fullRange
+                                                          ? QStringLiteral("Full 0-255")
+                                                          : QStringLiteral("Limited 16-235"));
         if (loaded.frameCount > 1)
-            rows << qMakePair(QStringLiteral("当前帧"),
-                              QStringLiteral("%1 / %2").arg(loaded.spec.frame + 1)
-                                  .arg(loaded.frameCount));
+            rows << qMakePair(
+                QStringLiteral("当前帧"),
+                QStringLiteral("%1 / %2").arg(loaded.spec.frame + 1).arg(loaded.frameCount));
     }
 
     m_table->setRowCount(rows.size());
-    for (int i = 0; i < rows.size(); ++i) {
+    for (int i = 0; i < rows.size(); ++i)
+    {
         m_table->setItem(i, 0, new QTableWidgetItem(rows[i].first));
         m_table->setItem(i, 1, new QTableWidgetItem(rows[i].second));
         m_table->item(i, 0)->setForeground(theme::textDim());
     }
 
-    if (loaded.exif.isEmpty()) {
+    if (loaded.exif.isEmpty())
+    {
         auto *empty = new QTreeWidgetItem(m_exif, {QStringLiteral("无 EXIF 信息"), QString()});
         empty->setForeground(0, theme::textDim());
-    } else {
-        for (const ExifGroup &group : loaded.exif) {
+    }
+    else
+    {
+        for (const ExifGroup &group : loaded.exif)
+        {
             auto *root = new QTreeWidgetItem(m_exif, {group.name, QString()});
             root->setExpanded(true);
             for (const ExifEntry &e : group.entries)
@@ -257,8 +282,7 @@ void InfoPanel::setLoaded(const LoadedImage &loaded)
 // HistogramPanel
 // ---------------------------------------------------------------------------
 
-HistogramPanel::HistogramPanel(QWidget *parent)
-    : QWidget(parent)
+HistogramPanel::HistogramPanel(QWidget *parent) : QWidget(parent)
 {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(8, 8, 8, 8);
@@ -282,9 +306,8 @@ HistogramPanel::HistogramPanel(QWidget *parent)
     hint->setProperty("role", QStringLiteral("hint"));
     layout->addWidget(hint);
 
-    connect(m_channel, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
-        m_plot->setMode(idx);
-    });
+    connect(m_channel, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            [this](int idx) { m_plot->setMode(idx); });
     connect(m_log, &QCheckBox::toggled, this, [this](bool on) { m_plot->setLog(on); });
     connect(theme::notifier(), &theme::Notifier::changed, m_plot, [this]() { m_plot->update(); });
 }
@@ -318,11 +341,12 @@ void HistogramPanel::setHistogram(const QVector<int> &hist)
 #include <QStyle>
 #include <QTimer>
 
-namespace {
+namespace
+{
 
 // 一块「标题 + 复制 + 文本」的分区（原文 / 译文各一）
-QFrame *makeSection(QWidget *parent, const QString &title, QLabel **head,
-                    QPushButton **copy, QPlainTextEdit **edit)
+QFrame *makeSection(QWidget *parent, const QString &title, QLabel **head, QPushButton **copy,
+                    QPlainTextEdit **edit)
 {
     auto *card = new QFrame(parent);
     card->setProperty("role", QStringLiteral("card"));
@@ -354,9 +378,7 @@ QFrame *makeSection(QWidget *parent, const QString &title, QLabel **head,
 
 } // namespace
 
-AiPanel::AiPanel(ai::Session *session, QWidget *parent)
-    : QWidget(parent)
-    , m_session(session)
+AiPanel::AiPanel(ai::Session *session, QWidget *parent) : QWidget(parent), m_session(session)
 {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(10, 10, 10, 10);
@@ -394,17 +416,17 @@ AiPanel::AiPanel(ai::Session *session, QWidget *parent)
     m_splitter = new QSplitter(Qt::Vertical, this);
     m_splitter->setChildrenCollapsible(false);
     QLabel *sourceHead = nullptr;
-    m_splitter->addWidget(makeSection(m_splitter, QStringLiteral("原文"), &sourceHead,
-                                      &m_copySourceBtn, &m_source));
-    m_splitter->addWidget(makeSection(m_splitter, QStringLiteral("译文"), &m_transHead,
-                                      &m_copyTransBtn, &m_trans));
+    m_splitter->addWidget(
+        makeSection(m_splitter, QStringLiteral("原文"), &sourceHead, &m_copySourceBtn, &m_source));
+    m_splitter->addWidget(
+        makeSection(m_splitter, QStringLiteral("译文"), &m_transHead, &m_copyTransBtn, &m_trans));
     m_splitter->setSizes({170, 150});
     m_splitter->setStretchFactor(0, 1);
     m_splitter->setStretchFactor(1, 1);
     layout->addWidget(m_splitter, 1);
 
     m_source->setPlaceholderText(
-            QStringLiteral("识别结果会显示在这里（可选中复制，或用下方「重试识别」修正）"));
+        QStringLiteral("识别结果会显示在这里（可选中复制，或用下方「重试识别」修正）"));
 
     // —— 翻译行：目标语言 + 翻译 ——
     auto *langRow = new QHBoxLayout();
@@ -424,13 +446,12 @@ AiPanel::AiPanel(ai::Session *session, QWidget *parent)
     auto *retryRow = new QHBoxLayout();
     retryRow->setSpacing(6);
     m_correction = new QLineEdit(this);
-    m_correction->setPlaceholderText(
-            QStringLiteral("修正说明（可留空）"));
+    m_correction->setPlaceholderText(QStringLiteral("修正说明（可留空）"));
     m_correction->setClearButtonEnabled(true);
     retryRow->addWidget(m_correction, 1);
     m_retryBtn = new QPushButton(QStringLiteral("重试识别"), this);
     m_retryBtn->setToolTip(
-            QStringLiteral("带上次原文与修正说明重新识别，让模型重点核对指出的问题"));
+        QStringLiteral("带上次原文与修正说明重新识别，让模型重点核对指出的问题"));
     m_retryBtn->setFocusPolicy(Qt::NoFocus);
     retryRow->addWidget(m_retryBtn);
     layout->addLayout(retryRow);
@@ -440,24 +461,26 @@ AiPanel::AiPanel(ai::Session *session, QWidget *parent)
     connect(m_floatBtn, &QPushButton::clicked, this, &AiPanel::floatRequested);
     connect(m_cancelBtn, &QPushButton::clicked, this, [this]() { m_session->cancel(); });
     connect(m_translateBtn, &QPushButton::clicked, this, [this]() { m_session->runTranslate(); });
-    connect(m_retryBtn, &QPushButton::clicked, this, [this]() {
-        m_session->retryOcr(m_correction->text().trimmed());
-    });
-    connect(m_lang, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int) {
-        m_session->setTargetLang(m_lang->currentData().toString());
-    });
-    connect(m_copySourceBtn, &QPushButton::clicked, this, [this]() {
-        if (m_session->sourceText().isEmpty())
-            return;
-        QApplication::clipboard()->setText(m_session->sourceText());
-        setStatus(QStringLiteral("原文已复制到剪贴板"));
-    });
-    connect(m_copyTransBtn, &QPushButton::clicked, this, [this]() {
-        if (m_session->translatedText().isEmpty())
-            return;
-        QApplication::clipboard()->setText(m_session->translatedText());
-        setStatus(QStringLiteral("译文已复制到剪贴板"));
-    });
+    connect(m_retryBtn, &QPushButton::clicked, this,
+            [this]() { m_session->retryOcr(m_correction->text().trimmed()); });
+    connect(m_lang, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            [this](int) { m_session->setTargetLang(m_lang->currentData().toString()); });
+    connect(m_copySourceBtn, &QPushButton::clicked, this,
+            [this]()
+            {
+                if (m_session->sourceText().isEmpty())
+                    return;
+                QApplication::clipboard()->setText(m_session->sourceText());
+                setStatus(QStringLiteral("原文已复制到剪贴板"));
+            });
+    connect(m_copyTransBtn, &QPushButton::clicked, this,
+            [this]()
+            {
+                if (m_session->translatedText().isEmpty())
+                    return;
+                QApplication::clipboard()->setText(m_session->translatedText());
+                setStatus(QStringLiteral("译文已复制到剪贴板"));
+            });
     connect(m_session, &ai::Session::changed, this, &AiPanel::refresh);
 
     m_tick = new QTimer(this);
@@ -483,11 +506,13 @@ void AiPanel::refresh()
     const bool hasTrans = m_session->hasTranslation();
 
     // —— 文本：内容没变就不重设，避免滚动位置被重置 ——
-    if (m_sourceCache != m_session->sourceText()) {
+    if (m_sourceCache != m_session->sourceText())
+    {
         m_sourceCache = m_session->sourceText();
         m_source->setPlainText(m_sourceCache);
     }
-    if (m_transCache != m_session->translatedText()) {
+    if (m_transCache != m_session->translatedText())
+    {
         m_transCache = m_session->translatedText();
         m_trans->setPlainText(m_transCache);
         m_trans->verticalScrollBar()->setValue(0);
@@ -503,9 +528,11 @@ void AiPanel::refresh()
     m_correction->setEnabled(belongs && !busy);
     m_lang->setEnabled(!busy);
     m_cancelBtn->setVisible(busy);
-    if (m_session->targetLang() != m_lang->currentData().toString()) {
+    if (m_session->targetLang() != m_lang->currentData().toString())
+    {
         const int idx = m_lang->findData(m_session->targetLang());
-        if (idx >= 0) {
+        if (idx >= 0)
+        {
             QSignalBlocker blocker(m_lang);
             m_lang->setCurrentIndex(idx);
         }
@@ -525,24 +552,29 @@ void AiPanel::updateStatusOnly()
     QString text;
     bool error = false;
 
-    if (m_session->busy()) {
-        text = QStringLiteral("%1中… %2s").arg(m_session->jobLabel())
-                       .arg(ms / 1000.0, 0, 'f', 1);
+    if (m_session->busy())
+    {
+        text = QStringLiteral("%1中… %2s").arg(m_session->jobLabel()).arg(ms / 1000.0, 0, 'f', 1);
         if (!m_session->currentTitle().isEmpty())
             text += QStringLiteral(" · ") + m_session->currentTitle();
-    } else if (m_session->state() == ai::Session::State::Failed) {
+    }
+    else if (m_session->state() == ai::Session::State::Failed)
+    {
         text = QStringLiteral("失败：%1（上次结果已保留）").arg(m_session->error());
         error = true;
-    } else if (m_session->hasSource()) {
+    }
+    else if (m_session->hasSource())
+    {
         text = QStringLiteral("最近一次 %1 · %2s · %3")
-                       .arg(m_session->jobLabel())
-                       .arg(ms / 1000.0, 0, 'f', 1)
-                       .arg(m_session->resultTitle().isEmpty()
-                                    ? m_session->currentTitle()
-                                    : m_session->resultTitle());
+                   .arg(m_session->jobLabel())
+                   .arg(ms / 1000.0, 0, 'f', 1)
+                   .arg(m_session->resultTitle().isEmpty() ? m_session->currentTitle()
+                                                           : m_session->resultTitle());
         if (!m_session->belongsToCurrent())
             text += QStringLiteral("（属于另一张图）");
-    } else {
+    }
+    else
+    {
         // 无任务且无结果：不显示引导文案（面板本身已有 设置/浮出 与画布右键入口），
         // 隐藏状态文字避免占两行空白
         text = QString();
