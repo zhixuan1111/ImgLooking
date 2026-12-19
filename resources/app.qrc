@@ -1,0 +1,8 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource>
+        <file>app.ico</file>
+        <file>check.png</file>
+        <file>dash.png</file>
+    </qresource>
+</RCC>

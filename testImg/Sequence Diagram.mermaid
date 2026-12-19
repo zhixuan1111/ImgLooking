@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant U as 用户
+    participant W as 前端
+    participant S as 服务端
+    participant DB as 数据库
+
+    U->>W: 点击登录
+    W->>S: POST /login
+    S->>DB: 查询用户
+    DB-->>S: 返回用户记录
+    alt 密码正确
+        S-->>W: 返回 token
+        W-->>U: 登录成功
+    else 密码错误
+        S-->>W: 401 错误
+        W-->>U: 提示密码错误
+    end

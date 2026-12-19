@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <!-- 天空渐变 -->
+    <linearGradient id="skyGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#1a0533;stop-opacity:1" />
+      <stop offset="40%" style="stop-color:#4a1a6b;stop-opacity:1" />
+      <stop offset="70%" style="stop-color:#e8654a;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#f4a460;stop-opacity:1" />
+    </linearGradient>
+    
+    <!-- 太阳光晕 -->
+    <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" style="stop-color:#fff7a0;stop-opacity:0.8" />
+      <stop offset="50%" style="stop-color:#ffcc00;stop-opacity:0.3" />
+      <stop offset="100%" style="stop-color:#ff6600;stop-opacity:0" />
+    </radialGradient>
+    
+    <!-- 水面渐变 -->
+    <linearGradient id="waterGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#f4a460;stop-opacity:0.8" />
+      <stop offset="30%" style="stop-color:#2a5a8c;stop-opacity:0.9" />
+      <stop offset="100%" style="stop-color:#0d1b3e;stop-opacity:1" />
+    </linearGradient>
+    
+    <!-- 山脉渐变1 -->
+    <linearGradient id="mountain1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#2d1b4e;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#1a0f2e;stop-opacity:1" />
+    </linearGradient>
+    
+    <!-- 山脉渐变2 -->
+    <linearGradient id="mountain2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#3d2b5e;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#2a1a40;stop-opacity:1" />
+    </linearGradient>
+
+    <!-- 山脉渐变3 -->
+    <linearGradient id="mountain3" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#4a3a6e;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#352550;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- 天空背景 -->
+  <rect x="0" y="0" width="800" height="600" fill="url(#skyGradient)" />
+  
+  <!-- 星星 -->
+  <circle cx="120" cy="60" r="1.5" fill="white" opacity="0.8" />
+  <circle cx="250" cy="40" r="1" fill="white" opacity="0.6" />
+  <circle cx="380" cy="80" r="1.5" fill="white" opacity="0.7" />
+  <circle cx="550" cy="35" r="1" fill="white" opacity="0.5" />
+  <circle cx="680" cy="70" r="1.5" fill="white" opacity="0.8" />
+  <circle cx="720" cy="30" r="1" fill="white" opacity="0.6" />
+  <circle cx="80" cy="120" r="1" fill="white" opacity="0.4" />
+  <circle cx="460" cy="50" r="1.2" fill="white" opacity="0.7" />
+  <circle cx="630" cy="110" r="1" fill="white" opacity="0.5" />
+  <circle cx="200" cy="100" r="0.8" fill="white" opacity="0.6" />
+  
+  <!-- 太阳光晕 -->
+  <circle cx="600" cy="320" r="120" fill="url(#sunGlow)" />
+  
+  <!-- 太阳 -->
+  <circle cx="600" cy="320" r="45" fill="#fff7a0" />
+  <circle cx="600" cy="320" r="40" fill="#ffdd33" />
+  
+  <!-- 云朵 -->
+  <g opacity="0.3">
+    <ellipse cx="200" cy="120" rx="80" ry="20" fill="#e8a0a0" />
+    <ellipse cx="230" cy="110" rx="60" ry="18" fill="#e8a0a0" />
+    <ellipse cx="170" cy="115" rx="50" ry="15" fill="#e8a0a0" />
+  </g>
+  <g opacity="0.2">
+    <ellipse cx="500" cy="90" rx="100" ry="18" fill="#d4a0c0" />
+    <ellipse cx="540" cy="80" rx="70" ry="15" fill="#d4a0c0" />
+  </g>
+  
+  <!-- 飞鸟 -->
+  <g stroke="#1a0533" stroke-width="2" fill="none" opacity="0.7">
+    <path d="M 150 180 Q 160 170 170 180 Q 180 170 190 180" />
+    <path d="M 220 150 Q 228 142 236 150 Q 244 142 252 150" />
+    <path d="M 320 200 Q 328 192 336 200 Q 344 192 352 200" />
+    <path d="M 180 220 Q 186 214 192 220 Q 198 214 204 220" />
+  </g>
+  
+  <!-- 远山（最远） -->
+  <polygon points="0,420 100,300 200,350 300,280 400,340 500,290 600,350 700,300 800,380 800,600 0,600" fill="url(#mountain1)" opacity="0.8" />
+  
+  <!-- 中景山脉 -->
+  <polygon points="0,450 150,340 280,400 400,330 520,390 650,340 800,420 800,600 0,600" fill="url(#mountain2)" opacity="0.9" />
+  
+  <!-- 近景山脉 -->
+  <polygon points="0,500 200,380 350,440 500,370 650,430 800,460 800,600 0,600" fill="url(#mountain3)" />
+  
+  <!-- 水面 -->
+  <rect x="0" y="480" width="800" height="120" fill="url(#waterGradient)" opacity="0.7" />
+  
+  <!-- 水面倒影（太阳） -->
+  <ellipse cx="600" cy="520" rx="60" ry="8" fill="#ffdd33" opacity="0.3" />
+  <ellipse cx="600" cy="540" rx="40" ry="5" fill="#ffdd33" opacity="0.2" />
+  <ellipse cx="600" cy="555" rx="25" ry="3" fill="#ffdd33" opacity="0.1" />
+  
+  <!-- 水面波纹 -->
+  <path d="M 100 510 Q 150 505 200 510 Q 250 515 300 510 Q 350 505 400 510" stroke="#4a8abc" stroke-width="1" fill="none" opacity="0.3" />
+  <path d="M 450 530 Q 500 525 550 530 Q 600 535 650 530 Q 700 525 750 530" stroke="#4a8abc" stroke-width="1" fill="none" opacity="0.25" />
+  <path d="M 150 550 Q 200 545 250 550 Q 300 555 350 550" stroke="#3a7aac" stroke-width="1" fill="none" opacity="0.2" />
+  <path d="M 500 560 Q 550 555 600 560 Q 650 565 700 560" stroke="#3a7aac" stroke-width="1" fill="none" opacity="0.15" />
+  
+  <!-- 前景剪影 - 左侧松树 -->
+  <g fill="#0a0510">
+    <polygon points="60,480 80,380 100,480" />
+    <polygon points="45,430 80,340 115,430" />
+    <polygon points="50,390 80,310 110,390" />
+    <rect x="75" y="470" width="10" height="30" />
+  </g>
+  
+  <!-- 前景剪影 - 右侧松树 -->
+  <g fill="#0a0510">
+    <polygon points="710,480 730,400 750,480" />
+    <polygon points="695,440 730,360 765,440" />
+    <polygon points="700,400 730,330 760,400" />
+    <rect x="725" y="470" width="10" height="30" />
+  </g>
+  
+  <!-- 前景小草丛 -->
+  <g fill="#0a0510" opacity="0.9">
+    <path d="M 300 490 Q 305 470 310 490 Q 315 465 320 490" />
+    <path d="M 450 485 Q 455 468 460 485 Q 465 462 470 485" />
+    <path d="M 180 495 Q 185 478 190 495 Q 195 472 200 495" />
+  </g>
+  
+  <!-- 前景地面 -->
+  <rect x="0" y="570" width="800" height="30" fill="#0a0510" opacity="0.8" />
+  
+  <!-- 月亮（左上角） -->
+  <circle cx="100" cy="80" r="25" fill="#e8e0d0" opacity="0.6" />
+  <circle cx="108" cy="75" r="22" fill="url(#skyGradient)" opacity="0.8" />
+</svg>

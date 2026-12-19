@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ImgLooking 统一字号方案 · 预览</title>
+<style>
+  :root {
+    --window: #f6f5f2;
+    --surface: #ffffff;
+    --surface-alt: #f1efeb;
+    --border: #e6e3dc;
+    --border-strong: #d5d1c8;
+    --text: #23231f;
+    --muted: #6a6862;
+    --faint: #9a968c;
+    --accent: #7c72e0;
+    --accent-soft: #eceafb;
+    --on-accent-soft: #3d3699;
+    --primary: #1e9e6f;
+    --success: #1e9e6f;
+    --warning: #b57b16;
+    --danger: #c9433c;
+    --radius-card: 12px;
+    --radius-ctrl: 8px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 24px 56px;
+    background: var(--window);
+    color: var(--text);
+    font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 20px; font-weight: 600; letter-spacing: 0; }
+  .sub { color: var(--muted); font-size: 12px; margin-bottom: 24px; }
+  .tag {
+    display: inline-block; padding: 2px 8px; border-radius: 8px;
+    background: var(--accent-soft); color: var(--on-accent-soft);
+    font-size: 11px; font-weight: 600; vertical-align: 2px; margin-left: 8px;
+  }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-card); padding: 18px 20px;
+    margin-bottom: 18px;
+  }
+  h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 14px; }
+  .scale-row {
+    display: grid; grid-template-columns: 128px 210px 1fr;
+    gap: 12px; align-items: baseline;
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+  }
+  .scale-row:last-child { border-bottom: none; padding-bottom: 2px; }
+  .lv { font-size: 12px; color: var(--muted); }
+  .lv b { display: block; color: var(--text); font-size: 12px; font-weight: 600; }
+  .lv code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 11px; color: var(--faint); }
+  .sample { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .f16 { font-size: 16px; font-weight: 600; }
+  .f14 { font-size: 14px; font-weight: 600; }
+  .f13b { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .f13 { font-size: 13px; }
+  .f12 { font-size: 12px; color: var(--muted); }
+  .f11 { font-size: 11px; font-weight: 600; }
+  .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+  .use { font-size: 12px; color: var(--muted); }
+  .mono-inline { font-family: "Cascadia Mono", Consolas, monospace; font-size: 11px; color: var(--faint); }
+  .cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .panel-demo {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px;
+  }
+  .panel-demo h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--faint); }
+  .panel-demo p { margin: 4px 0; }
+  .dim { color: var(--muted); }
+  .fake-nav {
+    display: flex; gap: 2px; align-items: center; padding-bottom: 7px;
+    border-bottom: 1px solid var(--border); margin-bottom: 8px;
+  }
+  .fake-nav span { font-size: 13px; color: var(--muted); padding: 2px 6px; }
+  .fake-nav .on { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+  .url-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .cmp-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .cmp-label b { color: var(--text); font-weight: 600; }
+  .mini-url {
+    width: 320px; max-width: 100%;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px;
+  }
+  .status-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 3px; background: var(--success); margin-right: 6px; vertical-align: 1px; }
+  .svc { font-size: 13px; font-weight: 600; color: var(--success); }
+  .btn {
+    border: 1px solid var(--border); background: var(--surface); border-radius: 8px;
+    padding: 3px 10px; font-size: 13px; color: var(--muted); line-height: 1.4;
+  }
+  .btn.small { font-size: 12px; padding: 2px 10px; }
+  .input-row { display: flex; gap: 6px; margin-bottom: 12px; }
+  .input {
+    flex: 1; border: 1px solid var(--border-strong); border-radius: 8px;
+    padding: 6px 10px; font-size: 13px; color: var(--muted);
+    background: var(--surface); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .load-btn {
+    border: 1px solid var(--accent); background: var(--accent-soft); color: var(--on-accent-soft);
+    border-radius: 8px; padding: 6px 14px; font-size: 13px; font-weight: 600;
+  }
+  .listhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .listhead .t { font-weight: 600; color: var(--muted); }
+  .listhead .c { font-size: 12px; color: var(--faint); }
+  .row {
+    border: 1px solid var(--border); border-radius: 9px; padding: 9px 10px;
+    display: flex; gap: 9px; align-items: flex-start;
+  }
+  .row + .row { margin-top: -1px; border-top-left-radius: 0; border-top-right-radius: 0; }
+  .row.first { border-top-left-radius: 9px; border-top-right-radius: 9px; }
+  .thumb {
+    width: 40px; height: 40px; border-radius: 6px; background: var(--surface-alt);
+    flex: 0 0 40px;
+  }
+  .rowmain { flex: 1; min-width: 0; }
+  .rowtop { display: flex; align-items: center; gap: 6px; }
+  .name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge {
+    font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 8px;
+    background: var(--surface-alt); color: var(--muted); flex: 0 0 auto;
+  }
+  .badge.accent { background: var(--accent); color: #fff; }
+  .old-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .new-meta { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .rowline-old { font-size: 13px; color: var(--success); font-weight: 500; margin-top: 2px; }
+  .rowline-new { font-size: 13px; color: var(--success); font-weight: 500; margin-top: 2px; }
+  .rowbtn { border: 1px solid var(--border-strong); border-radius: 8px; padding: 5px 10px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .rowbtn.green { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .rowbtn.old { font-size: 12px; font-weight: 600; padding: 4px 8px; }
+  .detail {
+    border: 1px solid var(--border); background: #fbfaf8; border-radius: 10px;
+    padding: 9px 10px; margin-top: 8px;
+  }
+  .linkbox {
+    border: 1px solid var(--border-strong); border-radius: 7px;
+    padding: 5px 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  .old-link { font-size: 12px; font-family: "Cascadia Mono", Consolas, monospace; color: var(--text); }
+  .new-link { font-size: 13px; font-family: "Cascadia Mono", Consolas, monospace; color: var(--text); }
+  .detailmeta { margin-top: 5px; color: var(--muted); }
+  .detailmeta.old { font-size: 12px; }
+  .detailmeta.new { font-size: 13px; }
+  .detailacts { text-align: right; margin-top: 5px; color: var(--accent); font-size: 13px; font-weight: 500; }
+  .detailacts span { color: var(--danger); margin-left: 14px; }
+  .callout { font-size: 12px; color: var(--muted); margin-top: 9px; line-height: 1.6; }
+  .callout b { color: var(--text); font-weight: 600; }
+  .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .rule { background: var(--surface-alt); border-radius: 8px; padding: 10px 12px; }
+  .rule b { display: block; font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+  .rule span { font-size: 12px; color: var(--muted); }
+  @media (max-width: 860px) {
+    .scale-row { grid-template-columns: 110px 150px 1fr; }
+    .cols { grid-template-columns: repeat(2, 1fr); }
+    .url-compare { grid-template-columns: 1fr; }
+    .rules { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>统一字号方案<span class="tag">供审核 · 暂未改代码</span></h1>
+  <div class="sub">基准正文 13px · 五档字号 16 / 14 / 13 / 12 / 11 + 等宽 13 · 层次靠字重与颜色，不靠不断缩小字号</div>
+
+  <div class="card">
+    <h2>1 · 字号阶梯</h2>
+    <div class="scale-row">
+      <div class="lv"><b>L1 页面标题</b><code>fontPage</code></div>
+      <div class="sample f16">设置 / 图片 URL</div>
+      <div class="use"><b>16px · 600</b>　每屏唯一主标题：设置页标题、关于窗口、独立功能页标题</div>
+    </div>
+    <div class="scale-row">
+      <div class="lv"><b>L2 条目标题</b><code>fontItem</code></div>
+      <div class="sample f14">check.png　对话框标题</div>
+      <div class="use"><b>14px · 600</b>　对话框标题、URL 行名称、AI 浮层卡标题、空状态主句</div>
+    </div>
+    <div class="scale-row">
+      <div class="lv"><b>L3 区块标题</b><code>fontBody 600</code></div>
+      <div class="sample f13b">图片 · 分享服务运行中 · 原文 / 译文</div>
+      <div class="use"><b>13px · 600</b>　设置分组/节标题、AI 栏头、URL 列表头与服务状态、表头强调</div>
+    </div>
+    <div class="scale-row">
+      <div class="lv"><b>L4 正文与控件</b><code>fontBody</code></div>
+      <div class="sample f13">12×12 · 244 B　·　输入框、按钮、表格单元格、确认说明</div>
+      <div class="use"><b>13px · 400 / 500</b>　表格/树正文、输入框、下拉、复选、按钮、设置项、URL 元信息与详情说明</div>
+    </div>
+    <div class="scale-row">
+      <div class="lv"><b>L5 辅助信息</b><code>fontSmall</code></div>
+      <div class="sample f12">粘贴图片 URL（https://…）　·　2 张　·　坐标刻度 0 / 128 / 255</div>
+      <div class="use"><b>12px · 400</b>　提示语、表头、列表计数、AI 卡状态、直方图提示与刻度、状态栏</div>
+    </div>
+    <div class="scale-row">
+      <div class="lv"><b>L6 徽标微型</b><code>fontHint</code></div>
+      <div class="sample"><span class="badge accent f11" style="font-size:11px">当前</span>　<span class="badge f11" style="font-size:11px">历史</span>　<span class="f11">Ctrl+I</span></div>
+      <div class="use"><b>11px · 500 / 600</b>　仅限徽标、胶囊、角标、快捷键；不放句子或独立必要信息</div>
+    </div>
+    <div class="scale-row">
+      <div class="lv"><b>Mono 等宽</b><code>fontMono</code></div>
+      <div class="sample mono">http://192.168.18.162:49300/s/3d0f</div>
+      <div class="use"><b>13px · 400</b>　详情卡 URL、Hex 视图；与正文同大，不再用 12px / 10pt</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2 · 四个面板切换时的正文基准（统一为 13px）</h2>
+    <div class="cols">
+      <div class="panel-demo">
+        <h3>信息</h3>
+        <p class="f13">文件名　check.png</p>
+        <p class="f13 dim">尺寸　　12 × 12</p>
+        <p class="f12">表头 / 次要说明走 12px</p>
+      </div>
+      <div class="panel-demo">
+        <h3>直方图</h3>
+        <p class="f13">RGB 叠加　☑ 对数</p>
+        <p class="f12">横轴 0–255，纵轴为像素数量</p>
+        <p class="f12 dim">刻度 0 · 128 · 255（12px，不再 ×0.85）</p>
+      </div>
+      <div class="panel-demo">
+        <h3>AI 识图 / 翻译</h3>
+        <p class="f13b">原文 / 译文</p>
+        <p class="f13">识别与翻译结果正文 13px</p>
+        <p class="f12">状态与提示 12px；徽标 11px</p>
+      </div>
+      <div class="panel-demo">
+        <h3>图片 URL</h3>
+        <p class="f13">● 分享服务运行中</p>
+        <p class="f13 dim">12×12 · 244 B</p>
+        <p class="f13"><span class="dot"></span>有效 · 剩 23 时 59 分</p>
+        <p class="f12">输入提示 / 计数 12px；徽标 11px</p>
+      </div>
+    </div>
+    <div class="callout">切页时正文基准保持一致：<b>信息表格、直方图控件、AI 正文、URL 元信息与状态行全部 13px</b>；小一号只用于真正的辅助信息（12px）和短徽标（11px）。</div>
+  </div>
+
+  <div class="card">
+    <h2>3 · 图片 URL 面板：调整前 / 调整后</h2>
+    <div class="url-compare">
+      <div>
+        <div class="cmp-label"><b>现状</b>　元信息 / 详情说明 / URL 12px，设置与次要按钮 12px</div>
+        <div class="mini-url">
+          <div class="status-row">
+            <span class="svc"><span class="dot"></span>分享服务运行中</span>
+            <span class="btn small">设置</span>
+          </div>
+          <div class="input-row">
+            <div class="input">粘贴图片 URL（https://…）</div>
+            <span class="load-btn">加载</span>
+          </div>
+          <div class="listhead"><span class="t" style="font-size:12px">图片</span><span class="c">2 张</span></div>
+          <div class="row first">
+            <div class="thumb"></div>
+            <div class="rowmain">
+              <div class="rowtop"><span class="name">check.png</span><span class="badge">历史</span></div>
+              <div class="old-meta">12×12 · 244 B</div>
+              <div class="rowline-old">● 有效 · 剩 23 时 59 分</div>
+            </div>
+            <span class="rowbtn green old">复制</span>
+          </div>
+          <div class="detail">
+            <div class="linkbox old-link">http://192.168.18.162:49300/s/3d0f…</div>
+            <div class="detailmeta old">有效期至 12-20 00:58 · 剩 23 时 59 分</div>
+            <div class="detailacts">重新生成…<span>撤销</span></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="cmp-label"><b>调整后</b>　元信息 / 详情说明 / URL 回到 13px，按钮统一 13px</div>
+        <div class="mini-url">
+          <div class="status-row">
+            <span class="svc"><span class="dot"></span>分享服务运行中</span>
+            <span class="btn">设置</span>
+          </div>
+          <div class="input-row">
+            <div class="input">粘贴图片 URL（https://…）</div>
+            <span class="load-btn">加载</span>
+          </div>
+          <div class="listhead"><span class="t f13b">图片</span><span class="c">2 张</span></div>
+          <div class="row first">
+            <div class="thumb"></div>
+            <div class="rowmain">
+              <div class="rowtop"><span class="name">check.png</span><span class="badge">历史</span></div>
+              <div class="new-meta">12×12 · 244 B</div>
+              <div class="rowline-new">● 有效 · 剩 23 时 59 分</div>
+            </div>
+            <span class="rowbtn green">复制</span>
+          </div>
+          <div class="detail">
+            <div class="linkbox new-link">http://192.168.18.162:49300/s/3d0f…</div>
+            <div class="detailmeta new">有效期至 12-20 00:58 · 剩 23 时 59 分</div>
+            <div class="detailacts">重新生成…<span>撤销</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="callout">
+      <b>主要变化：</b>行元信息 12→13、详情卡说明 12→13、URL 等宽 12→13、设置与次要按钮 12→13、列表头 12→13/600、空状态标题 13→14/600。<br>
+      <b>保持：</b>行名称 14px、状态行 13px、主按钮 13px、徽标 11px、输入提示与计数 12px。窄宽度下只允许换行，不再降字号。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>4 · 执行规则</h2>
+    <div class="rules">
+      <div class="rule"><b>按钮统一 13px</b><span>含 compact 紧凑按钮；高度不变（主按钮 34 / 次按钮 28）。</span></div>
+      <div class="rule"><b>11px 只给徽标</b><span>徽标、胶囊、角标、快捷键；提示语最低 12px，正文 13px。</span></div>
+      <div class="rule"><b>全部走令牌</b><span>QSS 不再裸写 px；直方图刻度等代码绘制改用 fontSmall，不再 ×0.85。</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

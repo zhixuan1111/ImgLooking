@@ -1,0 +1,796 @@
+#include "core/urlshare/shareservice.h"
+
+#include "core/urlshare/config.h"
+#include "core/urlshare/util.h"
+
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QRegularExpression>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTimer>
+#include <QUuid>
+
+#include <algorithm>
+
+namespace urlshare {
+namespace {
+
+QString resolveDataDir()
+{
+    const QString env = qEnvironmentVariable("IMGLOOKING_URLSHARE_DIR");
+    if (!env.isEmpty())
+        return env;
+    QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (base.isEmpty())
+        base = QDir::tempPath() + QStringLiteral("/ImgLooking");
+    return base + QStringLiteral("/urlshare");
+}
+
+QByteArray reasonPhrase(int code)
+{
+    switch (code) {
+    case 200: return "OK";
+    case 400: return "Bad Request";
+    case 404: return "Not Found";
+    case 405: return "Method Not Allowed";
+    case 410: return "Gone";
+    case 413: return "Payload Too Large";
+    case 431: return "Request Header Fields Too Large";
+    default: return "OK";
+    }
+}
+
+const char *kPageCss = R"CSS(
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: #f4f3ef; color: #23231f;
+  font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 100vh; padding: 24px 16px; }
+.card { display: flex; flex-direction: column; align-items: center; gap: 14px;
+  max-width: 100%; }
+img { display: block; max-width: 100%; max-height: calc(100vh - 110px);
+  border-radius: 10px; box-shadow: 0 6px 28px rgba(0,0,0,.14);
+  background: #fff; }
+h1 { font-size: 20px; font-weight: 600; margin: 0; }
+p { margin: 0; color: #6a6862; font-size: 14px; line-height: 1.6; text-align: center;
+  max-width: 420px; }
+footer { margin-top: 4px; color: #94918a; font-size: 12px; line-height: 1.7;
+  text-align: center; }
+.dim { color: #a3a099; font-size: 11px; }
+.brand { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #7c72e0; display: inline-block; }
+@media (prefers-color-scheme: dark) {
+  body { background: #1c1b19; color: #ecebe6; }
+  p { color: #a9a69e; }
+  footer, .dim { color: #85827b; }
+  img { background: #262522; box-shadow: 0 6px 28px rgba(0,0,0,.45); }
+}
+)CSS";
+
+QString pageShell(const QString &title, const QString &bodyHtml)
+{
+    return QStringLiteral("<!doctype html><html lang=\"zh-CN\"><head>"
+                          "<meta charset=\"utf-8\">"
+                          "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+                          "<meta name=\"robots\" content=\"noindex,nofollow\">"
+                          "<title>%1</title><style>%2</style></head>"
+                          "<body>%3</body></html>")
+            .arg(urlshare::htmlEscape(title), QString::fromUtf8(kPageCss), bodyHtml);
+}
+
+QString messagePageHtml(const QString &title, const QString &message)
+{
+    const QString body = QStringLiteral(
+                                 "<main class=\"card\"><h1>%1</h1><p>%2</p></main>"
+                                 "<footer><span class=\"brand\"><span class=\"dot\"></span>"
+                                 "ImgLooking 图片分享</span></footer>")
+                                 .arg(urlshare::htmlEscape(title), urlshare::htmlEscape(message));
+    return pageShell(title, body);
+}
+
+QString viewerPageHtml(const QString &id, const QString &remainText)
+{
+    const QString body = QStringLiteral(
+                                 "<main class=\"card\"><img src=\"/s/%1/raw\" alt=\"分享的图片\">"
+                                 "</main><footer>由 ImgLooking 分享 · 此链接将在 <b>%2</b> 后失效"
+                                 "<br><span class=\"dim\">此链接由分享者的软件直接提供，仅在对方软件运行期间可访问。</span>"
+                                 "</footer>")
+                                 .arg(id, urlshare::htmlEscape(remainText));
+    return pageShell(QStringLiteral("图片分享"), body);
+}
+
+} // namespace
+
+ShareService::ShareService(const QString &dataDir, QObject *parent)
+    : QObject(parent)
+    , m_dataDir(dataDir.isEmpty() ? resolveDataDir() : dataDir)
+{
+    QDir().mkpath(m_dataDir + QStringLiteral("/objects"));
+    QDir().mkpath(m_dataDir + QStringLiteral("/thumbs"));
+    loadHistory();
+
+    m_timer = new QTimer(this);
+    m_timer->setInterval(30000);
+    connect(m_timer, &QTimer::timeout, this, &ShareService::purgeExpiredNow);
+    m_timer->start();
+}
+
+ShareService::~ShareService()
+{
+    stopServer();
+    qDeleteAll(m_records);
+    m_records.clear();
+    m_byId.clear();
+}
+
+ShareService &ShareService::instance()
+{
+    // 故意不析构（随进程退出）：避免静态析构与 socket 事件顺序打架
+    static ShareService *s = new ShareService();
+    return *s;
+}
+
+qint64 ShareService::nowMs() const
+{
+    return QDateTime::currentMSecsSinceEpoch();
+}
+
+bool ShareService::isActive(const ShareRecord *r, qint64 now)
+{
+    return r && !r->revoked && now < r->expiresAt && !r->objectPath.isEmpty();
+}
+
+bool ShareService::isExpired(const ShareRecord *r, qint64 now)
+{
+    return r && !r->revoked && now >= r->expiresAt;
+}
+
+// ---------------------------------------------------------------------------
+// 记录仓库
+// ---------------------------------------------------------------------------
+
+void ShareService::loadHistory()
+{
+    m_loaded = true;
+    QDir dir(m_dataDir);
+    const Settings st = loadSettings();
+    if (!st.rememberRecords) {
+        // 「不记住」：清掉上次留下的记录与对象，避免旧链接在本机继续可访问
+        wipeDataDir();
+        return;
+    }
+    QFile f(m_dataDir + QStringLiteral("/records.json"));
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+    f.close();
+    if (!doc.isArray())
+        return;
+    const QJsonArray arr = doc.array();
+    const qint64 now = nowMs();
+    for (const QJsonValue &v : arr) {
+        const QJsonObject o = v.toObject();
+        ShareRecord *r = new ShareRecord;
+        r->id = o.value(QStringLiteral("id")).toString();
+        r->url = o.value(QStringLiteral("url")).toString();
+        r->sourceKey = o.value(QStringLiteral("sourceKey")).toString();
+        r->sourcePath = o.value(QStringLiteral("sourcePath")).toString();
+        r->sourceUrl = o.value(QStringLiteral("sourceUrl")).toString();
+        r->name = o.value(QStringLiteral("name")).toString();
+        r->mime = o.value(QStringLiteral("mime")).toString();
+        r->sizeBytes = qint64(o.value(QStringLiteral("size")).toDouble());
+        r->width = o.value(QStringLiteral("width")).toInt();
+        r->height = o.value(QStringLiteral("height")).toInt();
+        r->createdAt = qint64(o.value(QStringLiteral("createdAt")).toDouble());
+        r->expiresAt = qint64(o.value(QStringLiteral("expiresAt")).toDouble());
+        r->revoked = o.value(QStringLiteral("revoked")).toBool(false);
+        const QString objName = o.value(QStringLiteral("object")).toString();
+        if (!objName.isEmpty()) {
+            const QString p = m_dataDir + QStringLiteral("/objects/") + objName;
+            if (QFileInfo::exists(p))
+                r->objectPath = p;
+        }
+        const QString thumbName = o.value(QStringLiteral("thumb")).toString();
+        if (!thumbName.isEmpty()) {
+            const QString p = m_dataDir + QStringLiteral("/thumbs/") + thumbName;
+            if (QFileInfo::exists(p)) {
+                r->thumbPath = p;
+                r->thumb.load(p);
+            }
+        }
+        if (r->id.isEmpty() || r->url.isEmpty() || r->sourceKey.isEmpty()) {
+            delete r;
+            continue;
+        }
+        if (!r->objectPath.isEmpty() && !isActive(r, now) && now >= r->expiresAt && !r->revoked) {
+            // 过期副本：读进来时顺手删掉本体
+            QFile::remove(r->objectPath);
+            r->objectPath.clear();
+        }
+        m_records.append(r);
+    }
+    std::sort(m_records.begin(), m_records.end(), [](const ShareRecord *a, const ShareRecord *b) {
+        return a->createdAt > b->createdAt;
+    });
+    for (ShareRecord *r : m_records)
+        m_byId.insert(r->id, r);
+    trimHistory();
+}
+
+void ShareService::persist()
+{
+    const Settings st = loadSettings();
+    QJsonArray arr;
+    if (st.rememberRecords) {
+        for (const ShareRecord *r : m_records) {
+            QJsonObject o;
+            o.insert(QStringLiteral("id"), r->id);
+            o.insert(QStringLiteral("url"), r->url);
+            o.insert(QStringLiteral("sourceKey"), r->sourceKey);
+            o.insert(QStringLiteral("sourcePath"), r->sourcePath);
+            o.insert(QStringLiteral("sourceUrl"), r->sourceUrl);
+            o.insert(QStringLiteral("name"), r->name);
+            o.insert(QStringLiteral("mime"), r->mime);
+            o.insert(QStringLiteral("size"), double(r->sizeBytes));
+            o.insert(QStringLiteral("width"), r->width);
+            o.insert(QStringLiteral("height"), r->height);
+            o.insert(QStringLiteral("createdAt"), double(r->createdAt));
+            o.insert(QStringLiteral("expiresAt"), double(r->expiresAt));
+            o.insert(QStringLiteral("revoked"), r->revoked);
+            o.insert(QStringLiteral("object"),
+                     r->objectPath.isEmpty() ? QString()
+                                             : QFileInfo(r->objectPath).fileName());
+            o.insert(QStringLiteral("thumb"),
+                     r->thumbPath.isEmpty() ? QString() : QFileInfo(r->thumbPath).fileName());
+            arr.append(o);
+        }
+    }
+    QSaveFile f(m_dataDir + QStringLiteral("/records.json"));
+    if (!f.open(QIODevice::WriteOnly))
+        return;
+    f.write(QJsonDocument(arr).toJson(QJsonDocument::Compact));
+    f.commit();
+}
+
+void ShareService::wipeDataDir()
+{
+    QDir dir(m_dataDir);
+    for (const QString &sub : {QStringLiteral("objects"), QStringLiteral("thumbs")}) {
+        QDir d(m_dataDir + QLatin1Char('/') + sub);
+        for (const QString &name : d.entryList(QDir::Files))
+            d.remove(name);
+    }
+    QFile::remove(m_dataDir + QStringLiteral("/records.json"));
+    Q_UNUSED(dir)
+}
+
+void ShareService::trimHistory()
+{
+    // 最多 50 条：先淘汰最旧的已失效记录；还不够才动最旧的有效记录（同时撤销）
+    while (m_records.size() > 50) {
+        int victim = -1;
+        for (int i = m_records.size() - 1; i >= 0; --i) {
+            if (!isActive(m_records.at(i), nowMs())) {
+                victim = i;
+                break;
+            }
+        }
+        if (victim < 0)
+            victim = m_records.size() - 1;
+        removeRecordRaw(m_records.at(victim));
+    }
+}
+
+void ShareService::deleteRecordFiles(ShareRecord *r)
+{
+    if (!r->objectPath.isEmpty()) {
+        QFile::remove(r->objectPath);
+        r->objectPath.clear();
+    }
+    if (!r->thumbPath.isEmpty()) {
+        QFile::remove(r->thumbPath);
+        r->thumbPath.clear();
+    }
+}
+
+void ShareService::revokeRaw(ShareRecord *r)
+{
+    if (!r)
+        return;
+    r->revoked = true;
+    if (!r->objectPath.isEmpty()) {
+        QFile::remove(r->objectPath);
+        r->objectPath.clear();
+    }
+}
+
+void ShareService::removeRecordRaw(ShareRecord *r)
+{
+    if (!r)
+        return;
+    deleteRecordFiles(r);
+    m_records.removeAll(r);
+    m_byId.remove(r->id);
+    delete r;
+}
+
+QString ShareService::newId() const
+{
+    for (;;) {
+        const QString raw = QUuid::createUuid().toRfc4122().toHex(); // 128 bit → 32 hex
+        if (!m_byId.contains(raw))
+            return raw;
+    }
+}
+
+QString ShareService::viewUrlFor(const QString &id) const
+{
+    return baseUrl() + QStringLiteral("/s/") + id;
+}
+
+ShareRecord *ShareService::record(const QString &id) const
+{
+    return m_byId.value(id, nullptr);
+}
+
+QVector<ShareRecord *> ShareService::recordsForSource(const QString &sourceKey) const
+{
+    QVector<ShareRecord *> out;
+    for (ShareRecord *r : m_records)
+        if (r->sourceKey == sourceKey)
+            out.append(r);
+    return out; // 保持新 → 旧
+}
+
+int ShareService::activeCountForSource(const QString &sourceKey) const
+{
+    int n = 0;
+    for (ShareRecord *r : m_records)
+        if (r->sourceKey == sourceKey && isActive(r, nowMs()))
+            ++n;
+    return n;
+}
+
+void ShareService::enforceSourcePolicy(const QString &sourceKey, const QString &keepId)
+{
+    const Settings st = loadSettings();
+    const qint64 now = nowMs();
+    const int allowedOthers = st.keepOldOnRegen ? 2 : 0; // 保留策略：每图最多 3 条有效
+    int kept = 0;
+    for (ShareRecord *r : m_records) {
+        if (r->sourceKey != sourceKey || r->id == keepId)
+            continue;
+        if (!isActive(r, now))
+            continue;
+        if (kept < allowedOthers) {
+            ++kept;
+            continue;
+        }
+        revokeRaw(r);
+    }
+}
+
+ShareRecord *ShareService::createLink(const QByteArray &bytes, const QString &sourceKey,
+                                      const QString &name, const QImage &thumb, int width,
+                                      int height, const QString &sourcePath,
+                                      const QString &sourceUrl, QString *error,
+                                      qint64 expiresAtOverrideMs)
+{
+    auto setErr = [error](const QString &msg) {
+        if (error)
+            *error = msg;
+    };
+    QString serverErr;
+    if (!ensureServerStarted(&serverErr)) {
+        setErr(QStringLiteral("分享服务启动失败：%1").arg(serverErr));
+        return nullptr;
+    }
+    const Settings st = loadSettings();
+    const qint64 maxBytes = qint64(st.maxSizeMb) * 1024 * 1024;
+    if (bytes.size() > maxBytes) {
+        setErr(QStringLiteral("图片超过分享服务允许的大小（%1 MB）").arg(st.maxSizeMb));
+        return nullptr;
+    }
+    QString mime = sniffMime(bytes);
+    if (mime.isEmpty()) {
+        setErr(QStringLiteral("无法识别这张图片的格式，无法生成链接"));
+        return nullptr;
+    }
+    const QString ext = extensionForMime(mime);
+
+    QDir().mkpath(m_dataDir + QStringLiteral("/objects"));
+    QDir().mkpath(m_dataDir + QStringLiteral("/thumbs"));
+    const QString id = newId();
+    const QString objectPath = m_dataDir + QStringLiteral("/objects/") + id + QLatin1Char('.') + ext;
+    {
+        QSaveFile f(objectPath);
+        if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) {
+            QFile::remove(objectPath);
+            setErr(QStringLiteral("无法写入分享缓存，请检查磁盘空间"));
+            return nullptr;
+        }
+    }
+    QString thumbPath;
+    if (!thumb.isNull()) {
+        thumbPath = m_dataDir + QStringLiteral("/thumbs/") + id + QStringLiteral(".png");
+        if (!thumb.save(thumbPath, "PNG"))
+            thumbPath.clear();
+    }
+
+    const qint64 now = nowMs();
+    ShareRecord *r = new ShareRecord;
+    r->id = id;
+    r->url = viewUrlFor(id);
+    r->sourceKey = sourceKey;
+    r->sourcePath = sourcePath;
+    r->sourceUrl = sourceUrl;
+    r->name = name.isEmpty() ? QStringLiteral("图片") : name;
+    r->mime = mime;
+    r->objectPath = objectPath;
+    r->thumbPath = thumbPath;
+    r->sizeBytes = bytes.size();
+    r->width = width;
+    r->height = height;
+    r->createdAt = now;
+    r->expiresAt = expiresAtOverrideMs > 0
+            ? expiresAtOverrideMs
+            : now + qint64(st.expiryHours) * 3600 * 1000;
+    r->revoked = false;
+    r->thumb = thumb;
+
+    m_records.prepend(r);
+    m_byId.insert(r->id, r);
+    // 先按新策略处理旧链接，再裁剪历史；最后统一落盘与通知
+    enforceSourcePolicy(sourceKey, id);
+    trimHistory();
+    persist();
+    emit recordsChanged();
+    return m_byId.value(id, nullptr);
+}
+
+bool ShareService::revoke(const QString &id)
+{
+    ShareRecord *r = m_byId.value(id, nullptr);
+    if (!r)
+        return false;
+    if (r->revoked)
+        return true;
+    revokeRaw(r);
+    persist();
+    emit recordsChanged();
+    return true;
+}
+
+bool ShareService::dropRecordsForSource(const QString &sourceKey, bool revokeActive)
+{
+    const QVector<ShareRecord *> list = recordsForSource(sourceKey);
+    if (list.isEmpty())
+        return false;
+    for (ShareRecord *r : list) {
+        if (revokeActive)
+            revokeRaw(r);
+        removeRecordRaw(r);
+    }
+    persist();
+    emit recordsChanged();
+    return true;
+}
+
+void ShareService::clearAllData()
+{
+    const QVector<ShareRecord *> all = m_records;
+    for (ShareRecord *r : all) {
+        deleteRecordFiles(r);
+        delete r;
+    }
+    m_records.clear();
+    m_byId.clear();
+    wipeDataDir();
+    persist();
+    emit recordsChanged();
+}
+
+void ShareService::purgeExpiredNow()
+{
+    const qint64 now = nowMs();
+    bool changed = false;
+    for (ShareRecord *r : m_records) {
+        if (!r->revoked && now >= r->expiresAt && !r->objectPath.isEmpty()) {
+            QFile::remove(r->objectPath);
+            r->objectPath.clear();
+            changed = true;
+        }
+    }
+    if (changed) {
+        persist();
+        emit recordsChanged();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 设置变更
+// ---------------------------------------------------------------------------
+
+void ShareService::reloadConfig()
+{
+    const Settings st = loadSettings();
+    if (m_server && m_server->isListening() && st.port != m_requestedPort) {
+        stopServer();
+        ensureServerStarted();
+    }
+    if (!st.rememberRecords)
+        persist(); // 写空列表：下次启动不再恢复历史
+    emit serverStateChanged();
+}
+
+// ---------------------------------------------------------------------------
+// 内置 HTTP 服务
+// ---------------------------------------------------------------------------
+
+bool ShareService::serverRunning() const
+{
+    return m_server && m_server->isListening();
+}
+
+int ShareService::serverPort() const
+{
+    return serverRunning() ? int(m_server->serverPort()) : 0;
+}
+
+QString ShareService::serverError() const
+{
+    return m_lastError;
+}
+
+QString ShareService::baseUrl() const
+{
+    const Settings st = loadSettings();
+    if (!st.publicBase.isEmpty())
+        return st.publicBase;
+    return QStringLiteral("http://%1:%2").arg(localIPv4()).arg(serverPort() > 0 ? serverPort() : st.port);
+}
+
+bool ShareService::ensureServerStarted(QString *error)
+{
+    if (serverRunning())
+        return true;
+    if (!m_server) {
+        m_server = new QTcpServer(this);
+        connect(m_server, &QTcpServer::newConnection, this, &ShareService::onNewConnection);
+    }
+    const Settings st = loadSettings();
+    m_requestedPort = st.port;
+    bool ok = false;
+    for (int p = m_requestedPort; p < m_requestedPort + 10 && p <= 65535; ++p) {
+        if (m_server->listen(QHostAddress::AnyIPv4, quint16(p))) {
+            ok = true;
+            break;
+        }
+    }
+    if (!ok) {
+        m_lastError = QStringLiteral("端口 %1 被占用，请在设置中更换端口").arg(m_requestedPort);
+        if (error)
+            *error = m_lastError;
+        emit serverStateChanged();
+        return false;
+    }
+    m_lastError.clear();
+    emit serverStateChanged();
+    return true;
+}
+
+void ShareService::stopServer()
+{
+    if (!m_server)
+        return;
+    const bool was = m_server->isListening();
+    if (was)
+        m_server->close();
+    const auto socks = m_conns.keys();
+    for (QTcpSocket *s : socks) {
+        s->disconnect(this);
+        s->abort();
+        s->deleteLater();
+    }
+    qDeleteAll(m_conns);
+    m_conns.clear();
+    if (was)
+        emit serverStateChanged();
+}
+
+void ShareService::onNewConnection()
+{
+    while (m_server && m_server->hasPendingConnections()) {
+        QTcpSocket *sock = m_server->nextPendingConnection();
+        m_conns.insert(sock, new Conn);
+        connect(sock, &QTcpSocket::readyRead, this, [this, sock]() { onReadyRead(sock); });
+        connect(sock, &QTcpSocket::disconnected, this, [this, sock]() {
+            Conn *c = m_conns.take(sock);
+            delete c;
+            sock->deleteLater();
+        });
+    }
+}
+
+void ShareService::sendHtml(QTcpSocket *sock, int code, const QString &reason,
+                            const QString &html, bool headOnly)
+{
+    const QByteArray body = html.toUtf8();
+    QByteArray resp;
+    resp += "HTTP/1.1 " + QByteArray::number(code) + " " + reason.toUtf8() + "\r\n";
+    resp += "Content-Type: text/html; charset=utf-8\r\n";
+    resp += "Content-Length: " + QByteArray::number(body.size()) + "\r\n";
+    resp += "Cache-Control: no-store\r\n";
+    resp += "X-Content-Type-Options: nosniff\r\n";
+    resp += "Referrer-Policy: no-referrer\r\n";
+    resp += "Content-Security-Policy: default-src 'none'; img-src 'self' data:; "
+            "style-src 'unsafe-inline'\r\n";
+    resp += "Connection: close\r\n\r\n";
+    if (!headOnly)
+        resp += body;
+    sock->write(resp);
+    sock->disconnectFromHost();
+}
+
+void ShareService::onReadyRead(QTcpSocket *sock)
+{
+    Conn *c = m_conns.value(sock, nullptr);
+    if (!c)
+        return;
+    c->buf += sock->readAll();
+    if (c->handled)
+        return;
+    if (c->buf.size() > 65536) {
+        sendHtml(sock, 431, QString::fromLatin1(reasonPhrase(431)),
+                 messagePageHtml(QStringLiteral("请求过大"), QStringLiteral("请直接打开分享链接。")),
+                 false);
+        c->handled = true;
+        return;
+    }
+    const int headEnd = c->buf.indexOf("\r\n\r\n");
+    if (headEnd < 0)
+        return;
+    const QByteArray head = c->buf.left(headEnd);
+    QList<QByteArray> lines = head.split('\n');
+    if (lines.isEmpty()) {
+        sock->disconnectFromHost();
+        return;
+    }
+    const QList<QByteArray> reqLine = lines.takeFirst().trimmed().split(' ');
+    if (reqLine.size() < 2) {
+        sendHtml(sock, 400, QString::fromLatin1(reasonPhrase(400)),
+                 messagePageHtml(QStringLiteral("请求无效"), QStringLiteral("请直接打开分享链接。")),
+                 false);
+        c->handled = true;
+        return;
+    }
+    QHash<QByteArray, QByteArray> headers;
+    for (const QByteArray &raw : lines) {
+        const QByteArray line = raw.trimmed();
+        const int colon = line.indexOf(':');
+        if (colon <= 0)
+            continue;
+        headers.insert(line.left(colon).trimmed().toLower(), line.mid(colon + 1).trimmed());
+    }
+    c->handled = true;
+    handleRequest(sock, reqLine.at(0).toUpper(), reqLine.at(1), headers);
+}
+
+void ShareService::handleRequest(QTcpSocket *sock, const QByteArray &method,
+                                 const QByteArray &target,
+                                 const QHash<QByteArray, QByteArray> &headers)
+{
+    const bool headOnly = method == "HEAD";
+    if (method != "GET" && method != "HEAD") {
+        sendHtml(sock, 405, QString::fromLatin1(reasonPhrase(405)),
+                 messagePageHtml(QStringLiteral("不支持的请求"), QStringLiteral("请直接打开分享链接。")),
+                 false);
+        return;
+    }
+
+    QString path = QString::fromUtf8(target);
+    const int q = path.indexOf(QLatin1Char('?'));
+    if (q >= 0)
+        path = path.left(q);
+
+    auto notFound = [&]() {
+        sendHtml(sock, 404, QString::fromLatin1(reasonPhrase(404)),
+                 messagePageHtml(QStringLiteral("链接不存在"),
+                                 QStringLiteral("请检查链接是否复制完整。")),
+                 headOnly);
+    };
+    auto expiredPage = [&](bool expired) {
+        if (expired) {
+            sendHtml(sock, 410, QString::fromLatin1(reasonPhrase(410)),
+                     messagePageHtml(QStringLiteral("链接已过期"),
+                                     QStringLiteral("这张图片的查看期限已结束。如仍需查看，请联系分享者重新生成链接。")),
+                     headOnly);
+        } else {
+            sendHtml(sock, 410, QString::fromLatin1(reasonPhrase(410)),
+                     messagePageHtml(QStringLiteral("链接已失效"),
+                                     QStringLiteral("分享者已停止分享这张图片。")),
+                     headOnly);
+        }
+    };
+
+    if (!path.startsWith(QLatin1String("/s/"))) {
+        notFound();
+        return;
+    }
+    QString rest = path.mid(3);
+    bool wantsImage = false;
+    if (rest.endsWith(QLatin1String("/raw"))) {
+        rest.chop(4);
+        wantsImage = true;
+    }
+    if (!QRegularExpression(QStringLiteral("^[0-9a-f]{16,64}$")).match(rest).hasMatch()) {
+        notFound();
+        return;
+    }
+
+    ShareRecord *r = record(rest);
+    if (!r) {
+        notFound();
+        return;
+    }
+    const qint64 now = nowMs();
+    if (r->revoked) {
+        expiredPage(false);
+        return;
+    }
+    if (now >= r->expiresAt) {
+        expiredPage(true);
+        return;
+    }
+    if (r->objectPath.isEmpty() || !QFileInfo::exists(r->objectPath)) {
+        expiredPage(false);
+        return;
+    }
+
+    // 是否直接返回图片字节：/raw、<img> 加载（Sec-Fetch-Dest: image）、或 Accept 以 image/ 开头
+    if (!wantsImage) {
+        const QByteArray dest = headers.value("sec-fetch-dest").toLower();
+        const QByteArray accept = headers.value("accept").trimmed().toLower();
+        if (dest == "image" || accept.startsWith("image/"))
+            wantsImage = true;
+    }
+
+    if (wantsImage) {
+        QFile f(r->objectPath);
+        if (!f.open(QIODevice::ReadOnly)) {
+            expiredPage(false);
+            return;
+        }
+        const QByteArray data = f.readAll();
+        f.close();
+        QByteArray resp;
+        resp += "HTTP/1.1 200 OK\r\n";
+        resp += "Content-Type: " + r->mime.toUtf8() + "\r\n";
+        resp += "Content-Length: " + QByteArray::number(data.size()) + "\r\n";
+        resp += "Cache-Control: no-store\r\n";
+        resp += "X-Content-Type-Options: nosniff\r\n";
+        resp += "Content-Security-Policy: default-src 'none'; sandbox\r\n";
+        resp += "Connection: close\r\n\r\n";
+        if (!headOnly)
+            resp += data;
+        sock->write(resp);
+        sock->disconnectFromHost();
+        return;
+    }
+
+    const QString remain = remainingText(r->expiresAt - now);
+    sendHtml(sock, 200, QStringLiteral("OK"), viewerPageHtml(r->id, remain), headOnly);
+}
+
+} // namespace urlshare

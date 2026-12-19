@@ -1,0 +1,8 @@
+#pragma once
+
+// 由 CMakeLists.txt 里的 project(ImgLooking VERSION x.y.z) 自动生成，不要手改。
+// 改版本号请改 CMakeLists.txt 的 project(VERSION ...)，重新配置后本文件会同步更新。
+#define IMGLOOKING_VERSION "@PROJECT_VERSION@"
+#define IMGLOOKING_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+#define IMGLOOKING_VERSION_MINOR @PROJECT_VERSION_MINOR@
+#define IMGLOOKING_VERSION_PATCH @PROJECT_VERSION_PATCH@

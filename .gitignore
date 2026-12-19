@@ -1,0 +1,12 @@
+mermaid-cli/
+build/
+build-ui/
+dist/
+cmake-build-debug/
+.idea/
+.vscode/
+.workbuddy/
+.design/
+*.log
+out.txt
+_dbg2.bat

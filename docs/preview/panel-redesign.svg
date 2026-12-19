@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="860" viewBox="0 0 1240 860" font-family="'Microsoft YaHei UI','Microsoft YaHei','PingFang SC','Segoe UI',sans-serif">
+  <defs>
+    <filter id="panelShadow" x="-20%" y="-10%" width="140%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="18" flood-color="#1a1a1a" flood-opacity="0.10"/>
+    </filter>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#1a1a1a" flood-opacity="0.06"/>
+    </filter>
+    <linearGradient id="thumbA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#aacdff"/>
+      <stop offset="1" stop-color="#6c9cf0"/>
+    </linearGradient>
+    <linearGradient id="thumbB" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffd595"/>
+      <stop offset="1" stop-color="#f09b50"/>
+    </linearGradient>
+    <linearGradient id="thumbC" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d6d0fa"/>
+      <stop offset="1" stop-color="#9b90ec"/>
+    </linearGradient>
+    <clipPath id="thumbClip1"><rect x="26" y="188" width="52" height="52" rx="8"/></clipPath>
+    <clipPath id="thumbClip2"><rect x="26" y="273" width="52" height="52" rx="8"/></clipPath>
+    <clipPath id="thumbClip3"><rect x="26" y="349" width="52" height="52" rx="8"/></clipPath>
+    <clipPath id="listClip"><rect x="14" y="174" width="332" height="240" rx="10"/></clipPath>
+    <clipPath id="insetThumbClip"><rect x="484" y="638" width="40" height="40" rx="6"/></clipPath>
+    <linearGradient id="insetThumb" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#aacdff"/>
+      <stop offset="1" stop-color="#6c9cf0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 画布 -->
+  <rect width="1240" height="860" fill="#f5f4f2"/>
+
+  <!-- 标题 -->
+  <text x="56" y="52" font-size="24" font-weight="700" fill="#1a1a1a">右侧工具面板 · 优化预览</text>
+  <text x="56" y="78" font-size="13" fill="#737373">以「图片 URL」为例 · 移除「信息」标题栏与旧页签条，四个子项合并为一行顶部导航 · 360px 宽（净白 · 浅色）</text>
+
+  <!-- ================= 面板主体 ================= -->
+  <g transform="translate(56,96)">
+    <rect x="0" y="0" width="360" height="660" rx="12" fill="#ffffff" stroke="#e2e0db" stroke-width="1" filter="url(#panelShadow)"/>
+
+    <!-- 顶部：四页签 + 关闭（不再有「信息」标题栏） -->
+    <path d="M12 0 H348 A12 12 0 0 1 360 12 V44 H0 V12 A12 12 0 0 1 12 0 Z" fill="#fcfcfb"/>
+    <line x1="0" y1="44" x2="360" y2="44" stroke="#ecebe8" stroke-width="1"/>
+
+    <text x="40.5" y="26.5" font-size="13" fill="#737373" text-anchor="middle">信息</text>
+    <text x="121.5" y="26.5" font-size="13" fill="#737373" text-anchor="middle">直方图</text>
+    <text x="202.5" y="26.5" font-size="13" fill="#737373" text-anchor="middle">AI</text>
+    <text x="283.5" y="26.5" font-size="13" font-weight="600" fill="#1a1a1a" text-anchor="middle">图片 URL</text>
+    <rect x="257.5" y="39.5" width="52" height="2.5" rx="1.25" fill="#7f77dd"/>
+
+    <!-- 关闭 -->
+    <line x1="337" y1="17" x2="347" y2="27" stroke="#8b8a86" stroke-width="1.6" stroke-linecap="round"/>
+    <line x1="347" y1="17" x2="337" y2="27" stroke="#8b8a86" stroke-width="1.6" stroke-linecap="round"/>
+
+    <!-- ① 服务状态 -->
+    <circle cx="19" cy="71" r="7" fill="#1d9e75" opacity="0.12"/>
+    <circle cx="19" cy="71" r="3.6" fill="#1d9e75"/>
+    <text x="31" y="75.5" font-size="13" font-weight="600" fill="#1f1f1d">分享服务运行中</text>
+    <rect x="298" y="58" width="48" height="28" rx="8" fill="#ffffff" stroke="#e2e0db"/>
+    <text x="322" y="76.2" font-size="12.5" fill="#4a4a46" text-anchor="middle">设置</text>
+
+    <!-- ② 输入区 -->
+    <rect x="14" y="98" width="258" height="38" rx="8" fill="#ffffff" stroke="#d7d5d0"/>
+    <text x="26" y="122" font-size="13" fill="#1f1f1d">https://img.example.com/a.png</text>
+    <circle cx="252" cy="117" r="8" fill="#e9e8e4"/>
+    <line x1="249" y1="114" x2="255" y2="120" stroke="#7a7873" stroke-width="1.3" stroke-linecap="round"/>
+    <line x1="255" y1="114" x2="249" y2="120" stroke="#7a7873" stroke-width="1.3" stroke-linecap="round"/>
+    <rect x="280" y="98" width="66" height="38" rx="8" fill="#efedfc" stroke="#d7d1f8"/>
+    <text x="313" y="122.3" font-size="13.5" font-weight="600" fill="#4a42a8" text-anchor="middle">加载</text>
+
+    <!-- 列表标题 -->
+    <text x="16" y="164.5" font-size="12.5" font-weight="600" fill="#737373">图片</text>
+    <text x="344" y="164.5" font-size="12" fill="#9e9e9e" text-anchor="end">3 张</text>
+
+    <!-- ④ 图片列表 -->
+    <g clip-path="url(#listClip)">
+      <rect x="14" y="174" width="332" height="240" fill="#ffffff"/>
+      <!-- 行 1：当前图 · 已生成（选中） -->
+      <rect x="14" y="174" width="332" height="88" fill="#efedfc"/>
+
+      <!-- 缩略图 1 -->
+      <rect x="26" y="188" width="52" height="52" rx="8" fill="url(#thumbA)"/>
+      <g clip-path="url(#thumbClip1)">
+        <circle cx="64" cy="203" r="4.5" fill="#ffffff" opacity="0.92"/>
+        <path d="M26 234 L44 212 L56 224 L68 211 L78 224 L78 240 L26 240 Z" fill="#ffffff" opacity="0.34"/>
+        <path d="M26 240 L40 224 L52 234 L64 222 L78 238 L78 240 Z" fill="#ffffff" opacity="0.66"/>
+      </g>
+
+      <text x="90" y="198" font-size="14" font-weight="600" fill="#1a1a1a">check.png</text>
+      <rect x="166" y="187.5" width="36" height="17" rx="8.5" fill="#7f77dd"/>
+      <text x="184" y="199.6" font-size="10.5" font-weight="600" fill="#ffffff" text-anchor="middle">当前</text>
+      <text x="90" y="217" font-size="12.5" fill="#737373">12×12 · 244 B</text>
+      <circle cx="93" cy="233" r="3" fill="#1d9e75"/>
+      <text x="101" y="237.3" font-size="13" font-weight="500" fill="#1d9e75">有效 · 剩 23 小时 59 分</text>
+
+      <rect x="270" y="193" width="64" height="34" rx="8" fill="#1d9e75"/>
+      <text x="302" y="214.6" font-size="13.5" font-weight="600" fill="#ffffff" text-anchor="middle">复制</text>
+
+      <!-- 行 2：来自链接 · 未生成 -->
+      <line x1="14" y1="262.5" x2="346" y2="262.5" stroke="#ecebe8"/>
+      <rect x="26" y="273" width="52" height="52" rx="8" fill="url(#thumbB)"/>
+      <g clip-path="url(#thumbClip2)">
+        <circle cx="64" cy="288" r="4.5" fill="#ffffff" opacity="0.92"/>
+        <path d="M26 319 L44 297 L56 309 L68 296 L78 309 L78 325 L26 325 Z" fill="#ffffff" opacity="0.34"/>
+        <path d="M26 325 L40 309 L52 319 L64 307 L78 323 L78 325 Z" fill="#ffffff" opacity="0.66"/>
+      </g>
+      <text x="90" y="287" font-size="14" font-weight="600" fill="#1a1a1a">banner@2x.png</text>
+      <text x="90" y="307" font-size="12.5" fill="#737373">来自链接 · 1280×720</text>
+      <rect x="254" y="282" width="80" height="34" rx="8" fill="#ffffff" stroke="#d7d5d0"/>
+      <text x="294" y="303.6" font-size="13.5" font-weight="600" fill="#1f1f1d" text-anchor="middle">生成链接</text>
+
+      <!-- 行 3：历史 · 已过期 -->
+      <line x1="14" y1="336.5" x2="346" y2="336.5" stroke="#ecebe8"/>
+      <rect x="26" y="349" width="52" height="52" rx="8" fill="url(#thumbC)"/>
+      <g clip-path="url(#thumbClip3)">
+        <circle cx="64" cy="364" r="4.5" fill="#ffffff" opacity="0.92"/>
+        <path d="M26 395 L44 373 L56 385 L68 372 L78 385 L78 401 L26 401 Z" fill="#ffffff" opacity="0.34"/>
+        <path d="M26 401 L40 385 L52 395 L64 383 L78 399 L78 401 Z" fill="#ffffff" opacity="0.66"/>
+      </g>
+      <text x="90" y="362" font-size="14" font-weight="600" fill="#1a1a1a">preview.png</text>
+      <rect x="182" y="351.5" width="36" height="17" rx="8.5" fill="#f0efec"/>
+      <text x="200" y="363.6" font-size="10.5" fill="#737373" text-anchor="middle">历史</text>
+      <text x="90" y="381.5" font-size="12.5" fill="#737373">1920×1080 · 1.2 MB</text>
+      <text x="90" y="401.5" font-size="12.5" fill="#92908b">已过期 · 链接已失效</text>
+      <rect x="240" y="358" width="94" height="34" rx="8" fill="#ffffff" stroke="#d7d5d0"/>
+      <text x="287" y="379.6" font-size="13.5" font-weight="600" fill="#1f1f1d" text-anchor="middle">重新生成</text>
+    </g>
+    <rect x="14" y="174" width="332" height="240" rx="10" fill="none" stroke="#e4e2dd"/>
+
+    <!-- ⑤ 详情卡 -->
+    <rect x="14" y="428" width="332" height="120" rx="10" fill="#fbfbfa" stroke="#e5e3de"/>
+    <rect x="26" y="440" width="308" height="34" rx="7" fill="#ffffff" stroke="#e0ded9"/>
+    <text x="36" y="461" font-size="12" fill="#4a4a46" font-family="Consolas,'Cascadia Mono',monospace">http://192.168.18.162:49300/s/e1029…</text>
+    <rect x="294" y="443" width="34" height="28" rx="6" fill="#f3f1fd"/>
+    <rect x="305.5" y="450.5" width="9" height="10" rx="1.5" fill="none" stroke="#4a42a8" stroke-width="1.3"/>
+    <rect x="310.5" y="455.5" width="9" height="10" rx="1.5" fill="#f3f1fd" stroke="#4a42a8" stroke-width="1.3"/>
+    <text x="28" y="495" font-size="12.5" fill="#737373">有效期至 12-19 23:10 · 剩 23 小时 59 分</text>
+    <rect x="208" y="508" width="76" height="30" rx="7" fill="none"/>
+    <text x="246" y="528" font-size="13" font-weight="500" fill="#4a42a8" text-anchor="middle">重新生成</text>
+    <rect x="288" y="508" width="46" height="30" rx="7" fill="none"/>
+    <text x="311" y="528" font-size="13" font-weight="500" fill="#b6473f" text-anchor="middle">撤销</text>
+
+    <!-- ⑥ 底部留白（原固定隐私长文已移除） -->
+  </g>
+
+  <!-- 面板编号标记 -->
+  <g font-size="11" font-weight="700" text-anchor="middle" fill="#ffffff">
+    <g transform="translate(45,118)"><circle r="10" fill="#7f77dd" stroke="#ffffff" stroke-width="2"/><text y="3.8">1</text></g>
+    <g transform="translate(45,167)"><circle r="10" fill="#7f77dd" stroke="#ffffff" stroke-width="2"/><text y="3.8">2</text></g>
+    <g transform="translate(45,213)"><circle r="10" fill="#7f77dd" stroke="#ffffff" stroke-width="2"/><text y="3.8">3</text></g>
+    <g transform="translate(45,270)"><circle r="10" fill="#7f77dd" stroke="#ffffff" stroke-width="2"/><text y="3.8">4</text></g>
+    <g transform="translate(45,584)"><circle r="10" fill="#7f77dd" stroke="#ffffff" stroke-width="2"/><text y="3.8">5</text></g>
+    <g transform="translate(45,708)"><circle r="10" fill="#7f77dd" stroke="#ffffff" stroke-width="2"/><text y="3.8">6</text></g>
+  </g>
+
+  <!-- ================= 右侧说明 ================= -->
+  <g>
+    <!-- ① -->
+    <circle cx="480" cy="107.5" r="9" fill="#7f77dd"/>
+    <text x="480" y="111.3" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+    <text x="498" y="112" font-size="14" font-weight="600" fill="#1a1a1a">顶部合并：去掉「信息」标题栏，四页签并成一行导航</text>
+    <text x="498" y="131" font-size="12.5" fill="#737373">去掉 28px 标题栏，四个子项（信息 / 直方图 / AI / 图片 URL）合并为 44px 顶部导航；</text>
+    <text x="498" y="149" font-size="12.5" fill="#737373">右侧保留关闭，空白处可拖动停靠或浮出，比原来省出约 20px 高度。</text>
+
+    <!-- ② -->
+    <circle cx="480" cy="179.5" r="9" fill="#7f77dd"/>
+    <text x="480" y="183.3" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+    <text x="498" y="184" font-size="14" font-weight="600" fill="#1a1a1a">服务状态：一行说清，细节收进悬停提示</text>
+    <text x="498" y="203" font-size="12.5" fill="#737373">只留状态点 + 「分享服务运行中」+「设置」；本机地址与「无需登录、到期即失效」等说明收进提示。</text>
+    <text x="498" y="221" font-size="12.5" fill="#737373">服务异常时同一位置变为红点 + 「分享服务不可用」，右侧按钮变为「去处理」。</text>
+
+    <!-- ③ -->
+    <circle cx="480" cy="251.5" r="9" fill="#7f77dd"/>
+    <text x="480" y="255.3" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+    <text x="498" y="256" font-size="14" font-weight="600" fill="#1a1a1a">输入区：去掉小标题与常驻提示</text>
+    <text x="498" y="275" font-size="12.5" fill="#737373">删除「从链接加载」小标题；「仅支持 http / https」只在地址无效时出现，Markdown 提取也只在需要时提示。</text>
+    <text x="498" y="293" font-size="12.5" fill="#737373">输入框 38px 高、文字 13.5px；「加载」按钮 66×38、字重 600，与输入框同高对齐。</text>
+
+    <!-- ④ -->
+    <circle cx="480" cy="323.5" r="9" fill="#7f77dd"/>
+    <text x="480" y="327.3" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+    <text x="498" y="328" font-size="14" font-weight="600" fill="#1a1a1a">图片列表：一行只留一个主操作</text>
+    <text x="498" y="347" font-size="12.5" fill="#737373">行内只保留一个主按钮（复制 / 生成链接 / 重新生成），「⋯」菜单收到右键与详情卡，名称不再被挤成「check」。</text>
+    <text x="498" y="365" font-size="12.5" fill="#737373">只有「当前」用强调色标签，来源改为中性小标签；名称 14px、状态 13px、缩略图 52px，行高 74–88px。</text>
+    <text x="498" y="383" font-size="12.5" fill="#737373">列表高度随内容自适应，不再被拉成一大片带边框的空白。</text>
+
+    <!-- ⑤ -->
+    <circle cx="480" cy="415.5" r="9" fill="#7f77dd"/>
+    <text x="480" y="419.3" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+    <text x="498" y="420" font-size="14" font-weight="600" fill="#1a1a1a">详情卡：去标题、去重复、弱化次要操作</text>
+    <text x="498" y="439" font-size="12.5" fill="#737373">删掉「链接详情」小标题和重复的「复制」按钮，复制图标收进地址框；有效期与倒计时一行 12.5px。</text>
+    <text x="498" y="457" font-size="12.5" fill="#737373">「重新生成 / 撤销」降为 13px 文字按钮（保留 30px 点击高度），视觉层级低于行内主按钮。</text>
+
+    <!-- ⑥ -->
+    <circle cx="480" cy="487.5" r="9" fill="#7f77dd"/>
+    <text x="480" y="491.3" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
+    <text x="498" y="492" font-size="14" font-weight="600" fill="#1a1a1a">底部：删除常驻的两行隐私说明</text>
+    <text x="498" y="511" font-size="12.5" fill="#737373">内容上移到服务状态提示与首次确认框，底部留白；面板不再被小字和分隔标题切碎。</text>
+
+    <!-- 规格 -->
+    <text x="470" y="553" font-size="12.5" fill="#8a8884"><tspan font-weight="600" fill="#4a42a8">字号</tspan>　名称 14 · 行内状态 13 · 按钮 13–13.5 · 正文 12.5–13 · 小标签 10.5–12</text>
+    <text x="470" y="575" font-size="12.5" fill="#8a8884"><tspan font-weight="600" fill="#4a42a8">控件</tspan>　输入框 / 加载按钮 38 · 行内主按钮 34 · 文字按钮 30 · 缩略图 52 · 内容边距 14</text>
+
+    <!-- 状态 A：首次确认（行内展开，修复后的即时反馈） -->
+    <text x="470" y="616" font-size="13" font-weight="600" fill="#4a42a8">状态示意 · 首次确认（行内展开）</text>
+    <rect x="470" y="628" width="340" height="166" rx="10" fill="#ffffff" stroke="#e4e2dd" filter="url(#softShadow)"/>
+    <!-- 迷你行 -->
+    <rect x="484" y="640" width="40" height="40" rx="6" fill="url(#insetThumb)"/>
+    <g clip-path="url(#insetThumbClip)">
+      <circle cx="514" cy="651" r="3.6" fill="#ffffff" opacity="0.92"/>
+      <path d="M484 672 L499 653 L509 663 L519 652 L527 662 L527 680 L484 680 Z" fill="#ffffff" opacity="0.34"/>
+      <path d="M484 680 L495 667 L505 674 L515 664 L526 677 L526 680 Z" fill="#ffffff" opacity="0.66"/>
+    </g>
+    <text x="534" y="651" font-size="13.5" font-weight="600" fill="#1a1a1a">check.png</text>
+    <rect x="602" y="640.5" width="34" height="16" rx="8" fill="#7f77dd"/>
+    <text x="619" y="652" font-size="10" font-weight="600" fill="#ffffff" text-anchor="middle">当前</text>
+    <text x="534" y="670" font-size="12" fill="#737373">12×12 · 244 B</text>
+
+    <!-- 确认块 -->
+    <rect x="484" y="690" width="312" height="92" rx="8" fill="#f7f7f5" stroke="#ddd9d0"/>
+    <text x="496" y="711" font-size="13" fill="#1a1a1a">生成后，任何拿到链接的人都能查看这张图片，</text>
+    <text x="496" y="730" font-size="13" fill="#1a1a1a">无需登录。</text>
+    <!-- 勾选 -->
+    <rect x="496" y="748" width="14" height="14" rx="3" fill="#ffffff" stroke="#b9b6b0" stroke-width="1.2"/>
+    <text x="516" y="759.5" font-size="12.5" fill="#737373">不再提示</text>
+    <!-- 按钮 -->
+    <rect x="652" y="742" width="56" height="30" rx="7" fill="#ffffff" stroke="#d8d6d1"/>
+    <text x="680" y="761.8" font-size="13" fill="#1f1f1d" text-anchor="middle">取消</text>
+    <rect x="714" y="742" width="74" height="30" rx="7" fill="#1d9e75"/>
+    <text x="751" y="761.8" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">确认生成</text>
+
+    <text x="470" y="816" font-size="12" fill="#8a8884">确认后应立即进入「生成中」：行内进度条 + 取消，确认框消失；</text>
+    <text x="470" y="834" font-size="12" fill="#8a8884">失败则给出原因与「重试」，而不是停在确认框上无反馈。</text>
+
+    <!-- 状态 B：地址无效（提示按需出现） -->
+    <text x="834" y="616" font-size="13" font-weight="600" fill="#4a42a8">状态示意 · 地址无效（提示按需出现）</text>
+    <rect x="834" y="628" width="340" height="88" rx="10" fill="#ffffff" stroke="#e4e2dd" filter="url(#softShadow)"/>
+    <rect x="848" y="642" width="238" height="38" rx="8" fill="#ffffff" stroke="#dfa9a4"/>
+    <text x="860" y="666" font-size="13" fill="#1f1f1d">ftp://example.com/a.png</text>
+    <circle cx="1066" cy="661" r="8" fill="#e9e8e4"/>
+    <line x1="1063" y1="658" x2="1069" y2="664" stroke="#7a7873" stroke-width="1.3" stroke-linecap="round"/>
+    <line x1="1069" y1="658" x2="1063" y2="664" stroke="#7a7873" stroke-width="1.3" stroke-linecap="round"/>
+    <rect x="1094" y="642" width="66" height="38" rx="8" fill="#efeeeb" stroke="#e4e2dd"/>
+    <text x="1127" y="666" font-size="13.5" font-weight="600" fill="#aaa8a3" text-anchor="middle">加载</text>
+    <text x="850" y="701" font-size="12.5" fill="#d1493f">仅支持 http / https 链接</text>
+    <text x="834" y="742" font-size="12" fill="#8a8884">常驻的「仅支持 http / https 图片地址」改为只在地址无效时显示；</text>
+    <text x="834" y="760" font-size="12" fill="#8a8884">Markdown 粘贴仍自动提取，并给一行绿字提示「已提取链接」。</text>
+  </g>
+</svg>
