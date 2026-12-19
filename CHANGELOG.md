@@ -3,6 +3,11 @@
 每版一行记录：版本号 · 日期 · 更新了什么。新版本写在最上面。
 版本号规则：新功能升 minor（0.8.0 → 0.9.0），缺陷修复 / 文案微调升 patch（0.8.0 → 0.8.1）。
 
+## 0.25.4 · 2026-12-19
+
+- 修复：**边缘光标能变但窗口拉不动**——`WM_NCHITTEST` 返回边缘命中后，Windows 把按下派发为 `WM_NCLBUTTONDOWN`，原先依赖的 Qt `MouseButtonPress → startSystemResize` 路径收不到；在 Win32 子类过程里拦截四边四角的 `WM_NCLBUTTONDOWN`，调用 `MainWindow::startResizeFromNcHit()` 直接启动原生缩放（必要时退回手动缩放）
+- 验证：用真实鼠标事件逐边 / 逐角拖拽发布包窗口，右 +55px、左 +55px、下 +46px、上 +37px、右下 +47/+37px、左上 +37/+28px、右上 +46/+28px，四边四角均可调整；ui_test 浅色 / 深色全绿；版本 0.25.3 → 0.25.4
+
 ## 0.25.3 · 2026-12-19
 
 - 修复：**窗口四边 / 四角拉伸光标全部失效**——上一版只接管了 `WM_NCHITTEST`，命中码虽正确（HTLEFT/HTRIGHT/HTTOP/HTBOTTOM 及四角），但 `WM_SETCURSOR` 被 Qt 在窗口过程内部先消费并按鼠标下的控件光标（画布 `OpenHand`、按钮 `PointingHand`）设置，`QWidget::nativeEvent` 与应用级原生事件过滤器都收不到该消息；改为在 Qt 窗口过程前挂 Win32 子类过程，边缘命中时直接 `SetCursor` 系统拉伸光标（`SIZEWE/SIZENS/SIZENWSE/SIZENESW`）并返回 TRUE，其余消息照常交给 Qt，拖拽仍走原生 `WM_NCHITTEST`

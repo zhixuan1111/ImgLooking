@@ -54,6 +54,8 @@ public:
     // 另一个进程把自己要打开的东西转交过来（见 core/singleinstance.h）：
     // 激活本窗口后再加载，path 为空表示只请求激活
     void activateFromOtherInstance(const QString &path);
+    // Win32 子类过程收到边缘 WM_NCLBUTTONDOWN 时调用，启动原生拖拽缩放
+    void startResizeFromNcHit(int hit);
     bool isLoading() const { return m_pendingLoad != 0; }
 
 signals:

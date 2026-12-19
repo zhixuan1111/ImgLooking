@@ -79,25 +79,35 @@
 namespace {
 
 #ifdef Q_OS_WIN
+// 边缘命中 → Qt 边（供光标与拖拽共用）
+static Qt::Edges resizeEdgesFromHit(int hit)
+{
+    switch (hit) {
+    case HTLEFT: return Qt::LeftEdge;
+    case HTRIGHT: return Qt::RightEdge;
+    case HTTOP: return Qt::TopEdge;
+    case HTBOTTOM: return Qt::BottomEdge;
+    case HTTOPLEFT: return Qt::TopEdge | Qt::LeftEdge;
+    case HTTOPRIGHT: return Qt::TopEdge | Qt::RightEdge;
+    case HTBOTTOMLEFT: return Qt::BottomEdge | Qt::LeftEdge;
+    case HTBOTTOMRIGHT: return Qt::BottomEdge | Qt::RightEdge;
+    default: return {};
+    }
+}
+
 // 边缘命中 → 系统拉伸光标资源（当前工程是 ANSI 构建，IDC_* 为 MAKEINTRESOURCEA）
 static LPCSTR resizeCursorId(WPARAM hit)
 {
-    switch (hit) {
-    case HTLEFT:
-    case HTRIGHT:
-        return IDC_SIZEWE;
-    case HTTOP:
-    case HTBOTTOM:
-        return IDC_SIZENS;
-    case HTTOPLEFT:
-    case HTBOTTOMRIGHT:
+    const Qt::Edges e = resizeEdgesFromHit(static_cast<int>(hit));
+    if (e == (Qt::LeftEdge | Qt::TopEdge) || e == (Qt::RightEdge | Qt::BottomEdge))
         return IDC_SIZENWSE;
-    case HTTOPRIGHT:
-    case HTBOTTOMLEFT:
+    if (e == (Qt::RightEdge | Qt::TopEdge) || e == (Qt::LeftEdge | Qt::BottomEdge))
         return IDC_SIZENESW;
-    default:
-        return nullptr;
-    }
+    if (e == Qt::LeftEdge || e == Qt::RightEdge)
+        return IDC_SIZEWE;
+    if (e == Qt::TopEdge || e == Qt::BottomEdge)
+        return IDC_SIZENS;
+    return nullptr;
 }
 
 // Qt 在窗口过程内部消费 WM_SETCURSOR，按鼠标下的控件光标（画布 OpenHand、
@@ -109,6 +119,12 @@ QHash<HWND, WNDPROC> &mainWindowWndProcs()
     return map;
 }
 
+QHash<HWND, MainWindow *> &mainWindowInstances()
+{
+    static QHash<HWND, MainWindow *> map;
+    return map;
+}
+
 static LRESULT CALLBACK mainWindowSubProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     if (msg == WM_SETCURSOR) {
@@ -117,11 +133,20 @@ static LRESULT CALLBACK mainWindowSubProc(HWND hwnd, UINT msg, WPARAM wParam, LP
             return TRUE; // 不再交给 Qt：否则会被控件光标覆盖
         }
     }
+    // WM_NCHITTEST 交还边缘命中后，按下会变成 WM_NCLBUTTONDOWN，
+    // Qt 的 MouseButtonPress → startSystemResize 路径收不到；这里直接触发。
+    if (msg == WM_NCLBUTTONDOWN && resizeEdgesFromHit(static_cast<int>(wParam)) != Qt::Edges()) {
+        if (MainWindow *w = mainWindowInstances().value(hwnd)) {
+            w->startResizeFromNcHit(static_cast<int>(wParam));
+            return 0;
+        }
+    }
     WNDPROC orig = mainWindowWndProcs().value(hwnd, nullptr);
     if (msg == WM_NCDESTROY) {
         if (orig)
             ::SetWindowLongPtr(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(orig));
         mainWindowWndProcs().remove(hwnd);
+        mainWindowInstances().remove(hwnd);
     }
     return orig ? ::CallWindowProc(orig, hwnd, msg, wParam, lParam)
                 : ::DefWindowProc(hwnd, msg, wParam, lParam);
@@ -2493,6 +2518,23 @@ void MainWindow::onCaptured(const QImage &image)
                    .arg(image.width()).arg(image.height()), 6000);
 }
 
+void MainWindow::startResizeFromNcHit(int hit)
+{
+    const Qt::Edges e = resizeEdgesFromHit(hit);
+    if (e == Qt::Edges() || isMaximized() || isFullScreen())
+        return;
+#ifdef Q_OS_WIN
+    ::ReleaseCapture(); // WM_NCLBUTTONDOWN 可能已设置捕获，系统缩放前先释放
+#endif
+    if (windowHandle() && windowHandle()->startSystemResize(e))
+        return;
+    // 平台不支持系统缩放时退回手动缩放（与 eventFilter 里的路径一致）
+    m_manualResize = true;
+    m_resizeEdges = e;
+    m_resizeStartGeom = frameGeometry();
+    m_resizeStartGlobal = QCursor::pos();
+}
+
 // ---------------------------------------------------------------------------
 // 无边框窗口：去掉系统标题栏，控制按钮挪到状态栏右侧
 // ---------------------------------------------------------------------------
@@ -2511,6 +2553,7 @@ void MainWindow::setupFramelessChrome()
                 hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(mainWindowSubProc)));
         if (orig)
             mainWindowWndProcs().insert(hwnd, orig);
+        mainWindowInstances().insert(hwnd, this);
     }
 #endif
     applyRoundedCorners();
