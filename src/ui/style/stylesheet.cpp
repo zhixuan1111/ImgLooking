@@ -188,10 +188,12 @@ QLabel#aiSectionTitle { color: @muted@; font-size: @fontBody@px; font-weight: 60
 /* ---------- 图片 URL 面板（右侧停靠页） ---------- */
 /* 接入统一字号阶梯：正文与控件 13，辅助/提示 12，徽标 11，URL 等宽 13，
    行名称与空状态标题 14，与信息 / 直方图 / AI 面板切页时基准一致 */
-QWidget#urlPanel { background: @surface@; }
+/* 面板底色用 window（暖白）而不是纯白，和列表框/详情卡的 surface 白底形成层级；
+   搭配 WA_StyledBackground 才会真正绘制，避免漏出 QDockWidget 灰底 */
+QWidget#urlPanel { background: @window@; }
 QWidget#urlPanel QLabel[role="hint"] { color: @muted@; font-size: @fontSmall@px; }
 QLabel#urlServiceStatus { color: @muted@; font-size: @fontBody@px; font-weight: 600; }
-QLabel#urlServiceStatus[tone="idle"] { color: @faint@; font-weight: 400; }
+QLabel#urlServiceStatus[tone="idle"] { color: @muted@; font-weight: 500; }
 QLabel#urlServiceStatus[tone="ok"] { color: @success@; }
 QLabel#urlServiceStatus[tone="bad"] { color: @danger@; }
 QPushButton#urlSettingsBtn { background: @surface@; border: 1px solid @border@;

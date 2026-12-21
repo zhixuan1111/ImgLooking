@@ -3278,6 +3278,63 @@ int main(int argc, char **argv)
         out.flush();
     }
 
+    // 服务关闭后，链接行不能仍显示「有效」误导；面板样式背景要真正绘制
+    {
+        w.show();
+        w.raise();
+        for (int i = 0; i < 6; ++i)
+            app.processEvents();
+        auto *urlPanel = w.findChild<UrlPanel *>();
+        auto *dockTabs = w.findChild<QTabWidget *>(QStringLiteral("dockTabs"));
+        auto &svc = urlshare::ShareService::instance();
+        const int urlTab = dockTabs && urlPanel ? dockTabs->indexOf(urlPanel) : -1;
+        bool staleOk = false, pausedOk = false, styledBgOk = false;
+        if (urlPanel && dockTabs && urlTab >= 0)
+        {
+            svc.clearAllData();
+            svc.setServiceEnabled(true);
+            svc.ensureServerStarted();
+            dockTabs->setCurrentIndex(urlTab);
+            urlPanel->activate(false);
+            for (int i = 0; i < 6; ++i)
+                app.processEvents();
+            styledBgOk = urlPanel->testAttribute(Qt::WA_StyledBackground);
+
+            QFile f(image);
+            if (f.open(QIODevice::ReadOnly))
+            {
+                QString err;
+                svc.createLink(f.readAll(), QStringLiteral("local:__paused_test__"),
+                               QStringLiteral("paused.png"), QImage(), 10, 10, QString(), QString(),
+                               &err, svc.nowMs() + 3600 * 1000);
+                const auto lineText = [&]() -> QString
+                {
+                    for (QLabel *l : urlPanel->findChildren<QLabel *>(QStringLiteral("urlRowLine")))
+                        if (l->isVisible())
+                            return l->text();
+                    return QString();
+                };
+                for (int i = 0; i < 6; ++i)
+                    app.processEvents();
+                staleOk = svc.serverRunning() && lineText().contains(QStringLiteral("有效"));
+
+                // 模拟用户在设置里关掉服务：状态应立即变成暂停，不再显示「有效」
+                svc.stopServer();
+                urlPanel->refreshFromSettings();
+                for (int i = 0; i < 6; ++i)
+                    app.processEvents();
+                pausedOk = !svc.serverRunning() &&
+                           lineText().contains(QStringLiteral("链接已暂停")) &&
+                           !lineText().contains(QStringLiteral("有效"));
+                svc.dropRecordsForSource(QStringLiteral("local:__paused_test__"), true);
+            }
+        }
+        const bool ok = staleOk && pausedOk && styledBgOk;
+        out << (ok ? "url paused status ok" : "URL PAUSED STATUS FAILED") << " active=" << staleOk
+            << " paused=" << pausedOk << " bg=" << styledBgOk << "\n";
+        out.flush();
+    }
+
     // AI 识图 / 翻译：状态、浮层卡、工作台（后端注入，不联网）
     {
         // 前面的托盘 / 退出用例可能把窗口藏起来了，这里先恢复可见再验可见性

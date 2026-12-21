@@ -115,6 +115,7 @@ private:
         bool badgeAccent = false;
         QString meta;       // 第二行：尺寸 / 大小 / 来源
         QString status;     // 第三行：状态 / 倒计时 / 错误
+        QString statusTip;  // 状态悬停提示；为空时回退到 status
         int statusTone = 0; // 0 次要 1 正常(绿) 2 警告 3 危险 4 强调(进行中)
         QString aux;        // 状态行右侧文字按钮：去设置 / 在浏览器中打开
         int auxAction = 0;  // 1 去设置 2 浏览器打开

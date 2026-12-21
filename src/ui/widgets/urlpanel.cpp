@@ -386,7 +386,7 @@ public:
         m_line->setText(info.status);
         m_line->setProperty("tone", statusToneName(info.statusTone));
         repolish(m_line);
-        m_line->setToolTip(info.status);
+        m_line->setToolTip(info.statusTip.isEmpty() ? info.status : info.statusTip);
 
         m_aux->setVisible(!info.aux.isEmpty());
         m_aux->setText(info.aux);
@@ -509,6 +509,9 @@ private:
 UrlPanel::UrlPanel(QWidget *parent) : QWidget(parent)
 {
     setObjectName(QStringLiteral("urlPanel"));
+    // QWidget 子类默认不绘制样式表背景，不设这个属性 QWidget#urlPanel 的 background 不生效，
+    // 会露出 QDockWidget 的灰底，压低文字对比度；启用后由 QSS 统一控制底色
+    setAttribute(Qt::WA_StyledBackground, true);
     buildUi();
 
     auto &svc = ShareService::instance();
@@ -518,6 +521,7 @@ UrlPanel::UrlPanel(QWidget *parent) : QWidget(parent)
             {
                 updateServiceStatus();
                 rebuildRows();
+                updateDetail();
             });
     if (theme::Notifier *n = theme::notifier())
     {
@@ -1281,8 +1285,19 @@ UrlPanel::RowInfo UrlPanel::makeRowInfo(const QString &key) const
         {
             const qint64 remain = rec->expiresAt - now;
             const bool soon = remain < 5 * 60 * 1000;
-            info.status = QStringLiteral("● 有效 · 剩 %1").arg(remainingShort(remain));
-            info.statusTone = soon ? 2 : 1;
+            if (svc.serverRunning())
+            {
+                info.status = QStringLiteral("● 有效 · 剩 %1").arg(remainingShort(remain));
+                info.statusTone = soon ? 2 : 1;
+            }
+            else
+            {
+                // 记录还在有效期内，但本机服务已停 / 未启动，链接实际打不开，别误导成「有效」
+                info.status = QStringLiteral("○ 链接已暂停 · 服务未开启");
+                info.statusTone = 2;
+                info.statusTip =
+                    QStringLiteral("记录尚在有效期内，开启本机分享服务后链接即可恢复访问");
+            }
             info.primary = copyLabel();
             info.primaryAccent = true;
             if (fail)
@@ -1457,6 +1472,8 @@ void UrlPanel::updateDetail()
         QString meta =
             QStringLiteral("有效期至 %1 · 剩 %2")
                 .arg(fmtExpiry(rec->expiresAt), urlshare::remainingText(rec->expiresAt - now));
+        if (!svc.serverRunning())
+            meta += QStringLiteral(" · 服务未开启，链接暂不可访问");
         int extra = 0;
         for (ShareRecord *r : svc.recordsForSource(key))
             if (r != rec && ShareService::isActive(r, now))
