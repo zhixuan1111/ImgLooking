@@ -3165,6 +3165,112 @@ int main(int argc, char **argv)
         out.flush();
     }
 
+    // 图片 URL 服务按需：手动开关 + 切走自动停 + 有活动链接保持 + 清理定时器按需
+    {
+        w.show();
+        w.raise();
+        for (int i = 0; i < 8; ++i)
+            app.processEvents();
+        auto *urlPanel = w.findChild<UrlPanel *>();
+        auto *dockTabs = w.findChild<QTabWidget *>(QStringLiteral("dockTabs"));
+        auto &svc = urlshare::ShareService::instance();
+        QPushButton *toggle =
+            urlPanel ? urlPanel->findChild<QPushButton *>(QStringLiteral("urlServiceToggle"))
+                     : nullptr;
+        const int urlTab = dockTabs && urlPanel ? dockTabs->indexOf(urlPanel) : -1;
+
+        const auto timerActive = [&svc]()
+        {
+            for (QTimer *t : svc.findChildren<QTimer *>())
+                if (t->isActive())
+                    return true;
+            return false;
+        };
+
+        bool toggleOk = false, manualStopOk = false, manualStartOk = false;
+        bool manualRespectedOk = false, activeKeepsOk = false, timerOnDemandOk = false;
+
+        svc.clearAllData(); // 清干净，保证无活动链接
+        svc.reloadConfig();
+        if (urlPanel)
+            urlPanel->refreshFromSettings();
+        for (int i = 0; i < 6; ++i)
+            app.processEvents();
+
+        if (toggle && dockTabs && urlTab >= 0)
+        {
+            dockTabs->setCurrentIndex(urlTab);
+            urlPanel->activate(false);
+            for (int i = 0; i < 6; ++i)
+                app.processEvents();
+            toggleOk = svc.serverRunning() && toggle->text() == QStringLiteral("停止服务") &&
+                       !timerActive(); // 无记录 → 清理闹钟停着
+
+            // 手动停止（无活动链接，不弹确认）
+            toggle->click();
+            for (int i = 0; i < 6; ++i)
+                app.processEvents();
+            manualStopOk = !svc.serverRunning() && toggle->text() == QStringLiteral("启动服务");
+
+            // 手动停止后，切走再切回也不自动启动
+            dockTabs->setCurrentIndex(0);
+            for (int i = 0; i < 4; ++i)
+                app.processEvents();
+            dockTabs->setCurrentIndex(urlTab);
+            for (int i = 0; i < 6; ++i)
+                app.processEvents();
+            manualRespectedOk = !svc.serverRunning();
+
+            // 手动启动（恢复）
+            toggle->click();
+            for (int i = 0; i < 6; ++i)
+                app.processEvents();
+            manualStartOk = svc.serverRunning() && toggle->text() == QStringLiteral("停止服务");
+
+            // 造一条有效链接：切走时服务必须保持（否则链接失效）
+            {
+                QFile f(image);
+                if (f.open(QIODevice::ReadOnly))
+                {
+                    const QByteArray bytes = f.readAll();
+                    QString err;
+                    urlshare::ShareRecord *r =
+                        svc.createLink(bytes, QStringLiteral("local:__ondemand_test__"),
+                                       QStringLiteral("ondemand.png"), QImage(), 10, 10, QString(),
+                                       QString(), &err, svc.nowMs() + 3600 * 1000);
+                    if (r)
+                    {
+                        timerOnDemandOk = timerActive(); // 有有效副本 → 清理闹钟运行
+                        dockTabs->setCurrentIndex(0);
+                        for (int i = 0; i < 6; ++i)
+                            app.processEvents();
+                        activeKeepsOk = svc.serverRunning();
+                    }
+                }
+            }
+
+            // 撤销后切走：无活动链接 → 自动停止
+            svc.dropRecordsForSource(QStringLiteral("local:__ondemand_test__"), true);
+            dockTabs->setCurrentIndex(urlTab);
+            for (int i = 0; i < 4; ++i)
+                app.processEvents();
+            dockTabs->setCurrentIndex(0);
+            for (int i = 0; i < 6; ++i)
+                app.processEvents();
+            const bool autoStopped = !svc.serverRunning();
+            manualStopOk = manualStopOk && autoStopped;
+            timerOnDemandOk = timerOnDemandOk && !timerActive();
+        }
+
+        const bool ok = toggleOk && manualStopOk && manualStartOk && manualRespectedOk &&
+                        activeKeepsOk && timerOnDemandOk;
+        out << (ok ? "url on-demand ok" : "URL ON-DEMAND FAILED") << " toggle=" << toggleOk
+            << " manualStop=" << manualStopOk << " manualStart=" << manualStartOk
+            << " manualRespect=" << manualRespectedOk << " activeKeeps=" << activeKeepsOk
+            << " timer=" << timerOnDemandOk << "\n";
+        out.flush();
+    }
+
     // AI 识图 / 翻译：状态、浮层卡、工作台（后端注入，不联网）
     {
         // 前面的托盘 / 退出用例可能把窗口藏起来了，这里先恢复可见再验可见性

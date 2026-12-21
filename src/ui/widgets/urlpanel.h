@@ -32,6 +32,8 @@ public:
 
     // 菜单/页签激活：确保本机分享服务已启动、刷新并（可选）聚焦 URL 输入框
     void activate(bool focusInput = true);
+    // 切走页签 / 隐藏工具面板时调用：没有有效链接就自动停用服务
+    void deactivate();
     // 主窗口当前图变化（加载成功/关闭/失败清空）时调用
     void setCurrentImage(const QString &path, const QString &displayName, const QImage &thumb,
                          int width, int height, qint64 bytes);
@@ -183,6 +185,7 @@ private:
     void onDetailRevoke();
     void onDetailRegen();
     void onRecordsChanged();
+    void onToggleService();
 
     // regenConfirmed：已确认「重新生成」；publicConfirmed：已确认首次公开提示。
     // 两个确认语义独立：首次确认之后仍可能要继续走「重新生成」「定位信息」确认，
@@ -226,6 +229,7 @@ private:
 
     // 控件
     QLabel *m_serviceStatus = nullptr;
+    QPushButton *m_serviceToggle = nullptr;
     QPushButton *m_settingsBtn = nullptr;
     QLineEdit *m_input = nullptr;
     QPushButton *m_loadBtn = nullptr;
@@ -247,6 +251,7 @@ private:
     QHash<QString, UrlRowWidget *> m_rows;
     QStringList m_rowOrder;
     bool m_activated = false;
+    bool m_serviceManuallyStopped = false; // 手动停止后，激活面板不再自动启动
 
     friend class UrlRowWidget;
 };

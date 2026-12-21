@@ -85,6 +85,7 @@ public:
     QVector<ShareRecord *> recordsForSource(const QString &sourceKey) const;
     ShareRecord *record(const QString &id) const;
     int activeCountForSource(const QString &sourceKey) const;
+    bool hasActiveRecords() const; // 是否存在仍有效的链接（供按需停用判断）
 
     void purgeExpiredNow();
     qint64 nowMs() const;
@@ -104,6 +105,7 @@ private:
 
     void loadHistory();
     void persist();
+    void syncTimer();
     void wipeDataDir();
     void trimHistory();
     void enforceSourcePolicy(const QString &sourceKey, const QString &keepId);

@@ -133,7 +133,28 @@ ShareService::ShareService(const QString &dataDir, QObject *parent)
     m_timer = new QTimer(this);
     m_timer->setInterval(30000);
     connect(m_timer, &QTimer::timeout, this, &ShareService::purgeExpiredNow);
-    m_timer->start();
+    syncTimer();
+}
+
+// 过期清理闹钟只在「还有活着的副本需要到期清理」时运行；
+// 没有记录 / 全部已撤销或已清理时停掉，避免常驻后台空转。
+void ShareService::syncTimer()
+{
+    if (!m_timer)
+        return;
+    bool need = false;
+    for (const ShareRecord *r : m_records)
+    {
+        if (!r->revoked && !r->objectPath.isEmpty())
+        {
+            need = true;
+            break;
+        }
+    }
+    if (need && !m_timer->isActive())
+        m_timer->start();
+    else if (!need && m_timer->isActive())
+        m_timer->stop();
 }
 
 ShareService::~ShareService()
@@ -278,6 +299,7 @@ void ShareService::persist()
         return;
     f.write(QJsonDocument(arr).toJson(QJsonDocument::Compact));
     f.commit();
+    syncTimer();
 }
 
 void ShareService::wipeDataDir()
@@ -385,6 +407,17 @@ int ShareService::activeCountForSource(const QString &sourceKey) const
         if (r->sourceKey == sourceKey && isActive(r, nowMs()))
             ++n;
     return n;
+}
+
+bool ShareService::hasActiveRecords() const
+{
+    const qint64 now = nowMs();
+    for (const ShareRecord *r : m_records)
+    {
+        if (isActive(r, now))
+            return true;
+    }
+    return false;
 }
 
 void ShareService::enforceSourcePolicy(const QString &sourceKey, const QString &keepId)
@@ -554,6 +587,7 @@ void ShareService::purgeExpiredNow()
         persist();
         emit recordsChanged();
     }
+    syncTimer();
 }
 
 // ---------------------------------------------------------------------------

@@ -847,7 +847,28 @@ void MainWindow::createDocks()
     m_dockTabs->addTab(m_urlPanel, QStringLiteral("图片 URL"));
     m_dock->setWidget(m_dockTabs);
     rebuildDockNav();
-    connect(m_dockTabs, &QTabWidget::currentChanged, this, [this](int) { syncDockNav(); });
+    connect(m_dockTabs, &QTabWidget::currentChanged, this,
+            [this](int idx)
+            {
+                syncDockNav();
+                if (!m_urlPanel)
+                    return;
+                // 图片 URL 页切走：没有有效链接就自动停掉本机分享端口；切回再自动开
+                if (m_dockTabs->widget(idx) == m_urlPanel)
+                    m_urlPanel->activate(false);
+                else
+                    m_urlPanel->deactivate();
+            });
+    connect(m_dock, &QDockWidget::visibilityChanged, this,
+            [this](bool visible)
+            {
+                if (!m_urlPanel || !m_dockTabs)
+                    return;
+                if (!visible)
+                    m_urlPanel->deactivate();
+                else if (m_dockTabs->currentWidget() == m_urlPanel)
+                    m_urlPanel->activate(false);
+            });
     m_dock->setMinimumWidth(280);
     m_dock->setMinimumHeight(180);
     addDockWidget(Qt::RightDockWidgetArea, m_dock);
