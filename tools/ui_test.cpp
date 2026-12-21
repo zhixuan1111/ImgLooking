@@ -3351,6 +3351,32 @@ int main(int argc, char **argv)
             << " info=" << styled(info) << " hist=" << styled(hist) << " ai=" << styled(ai)
             << " url=" << styled(url) << " names=" << objNames << "\n";
         out.flush();
+
+        // 「设置」「加载」两个按钮同尺寸、左端对齐（各自行的最右列）
+        auto *dockTabs = w.findChild<QTabWidget *>(QStringLiteral("dockTabs"));
+        if (dockTabs && url)
+            dockTabs->setCurrentIndex(dockTabs->indexOf(url));
+        w.show();
+        w.raise();
+        for (int i = 0; i < 8; ++i)
+            app.processEvents();
+        QPushButton *setBtn =
+            url ? url->findChild<QPushButton *>(QStringLiteral("urlSettingsBtn")) : nullptr;
+        QPushButton *loadBtn =
+            url ? url->findChild<QPushButton *>(QStringLiteral("urlLoadBtn")) : nullptr;
+        const bool sameSize = setBtn && loadBtn && setBtn->size() == loadBtn->size();
+        const bool leftAligned =
+            setBtn && loadBtn &&
+            setBtn->mapToGlobal(QPoint(0, 0)).x() == loadBtn->mapToGlobal(QPoint(0, 0)).x();
+        out << (sameSize && leftAligned ? "url action buttons ok" : "URL ACTION BUTTONS FAILED")
+            << " sameSize=" << sameSize << " aligned=" << leftAligned << " set="
+            << (setBtn ? QStringLiteral("%1x%2").arg(setBtn->width()).arg(setBtn->height())
+                       : QStringLiteral("null"))
+            << " load="
+            << (loadBtn ? QStringLiteral("%1x%2").arg(loadBtn->width()).arg(loadBtn->height())
+                        : QStringLiteral("null"))
+            << "\n";
+        out.flush();
     }
 
     // AI 识图 / 翻译：状态、浮层卡、工作台（后端注入，不联网）

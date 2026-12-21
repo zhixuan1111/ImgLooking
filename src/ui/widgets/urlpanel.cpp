@@ -582,12 +582,13 @@ void UrlPanel::buildUi()
     m_serviceStatus->setObjectName(QStringLiteral("urlServiceStatus"));
     m_serviceStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     top->addWidget(m_serviceStatus, 1);
+    // 「设置」与「加载」两个按钮统一尺寸并共用右对齐列，视觉上成一对
+    const QSize actionBtnSize(66, 38);
     m_settingsBtn = new QPushButton(QStringLiteral("设置"), this);
     m_settingsBtn->setObjectName(QStringLiteral("urlSettingsBtn"));
     m_settingsBtn->setFocusPolicy(Qt::NoFocus);
     m_settingsBtn->setCursor(Qt::PointingHandCursor);
-    m_settingsBtn->setFixedHeight(28);
-    m_settingsBtn->setMinimumWidth(48);
+    m_settingsBtn->setFixedSize(actionBtnSize);
     top->addWidget(m_settingsBtn);
     root->addLayout(top);
     root->addSpacing(12);
@@ -607,7 +608,7 @@ void UrlPanel::buildUi()
     m_loadBtn->setToolTip(QStringLiteral("加载这个地址的图片（回车）"));
     m_loadBtn->setFocusPolicy(Qt::NoFocus);
     m_loadBtn->setCursor(Qt::PointingHandCursor);
-    m_loadBtn->setFixedSize(66, 38);
+    m_loadBtn->setFixedSize(actionBtnSize);
     m_loadBtn->setEnabled(false);
     inputRow->addWidget(m_loadBtn);
     root->addLayout(inputRow);

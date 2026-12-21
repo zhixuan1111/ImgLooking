@@ -200,7 +200,8 @@ QLabel#urlServiceStatus[tone="idle"] { color: @muted@; font-weight: 500; }
 QLabel#urlServiceStatus[tone="ok"] { color: @success@; }
 QLabel#urlServiceStatus[tone="bad"] { color: @danger@; }
 QPushButton#urlSettingsBtn { background: @surface@; border: 1px solid @border@;
-                             border-radius: 8px; padding: 0 12px; min-height: 0;
+                             border-radius: 8px; padding: 0 10px;
+                             min-height: 38px; max-height: 38px;
                              font-size: @fontBody@px; color: @muted@; }
 QPushButton#urlSettingsBtn:hover { border-color: @borderStrong@; color: @text@;
                                    background: @hover@; }
@@ -211,8 +212,9 @@ QLineEdit#urlInput { background: @input@; border: 1px solid @borderStrong@;
 QLineEdit#urlInput:focus { border-color: @accent@; }
 QLineEdit#urlInput[invalid="true"] { border-color: @danger@; }
 QPushButton#urlLoadBtn { background: @accentSoft@; border: 1px solid @accent@;
-                         border-radius: 8px; color: @onAccentSoft@; padding: 0;
-                         min-height: 0; font-size: @fontBody@px; font-weight: 600; }
+                         border-radius: 8px; color: @onAccentSoft@; padding: 0 10px;
+                         min-height: 38px; max-height: 38px;
+                         font-size: @fontBody@px; font-weight: 600; }
 QPushButton#urlLoadBtn:hover { border-color: @accentHover@; background: @accentSoft@; }
 QPushButton#urlLoadBtn:pressed { background: @accent@; color: @onAccent@; }
 QPushButton#urlLoadBtn:disabled { background: @surfaceAlt@; border-color: @border@;
