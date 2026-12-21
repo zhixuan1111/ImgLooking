@@ -815,10 +815,11 @@ void SettingsDialog::buildAppearancePage()
     // —— 字号（统一字号阶梯） ——
     // 放在「主题皮肤」正下方、其余窗口设置之前：同属外观且即时可见，
     // 每个界面元素都只引用这 6 档字号，改任意一档后全部界面同步变化。
+    // 用紧凑的 spinbox 网格（一行 3 个）代替滑杆：字号少调、数值直观，
+    // 也避免「字号越大滑杆反而越短」的错觉（各档 range 不同所致）。
     v->addWidget(sectionLabel(QStringLiteral("字号")));
     QVBoxLayout *fontLayout = nullptr;
     auto *fontCard = card(&fontLayout);
-    QFormLayout *fontForm = cardForm(fontLayout);
 
     const theme::FontSizes curFonts = theme::fontSizes();
     struct FontLevel
@@ -831,65 +832,62 @@ void SettingsDialog::buildAppearancePage()
         int value;
     };
     const FontLevel levels[] = {
-        {"页面标题", "settingsFontPage", "设置页、关于窗口等整屏主标题（默认 16px）", 14, 24,
+        {"页面标题", "settingsFontPage", "设置页、关于窗口等整屏主标题（默认 16px）", 9, 32,
          curFonts.page},
         {"条目标题", "settingsFontItem",
-         "对话框标题、URL 行名称、AI 浮层卡标题、空状态标题（默认 14px）", 12, 20, curFonts.item},
-        {"正文与控件", "settingsFontBody", "正文、输入框、下拉框、复选框与所有按钮（默认 13px）",
-         11, 18, curFonts.body},
+         "对话框标题、URL 行名称、AI 浮层卡标题、空状态标题（默认 14px）", 9, 32, curFonts.item},
+        {"正文与控件", "settingsFontBody", "正文、输入框、下拉框、复选框与所有按钮（默认 13px）", 9,
+         32, curFonts.body},
         {"辅助信息", "settingsFontSmall", "提示语、表头、列表计数、直方图刻度与状态栏（默认 12px）",
-         10, 16, curFonts.small},
+         9, 32, curFonts.small},
         {"徽标标签", "settingsFontHint", "「当前 / 历史」徽标、状态胶囊等极短标签（默认 11px）", 9,
-         14, curFonts.hint},
-        {"等宽文本", "settingsFontMono", "URL 地址框与 Hex 视图（默认 13px）", 11, 20,
+         32, curFonts.hint},
+        {"等宽文本", "settingsFontMono", "URL 地址框与 Hex 视图（默认 13px）", 9, 32,
          curFonts.mono},
     };
 
-    // 应用当前滑杆值：更新数值标签并立即重刷整窗样式
+    // 应用当前 spinbox 值：立即重刷整窗样式
     const auto applyFonts = [this]()
     {
-        if (m_fontSliders.size() != 6 || m_fontVals.size() != 6)
+        if (m_fontSpins.size() != 6)
             return;
         theme::FontSizes fs;
-        fs.page = m_fontSliders.at(0)->value();
-        fs.item = m_fontSliders.at(1)->value();
-        fs.body = m_fontSliders.at(2)->value();
-        fs.small = m_fontSliders.at(3)->value();
-        fs.hint = m_fontSliders.at(4)->value();
-        fs.mono = m_fontSliders.at(5)->value();
-        for (int i = 0; i < 6; ++i)
-            m_fontVals.at(i)->setText(QStringLiteral("%1 px").arg(m_fontSliders.at(i)->value()));
+        fs.page = m_fontSpins.at(0)->value();
+        fs.item = m_fontSpins.at(1)->value();
+        fs.body = m_fontSpins.at(2)->value();
+        fs.small = m_fontSpins.at(3)->value();
+        fs.hint = m_fontSpins.at(4)->value();
+        fs.mono = m_fontSpins.at(5)->value();
         theme::setFontSizes(fs);
     };
 
-    for (const FontLevel &lv : levels)
+    auto *fontGrid = new QGridLayout();
+    fontGrid->setContentsMargins(0, 0, 0, 0);
+    fontGrid->setHorizontalSpacing(12);
+    fontGrid->setVerticalSpacing(6);
+    for (int i = 0; i < 6; ++i)
     {
-        auto *val = new QLabel(QStringLiteral("%1 px").arg(lv.value), fontCard);
-        val->setObjectName(QStringLiteral("settingsFontVal"));
-        val->setProperty("role", QStringLiteral("secondary"));
-        val->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        val->setMinimumWidth(46);
-
-        auto *slider = new QSlider(Qt::Horizontal, fontCard);
-        slider->setObjectName(QString::fromLatin1(lv.objName));
-        slider->setRange(lv.min, lv.max);
-        slider->setSingleStep(1);
-        slider->setPageStep(1);
-        slider->setValue(lv.value);
-        slider->setToolTip(QString::fromUtf8(lv.tip));
-
-        auto *row = new QHBoxLayout();
-        row->setSpacing(10);
-        row->addWidget(slider, 1);
-        row->addWidget(val);
-        QLabel *nameLabel = new QLabel(QString::fromUtf8(lv.label), fontCard);
+        const FontLevel &lv = levels[i];
+        auto *nameLabel = new QLabel(QString::fromUtf8(lv.label), fontCard);
         nameLabel->setToolTip(QString::fromUtf8(lv.tip));
-        fontForm->addRow(nameLabel, row);
+        nameLabel->setProperty("compact", true);
 
-        m_fontSliders.append(slider);
-        m_fontVals.append(val);
-        connect(slider, &QSlider::valueChanged, this, [applyFonts](int) { applyFonts(); });
+        auto *spin = new QSpinBox(fontCard);
+        spin->setObjectName(QString::fromLatin1(lv.objName));
+        spin->setRange(lv.min, lv.max);
+        spin->setSingleStep(1);
+        spin->setValue(lv.value);
+        spin->setSuffix(QStringLiteral(" px"));
+        spin->setToolTip(QString::fromUtf8(lv.tip));
+        spin->setFixedWidth(92);
+
+        fontGrid->addWidget(nameLabel, i / 3, (i % 3) * 2);
+        fontGrid->addWidget(spin, i / 3, (i % 3) * 2 + 1);
+        m_fontSpins.append(spin);
+        connect(spin, QOverload<int>::of(&QSpinBox::valueChanged), this,
+                [applyFonts](int) { applyFonts(); });
     }
+    fontLayout->addLayout(fontGrid);
 
     auto *fontFoot = new QHBoxLayout();
     fontFoot->setSpacing(10);
@@ -911,10 +909,10 @@ void SettingsDialog::buildAppearancePage()
             {
                 const theme::FontSizes d = theme::defaultFontSizes();
                 const int vals[6] = {d.page, d.item, d.body, d.small, d.hint, d.mono};
-                for (int i = 0; i < m_fontSliders.size() && i < 6; ++i)
+                for (int i = 0; i < m_fontSpins.size() && i < 6; ++i)
                 {
-                    const QSignalBlocker b(m_fontSliders.at(i));
-                    m_fontSliders.at(i)->setValue(vals[i]);
+                    const QSignalBlocker b(m_fontSpins.at(i));
+                    m_fontSpins.at(i)->setValue(vals[i]);
                 }
                 applyFonts();
             });

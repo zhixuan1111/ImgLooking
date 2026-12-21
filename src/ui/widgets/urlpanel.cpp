@@ -583,7 +583,7 @@ void UrlPanel::buildUi()
     m_serviceStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     top->addWidget(m_serviceStatus, 1);
     // 「设置」与「加载」两个按钮统一尺寸并共用右对齐列，视觉上成一对
-    const QSize actionBtnSize(66, 38);
+    const QSize actionBtnSize(66, 30);
     m_settingsBtn = new QPushButton(QStringLiteral("设置"), this);
     m_settingsBtn->setObjectName(QStringLiteral("urlSettingsBtn"));
     m_settingsBtn->setFocusPolicy(Qt::NoFocus);
@@ -601,7 +601,7 @@ void UrlPanel::buildUi()
     m_input->setPlaceholderText(QStringLiteral("粘贴图片 URL（https://…）"));
     m_input->setClearButtonEnabled(true);
     m_input->setAcceptDrops(false);
-    m_input->setFixedHeight(38);
+    m_input->setFixedHeight(30);
     inputRow->addWidget(m_input, 1);
     m_loadBtn = new QPushButton(QStringLiteral("加载"), this);
     m_loadBtn->setObjectName(QStringLiteral("urlLoadBtn"));

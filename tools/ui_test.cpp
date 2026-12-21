@@ -1628,6 +1628,7 @@ int main(int argc, char **argv)
         bool tbHasNew = false, tbConfigurable = false, menusClean = false;
         bool aiNetUi = false, aiNetSaved = false;
         bool fontUi = false, fontSaved = false, fontApplied = false, fontReset = false;
+        bool fontSpinbox = false;
         {
             SettingsDialog dlg(nullptr);
             dlg.show();
@@ -1936,7 +1937,7 @@ int main(int argc, char **argv)
                     settingsDirect = true;
             }
 
-            // 字号设置（外观页）：六档滑杆可逐级调整，立即生效并落盘，恢复默认回到 16/14/13/12/11/13
+            // 字号设置（外观页）：六档 spinbox 可逐级调整，立即生效并落盘，恢复默认回到 16/14/13/12/11/13
             {
                 const QStringList fontKeys = {
                     QStringLiteral("ui/fontPage"), QStringLiteral("ui/fontItem"),
@@ -1949,15 +1950,25 @@ int main(int argc, char **argv)
                     for (const QString &k : fontKeys)
                         fontBackup.insert(k, st.value(k));
                 }
-                QSlider *pageS = dlg.findChild<QSlider *>(QStringLiteral("settingsFontPage"));
-                QSlider *itemS = dlg.findChild<QSlider *>(QStringLiteral("settingsFontItem"));
-                QSlider *bodyS = dlg.findChild<QSlider *>(QStringLiteral("settingsFontBody"));
-                QSlider *smallS = dlg.findChild<QSlider *>(QStringLiteral("settingsFontSmall"));
-                QSlider *hintS = dlg.findChild<QSlider *>(QStringLiteral("settingsFontHint"));
-                QSlider *monoS = dlg.findChild<QSlider *>(QStringLiteral("settingsFontMono"));
+                QSpinBox *pageS = dlg.findChild<QSpinBox *>(QStringLiteral("settingsFontPage"));
+                QSpinBox *itemS = dlg.findChild<QSpinBox *>(QStringLiteral("settingsFontItem"));
+                QSpinBox *bodyS = dlg.findChild<QSpinBox *>(QStringLiteral("settingsFontBody"));
+                QSpinBox *smallS = dlg.findChild<QSpinBox *>(QStringLiteral("settingsFontSmall"));
+                QSpinBox *hintS = dlg.findChild<QSpinBox *>(QStringLiteral("settingsFontHint"));
+                QSpinBox *monoS = dlg.findChild<QSpinBox *>(QStringLiteral("settingsFontMono"));
                 QPushButton *resetBtn =
                     dlg.findChild<QPushButton *>(QStringLiteral("settingsFontReset"));
                 fontUi = pageS && itemS && bodyS && smallS && hintS && monoS && resetBtn;
+                // 字号控件改为 spinbox：无 QSlider、各档 range 一致（消除「越大越短」错觉）
+                if (fontUi)
+                {
+                    const QSpinBox *all[6] = {pageS, itemS, bodyS, smallS, hintS, monoS};
+                    bool sameRange = true;
+                    for (int i = 0; i < 6; ++i)
+                        sameRange = sameRange && all[i]->minimum() == 9 && all[i]->maximum() == 32;
+                    fontSpinbox =
+                        sameRange && !dlg.findChild<QSlider *>(QStringLiteral("settingsFontPage"));
+                }
                 if (fontUi)
                 {
                     const theme::FontSizes cur = theme::fontSizes();
@@ -2015,8 +2026,8 @@ int main(int argc, char **argv)
             ok = pages != nullptr && nav.size() == 4 && pages->count() == 4 && navOrder &&
                  navCompact && defaultValuePage && urlPageUi && urlPageSaved && cardSizeUi &&
                  cardSizeSaved && settingsDirect && viewMenuOk && wheelSafe && tbHasNew &&
-                 tbConfigurable && menusClean && aiNetUi && aiNetSaved && fontUi && fontSaved &&
-                 fontApplied && fontReset && aiOk && tbBoxes >= 4 && extCount >= 30 &&
+                 tbConfigurable && menusClean && aiNetUi && aiNetSaved && fontUi && fontSpinbox &&
+                 fontSaved && fontApplied && fontReset && aiOk && tbBoxes >= 4 && extCount >= 30 &&
                  groupCount >= 6 && broken.isEmpty();
             dbgNav = nav.size();
             dbgPages = pages ? pages->count() : -1;
@@ -2033,11 +2044,11 @@ int main(int argc, char **argv)
             << " viewMenu=" << viewMenuOk << " wheelSafe=" << wheelSafe
             << " scrollable=" << wheelScrollable << " tbNew=" << tbHasNew
             << " tbCfg=" << tbConfigurable << " menusClean=" << menusClean << " aiNet=" << aiNetUi
-            << " aiNetSaved=" << aiNetSaved << " fontUi=" << fontUi << " fontSaved=" << fontSaved
-            << " fontApplied=" << fontApplied << " fontReset=" << fontReset << " tbBoxes=" << dbgTb
-            << " exts=" << dbgExt << " groups=" << dbgGrp
-            << " aiPanel=" << (w.findChild<AiPanel *>() != nullptr) << " aiTab=" << dbgAiTab
-            << "\n";
+            << " aiNetSaved=" << aiNetSaved << " fontUi=" << fontUi << " fontSpin=" << fontSpinbox
+            << " fontSaved=" << fontSaved << " fontApplied=" << fontApplied
+            << " fontReset=" << fontReset << " tbBoxes=" << dbgTb << " exts=" << dbgExt
+            << " groups=" << dbgGrp << " aiPanel=" << (w.findChild<AiPanel *>() != nullptr)
+            << " aiTab=" << dbgAiTab << "\n";
         out.flush();
     }
 
@@ -3364,17 +3375,27 @@ int main(int argc, char **argv)
             url ? url->findChild<QPushButton *>(QStringLiteral("urlSettingsBtn")) : nullptr;
         QPushButton *loadBtn =
             url ? url->findChild<QPushButton *>(QStringLiteral("urlLoadBtn")) : nullptr;
+        QLineEdit *input = url ? url->findChild<QLineEdit *>(QStringLiteral("urlInput")) : nullptr;
         const bool sameSize = setBtn && loadBtn && setBtn->size() == loadBtn->size();
         const bool leftAligned =
             setBtn && loadBtn &&
             setBtn->mapToGlobal(QPoint(0, 0)).x() == loadBtn->mapToGlobal(QPoint(0, 0)).x();
-        out << (sameSize && leftAligned ? "url action buttons ok" : "URL ACTION BUTTONS FAILED")
-            << " sameSize=" << sameSize << " aligned=" << leftAligned << " set="
+        // 两个按钮与输入框三者等高，且高度已调低（≤ 32px，含边框）
+        const bool sameHeight = setBtn && loadBtn && input &&
+                                setBtn->height() == loadBtn->height() &&
+                                input->height() == setBtn->height() && setBtn->height() <= 32;
+        out << (sameSize && leftAligned && sameHeight ? "url action buttons ok"
+                                                      : "URL ACTION BUTTONS FAILED")
+            << " sameSize=" << sameSize << " aligned=" << leftAligned
+            << " sameHeight=" << sameHeight << " set="
             << (setBtn ? QStringLiteral("%1x%2").arg(setBtn->width()).arg(setBtn->height())
                        : QStringLiteral("null"))
             << " load="
             << (loadBtn ? QStringLiteral("%1x%2").arg(loadBtn->width()).arg(loadBtn->height())
                         : QStringLiteral("null"))
+            << " input="
+            << (input ? QStringLiteral("%1x%2").arg(input->width()).arg(input->height())
+                      : QStringLiteral("null"))
             << "\n";
         out.flush();
     }

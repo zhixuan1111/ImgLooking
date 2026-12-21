@@ -133,6 +133,8 @@ QWidget#settingsPage QLabel#settingsGroup { color: @muted@; font-size: @fontBody
                                             font-weight: 600; }
 QWidget#settingsPage QLabel#settingsValue, QWidget#settingsPage QLabel#settingsFontVal {
     color: @muted@; font-size: @fontSmall@px; }
+/* 字号网格的档位名：紧凑、右对齐，与 spinbox 贴成一行 */
+QWidget#settingsPage QLabel[compact="true"] { font-size: @fontBody@px; color: @muted@; }
 QFrame#settingsCard { background: @window@; border: 1px solid @border@;
                       border-radius: 10px; }
 QFrame#settingsFooter { background: @window@; border: none;
@@ -201,7 +203,7 @@ QLabel#urlServiceStatus[tone="ok"] { color: @success@; }
 QLabel#urlServiceStatus[tone="bad"] { color: @danger@; }
 QPushButton#urlSettingsBtn { background: @surface@; border: 1px solid @border@;
                              border-radius: 8px; padding: 0 10px;
-                             min-height: 38px; max-height: 38px;
+                             min-height: 28px; max-height: 28px;
                              font-size: @fontBody@px; color: @muted@; }
 QPushButton#urlSettingsBtn:hover { border-color: @borderStrong@; color: @text@;
                                    background: @hover@; }
@@ -213,7 +215,7 @@ QLineEdit#urlInput:focus { border-color: @accent@; }
 QLineEdit#urlInput[invalid="true"] { border-color: @danger@; }
 QPushButton#urlLoadBtn { background: @accentSoft@; border: 1px solid @accent@;
                          border-radius: 8px; color: @onAccentSoft@; padding: 0 10px;
-                         min-height: 38px; max-height: 38px;
+                         min-height: 28px; max-height: 28px;
                          font-size: @fontBody@px; font-weight: 600; }
 QPushButton#urlLoadBtn:hover { border-color: @accentHover@; background: @accentSoft@; }
 QPushButton#urlLoadBtn:pressed { background: @accent@; color: @onAccent@; }

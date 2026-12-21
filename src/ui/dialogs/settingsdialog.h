@@ -121,8 +121,7 @@ private:
     QSlider *m_cardHeight = nullptr;
     QLabel *m_cardHeightVal = nullptr;
     // 字号阶梯：按 页面标题 / 条目标题 / 正文与控件 / 辅助信息 / 徽标标签 / 等宽文本 顺序
-    QVector<QSlider *> m_fontSliders;
-    QVector<QLabel *> m_fontVals;
+    QVector<QSpinBox *> m_fontSpins;
     QPushButton *m_fontReset = nullptr;
     // 工具栏按钮自定义：按分类分组（组头 QLabel + 勾选框网格）
     QGridLayout *m_tbGrid = nullptr;
