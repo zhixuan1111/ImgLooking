@@ -3335,6 +3335,24 @@ int main(int argc, char **argv)
         out.flush();
     }
 
+    // 四个停靠面板底色对齐：都开 WA_StyledBackground，避免漏出 QDockWidget 灰底
+    {
+        auto *info = w.findChild<InfoPanel *>();
+        auto *hist = w.findChild<HistogramPanel *>();
+        auto *ai = w.findChild<AiPanel *>();
+        auto *url = w.findChild<UrlPanel *>();
+        const auto styled = [](const QWidget *p)
+        { return p && p->testAttribute(Qt::WA_StyledBackground); };
+        const bool allStyled = styled(info) && styled(hist) && styled(ai) && styled(url);
+        const bool objNames = info && info->objectName() == QStringLiteral("infoPanel") && hist &&
+                              hist->objectName() == QStringLiteral("histPanel") && ai &&
+                              ai->objectName() == QStringLiteral("aiPanel");
+        out << (allStyled && objNames ? "panel backgrounds ok" : "PANEL BACKGROUNDS FAILED")
+            << " info=" << styled(info) << " hist=" << styled(hist) << " ai=" << styled(ai)
+            << " url=" << styled(url) << " names=" << objNames << "\n";
+        out.flush();
+    }
+
     // AI 识图 / 翻译：状态、浮层卡、工作台（后端注入，不联网）
     {
         // 前面的托盘 / 退出用例可能把窗口藏起来了，这里先恢复可见再验可见性

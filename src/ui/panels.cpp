@@ -173,6 +173,9 @@ private:
 
 InfoPanel::InfoPanel(QWidget *parent) : QWidget(parent)
 {
+    setObjectName(QStringLiteral("infoPanel"));
+    // QWidget 子类默认不绘制样式表背景，不开这个属性面板底色会漏出 QDockWidget 灰底
+    setAttribute(Qt::WA_StyledBackground, true);
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
@@ -284,6 +287,8 @@ void InfoPanel::setLoaded(const LoadedImage &loaded)
 
 HistogramPanel::HistogramPanel(QWidget *parent) : QWidget(parent)
 {
+    setObjectName(QStringLiteral("histPanel"));
+    setAttribute(Qt::WA_StyledBackground, true);
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(8, 8, 8, 8);
     layout->setSpacing(6);
@@ -380,6 +385,8 @@ QFrame *makeSection(QWidget *parent, const QString &title, QLabel **head, QPushB
 
 AiPanel::AiPanel(ai::Session *session, QWidget *parent) : QWidget(parent), m_session(session)
 {
+    setObjectName(QStringLiteral("aiPanel"));
+    setAttribute(Qt::WA_StyledBackground, true);
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(10, 10, 10, 10);
     layout->setSpacing(8);

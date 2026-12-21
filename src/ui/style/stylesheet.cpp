@@ -148,8 +148,11 @@ QSlider::handle:horizontal:hover { border-color: @accentHover@; }
 
 /* ---------- 停靠面板 ---------- */
 QDockWidget { color: @text@; background: @window@; }
-/* 面板内容区显式铺白：透明的地方会透出 QMainWindow 的 frame 色（外圈 1px 那层） */
-QDockWidget > QWidget { background: @surface@; }
+/* 面板内容区显式铺暖白：既遮住 QMainWindow 的 frame 色，也和四个 tab 页底色对齐。
+   四个面板页是 QWidget 子类并已开 WA_StyledBackground，各自按下面的 objectName 规则绘制 */
+QDockWidget > QWidget { background: @window@; }
+/* 信息 / 直方图 / AI 三个面板底色，与图片 URL 面板统一为暖白，避免透出灰底压低文字对比度 */
+QWidget#infoPanel, QWidget#histPanel, QWidget#aiPanel { background: @window@; }
 /* 顶部合并导航：四页签 + 关闭同处 44px 一行，不再有单独的「信息」标题栏 */
 QWidget#dockNav { background: @surface@; border-bottom: 1px solid @border@; }
 QToolButton#dockNavBtn { border: none; border-bottom: 2px solid transparent; border-radius: 0;
