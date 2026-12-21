@@ -420,6 +420,7 @@ QByteArray stripMetadata(const QByteArray &bytes)
 
 QString localIPv4()
 {
+    QString probed;
     {
         QUdpSocket probe;
         probe.connectToHost(QHostAddress(QStringLiteral("8.8.8.8")), 53);
@@ -427,22 +428,55 @@ QString localIPv4()
         {
             const QHostAddress la = probe.localAddress();
             if (la.protocol() == QAbstractSocket::IPv4Protocol && !la.isNull() && !la.isLoopback())
-                return la.toString();
+                probed = la.toString();
         }
     }
+    const auto isPrivate = [](const QString &ip)
+    {
+        const quint32 v = QHostAddress(ip).toIPv4Address();
+        const int a = int((v >> 24) & 0xff);
+        const int b = int((v >> 16) & 0xff);
+        return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
+    };
+    // 默认路由可能是 VPN/TUN 虚拟网卡（如 FlClash 的 28.0.0.1），生成的链接局域网不可达。
+    // 只接受探测到的私有地址，且优先从网卡列表里挑「非虚拟网卡」的私有地址，
+    // 避开 VMware VMnet / TAP / TUN / WSL 这类宿主自己访问不到的接口。
     const auto ifaces = QNetworkInterface::allInterfaces();
+    static const QStringList kVirtualHints = {
+        QStringLiteral("vmware"),    QStringLiteral("vmnet"),     QStringLiteral("virtualbox"),
+        QStringLiteral("tunnel"),    QStringLiteral("tap"),       QStringLiteral("tun"),
+        QStringLiteral("vpn"),       QStringLiteral("wsl"),       QStringLiteral("hyper-v"),
+        QStringLiteral("vethernet"), QStringLiteral("bluetooth"), QStringLiteral("clash")};
     for (const QNetworkInterface &ni : ifaces)
     {
         if (!(ni.flags() & QNetworkInterface::IsUp) || ni.flags() & QNetworkInterface::IsLoopBack)
             continue;
+        const QString iname = ni.humanReadableName().toLower();
+        const QString idesc = ni.name().toLower();
+        bool virtualNic = false;
+        for (const QString &hint : kVirtualHints)
+        {
+            if (iname.contains(hint) || idesc.contains(hint))
+            {
+                virtualNic = true;
+                break;
+            }
+        }
+        if (virtualNic)
+            continue;
         for (const QNetworkAddressEntry &e : ni.addressEntries())
         {
             const QHostAddress ip = e.ip();
-            if (ip.protocol() == QAbstractSocket::IPv4Protocol && !ip.isLoopback())
-                return ip.toString();
+            if (ip.protocol() != QAbstractSocket::IPv4Protocol || ip.isLoopback())
+                continue;
+            const QString s = ip.toString();
+            if (isPrivate(s))
+                return s;
         }
     }
-    return QStringLiteral("127.0.0.1");
+    if (!probed.isEmpty() && isPrivate(probed))
+        return probed;
+    return probed.isEmpty() ? QStringLiteral("127.0.0.1") : probed;
 }
 
 QString humanBytes(qint64 bytes)

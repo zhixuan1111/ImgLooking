@@ -55,6 +55,9 @@ public:
     void stopServer();
     bool serverRunning() const;
     int serverPort() const;
+    // 分享服务总开关（设置页胶囊开关）：关掉后不再随面板激活自动启动
+    bool serviceEnabled() const;
+    void setServiceEnabled(bool on);
     QString serverError() const;
     // 生成链接时使用的基地址：publicBase（若设置）或 http://<本机局域网IP>:<实际端口>
     QString baseUrl() const;

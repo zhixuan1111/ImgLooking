@@ -578,14 +578,6 @@ void UrlPanel::buildUi()
     m_serviceStatus->setObjectName(QStringLiteral("urlServiceStatus"));
     m_serviceStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     top->addWidget(m_serviceStatus, 1);
-    m_serviceToggle = new QPushButton(QStringLiteral("停止服务"), this);
-    m_serviceToggle->setObjectName(QStringLiteral("urlServiceToggle"));
-    m_serviceToggle->setFocusPolicy(Qt::NoFocus);
-    m_serviceToggle->setCursor(Qt::PointingHandCursor);
-    m_serviceToggle->setFixedHeight(28);
-    m_serviceToggle->setToolTip(QStringLiteral("关闭本机分享端口；已发出的链接会立即失效"));
-    connect(m_serviceToggle, &QPushButton::clicked, this, &UrlPanel::onToggleService);
-    top->addWidget(m_serviceToggle);
     m_settingsBtn = new QPushButton(QStringLiteral("设置"), this);
     m_settingsBtn->setObjectName(QStringLiteral("urlSettingsBtn"));
     m_settingsBtn->setFocusPolicy(Qt::NoFocus);
@@ -766,8 +758,8 @@ void UrlPanel::activate(bool focusInput)
 {
     auto &svc = ShareService::instance();
     svc.reloadConfig();
-    // 手动停掉的服务不再自动拉起，直到用户再次点「启动服务」或生成链接
-    if (!m_serviceManuallyStopped)
+    // 设置页总开关关掉后，激活面板不再自动拉起服务；生成链接时会自动重新打开
+    if (svc.serviceEnabled())
         svc.ensureServerStarted();
     updateServiceStatus();
     rebuildRows();
@@ -1506,8 +1498,6 @@ void UrlPanel::updateServiceStatus()
     auto &svc = ShareService::instance();
     if (svc.serverRunning())
     {
-        m_serviceToggle->setText(QStringLiteral("停止服务"));
-        m_serviceToggle->setToolTip(QStringLiteral("关闭本机分享端口；已发出的链接会立即失效"));
         m_serviceStatus->setText(QStringLiteral("● 分享服务运行中"));
         m_serviceStatus->setToolTip(
             QStringLiteral("本机分享地址：%1\n"
@@ -1522,8 +1512,6 @@ void UrlPanel::updateServiceStatus()
     }
     else if (!svc.serverError().isEmpty())
     {
-        m_serviceToggle->setText(QStringLiteral("重试启动"));
-        m_serviceToggle->setToolTip(QStringLiteral("再次尝试启动本机分享服务"));
         m_serviceStatus->setText(QStringLiteral("● 分享服务不可用"));
         m_serviceStatus->setToolTip(svc.serverError());
         m_serviceStatus->setProperty("tone", QStringLiteral("bad"));
@@ -1531,11 +1519,19 @@ void UrlPanel::updateServiceStatus()
         m_settingsBtn->setProperty("tone", QStringLiteral("danger"));
         m_settingsBtn->setToolTip(QStringLiteral("打开设置 → 图片 URL 处理分享服务"));
     }
+    else if (!svc.serviceEnabled())
+    {
+        m_serviceStatus->setText(QStringLiteral("○ 服务已关闭 · 在设置中开启"));
+        m_serviceStatus->setToolTip(
+            QStringLiteral("分享服务已在设置中关闭；生成链接时会自动重新开启"));
+        m_serviceStatus->setProperty("tone", QStringLiteral("idle"));
+        m_settingsBtn->setText(QStringLiteral("设置"));
+        m_settingsBtn->setProperty("tone", QString());
+        m_settingsBtn->setToolTip(QStringLiteral("打开设置 → 图片 URL 开启服务"));
+    }
     else
     {
-        m_serviceToggle->setText(QStringLiteral("启动服务"));
-        m_serviceToggle->setToolTip(QStringLiteral("开启本机分享端口，用于生成分享链接"));
-        m_serviceStatus->setText(QStringLiteral("○ 分享服务未启动"));
+        m_serviceStatus->setText(QStringLiteral("○ 服务未启动 · 生成链接时自动开启"));
         m_serviceStatus->setToolTip(QStringLiteral("打开本面板或生成链接时会自动启动本机分享服务"));
         m_serviceStatus->setProperty("tone", QStringLiteral("idle"));
         m_settingsBtn->setText(QStringLiteral("设置"));
@@ -1544,40 +1540,6 @@ void UrlPanel::updateServiceStatus()
     }
     repolish(m_serviceStatus);
     repolish(m_settingsBtn);
-    repolish(m_serviceToggle);
-}
-
-void UrlPanel::onToggleService()
-{
-    auto &svc = ShareService::instance();
-    if (svc.serverRunning())
-    {
-        if (svc.hasActiveRecords())
-        {
-            const bool yes = msgbox::confirm(
-                this, QStringLiteral("停止分享服务"),
-                QStringLiteral("停止后，已发出去的有效链接会立即失效，对方将无法再查看。<br>"
-                               "下次打开本面板或点「启动服务」可重新开启。"));
-            if (!yes)
-                return;
-        }
-        m_serviceManuallyStopped = true;
-        svc.stopServer();
-        emit statusMessage(QStringLiteral("本机分享服务已停止"));
-    }
-    else
-    {
-        QString err;
-        if (!svc.ensureServerStarted(&err))
-        {
-            emit statusMessage(QStringLiteral("分享服务启动失败：%1").arg(err));
-            updateServiceStatus();
-            return;
-        }
-        m_serviceManuallyStopped = false;
-        emit statusMessage(QStringLiteral("本机分享服务已启动：%1").arg(svc.baseUrl()));
-    }
-    updateServiceStatus();
 }
 
 void UrlPanel::setInputHint(const QString &text, int tone)
@@ -1975,6 +1937,13 @@ void UrlPanel::onMore(const QString &key, const QPoint &globalPos)
     auto &svc = ShareService::instance();
     const qint64 now = svc.nowMs();
     RemoteItem *rm = remoteByKey(key);
+    // 「从列表移除」固定在第一项，历史行右键就能看到；当前图仍保留在列表中
+    if (key != currentKey())
+    {
+        QAction *rem = menu.addAction(QStringLiteral("从列表移除"));
+        connect(rem, &QAction::triggered, this, [this, key]() { requestRemove(key); });
+        menu.addSeparator();
+    }
     if (rm)
     {
         QAction *open = menu.addAction(QStringLiteral("在浏览器中打开"));
@@ -1989,11 +1958,6 @@ void UrlPanel::onMore(const QString &key, const QPoint &globalPos)
         connect(regen, &QAction::triggered, this, [this, key]() { startGenerate(key, false); });
         QAction *revoke = menu.addAction(QStringLiteral("撤销链接"));
         connect(revoke, &QAction::triggered, this, [this, key]() { requestRevoke(key); });
-    }
-    if (key != currentKey())
-    {
-        QAction *rem = menu.addAction(QStringLiteral("从列表移除"));
-        connect(rem, &QAction::triggered, this, [this, key]() { requestRemove(key); });
     }
     if (menu.isEmpty())
         return;
@@ -2186,7 +2150,7 @@ void UrlPanel::startGenerate(const QString &key, bool regenConfirmed, bool publi
         updateServiceStatus();
         return;
     }
-    m_serviceManuallyStopped = false; // 生成链接属于「要用」，清掉手动停用标记
+    svc.setServiceEnabled(true); // 生成链接属于「要用」，自动恢复总开关
 
     // 首次生成：一次性公开提示（勾「不再提示」后写入设置）。
     // 只看 publicConfirmed（本次流程里用户已经点过确认），不能再靠 m_confirms 判断，

@@ -3174,9 +3174,6 @@ int main(int argc, char **argv)
         auto *urlPanel = w.findChild<UrlPanel *>();
         auto *dockTabs = w.findChild<QTabWidget *>(QStringLiteral("dockTabs"));
         auto &svc = urlshare::ShareService::instance();
-        QPushButton *toggle =
-            urlPanel ? urlPanel->findChild<QPushButton *>(QStringLiteral("urlServiceToggle"))
-                     : nullptr;
         const int urlTab = dockTabs && urlPanel ? dockTabs->indexOf(urlPanel) : -1;
 
         const auto timerActive = [&svc]()
@@ -3197,22 +3194,22 @@ int main(int argc, char **argv)
         for (int i = 0; i < 6; ++i)
             app.processEvents();
 
-        if (toggle && dockTabs && urlTab >= 0)
+        if (dockTabs && urlTab >= 0)
         {
             dockTabs->setCurrentIndex(urlTab);
             urlPanel->activate(false);
             for (int i = 0; i < 6; ++i)
                 app.processEvents();
-            toggleOk = svc.serverRunning() && toggle->text() == QStringLiteral("停止服务") &&
-                       !timerActive(); // 无记录 → 清理闹钟停着
+            toggleOk = svc.serverRunning() && !timerActive(); // 无记录 → 清理闹钟停着
 
-            // 手动停止（无活动链接，不弹确认）
-            toggle->click();
+            // 设置页总开关关闭（无活动链接，不弹确认）
+            svc.setServiceEnabled(false);
+            svc.stopServer();
             for (int i = 0; i < 6; ++i)
                 app.processEvents();
-            manualStopOk = !svc.serverRunning() && toggle->text() == QStringLiteral("启动服务");
+            manualStopOk = !svc.serverRunning() && !svc.serviceEnabled();
 
-            // 手动停止后，切走再切回也不自动启动
+            // 关闭后，切走再切回也不自动启动
             dockTabs->setCurrentIndex(0);
             for (int i = 0; i < 4; ++i)
                 app.processEvents();
@@ -3221,11 +3218,12 @@ int main(int argc, char **argv)
                 app.processEvents();
             manualRespectedOk = !svc.serverRunning();
 
-            // 手动启动（恢复）
-            toggle->click();
+            // 重新开启总开关（恢复）
+            svc.setServiceEnabled(true);
+            svc.ensureServerStarted();
             for (int i = 0; i < 6; ++i)
                 app.processEvents();
-            manualStartOk = svc.serverRunning() && toggle->text() == QStringLiteral("停止服务");
+            manualStartOk = svc.serverRunning() && svc.serviceEnabled();
 
             // 造一条有效链接：切走时服务必须保持（否则链接失效）
             {
@@ -3262,12 +3260,21 @@ int main(int argc, char **argv)
             timerOnDemandOk = timerOnDemandOk && !timerActive();
         }
 
+        // 设置页胶囊开关：存在且状态跟随配置
+        bool switchOk = false;
+        {
+            SettingsDialog dlg(nullptr);
+            if (auto *sw =
+                    dlg.findChild<QAbstractButton *>(QStringLiteral("settingsUrlServiceSwitch")))
+                switchOk = sw->isChecked() == svc.serviceEnabled();
+        }
+
         const bool ok = toggleOk && manualStopOk && manualStartOk && manualRespectedOk &&
-                        activeKeepsOk && timerOnDemandOk;
+                        activeKeepsOk && timerOnDemandOk && switchOk;
         out << (ok ? "url on-demand ok" : "URL ON-DEMAND FAILED") << " toggle=" << toggleOk
             << " manualStop=" << manualStopOk << " manualStart=" << manualStartOk
             << " manualRespect=" << manualRespectedOk << " activeKeeps=" << activeKeepsOk
-            << " timer=" << timerOnDemandOk << "\n";
+            << " timer=" << timerOnDemandOk << " switch=" << switchOk << "\n";
         out.flush();
     }
 

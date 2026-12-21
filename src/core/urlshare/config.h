@@ -12,6 +12,8 @@ struct Settings
     // 分享服务（内置本机 HTTP 服务）
     int port = 49300;   // 监听端口；被占用时自动尝试后续 9 个
     QString publicBase; // 对外访问地址（可选，如 http://host:port 或反代域名）
+    // 总开关：关掉后面板激活不再自动拉起服务；生成链接时会自动重新打开
+    bool serviceEnabled = true;
     // 链接规则
     int expiryHours = 24; // 1 / 24 / 168
     int maxSizeMb = 20;   // 5 / 10 / 20 / 50

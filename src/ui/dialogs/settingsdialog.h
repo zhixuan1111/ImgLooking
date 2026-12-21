@@ -2,11 +2,14 @@
 
 #include "ui/dialogs/framelessdialog.h"
 
+#include <QAbstractButton>
+#include <QSize>
 #include <QStringList>
 #include <QVector>
 
 class QCheckBox;
 class QComboBox;
+class QPaintEvent;
 class QGridLayout;
 class QLabel;
 class QLineEdit;
@@ -17,6 +20,19 @@ class QSpinBox;
 class QStackedWidget;
 class QToolButton;
 class QWidget;
+
+// 图片 URL 页的分享服务总开关：自绘胶囊轨道 + 滑块，跟随主题重绘。
+class UrlServiceSwitch : public QAbstractButton
+{
+    Q_OBJECT
+
+public:
+    explicit UrlServiceSwitch(QWidget *parent = nullptr);
+    QSize sizeHint() const override;
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+};
 
 // 分类设置窗口：左侧自绘导航 + 右侧分组设置页（FramelessDialog，四周可拉伸）。
 //
@@ -70,6 +86,7 @@ private:
     QVector<QToolButton *> m_navBtns;
 
     // 图片 URL 页
+    UrlServiceSwitch *m_urlServiceSwitch = nullptr;
     QLabel *m_urlStatus = nullptr;
     QSpinBox *m_urlPort = nullptr;
     QLineEdit *m_urlPublicBase = nullptr;

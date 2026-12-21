@@ -185,7 +185,6 @@ private:
     void onDetailRevoke();
     void onDetailRegen();
     void onRecordsChanged();
-    void onToggleService();
 
     // regenConfirmed：已确认「重新生成」；publicConfirmed：已确认首次公开提示。
     // 两个确认语义独立：首次确认之后仍可能要继续走「重新生成」「定位信息」确认，
@@ -229,7 +228,6 @@ private:
 
     // 控件
     QLabel *m_serviceStatus = nullptr;
-    QPushButton *m_serviceToggle = nullptr;
     QPushButton *m_settingsBtn = nullptr;
     QLineEdit *m_input = nullptr;
     QPushButton *m_loadBtn = nullptr;
@@ -251,7 +249,6 @@ private:
     QHash<QString, UrlRowWidget *> m_rows;
     QStringList m_rowOrder;
     bool m_activated = false;
-    bool m_serviceManuallyStopped = false; // 手动停止后，激活面板不再自动启动
 
     friend class UrlRowWidget;
 };

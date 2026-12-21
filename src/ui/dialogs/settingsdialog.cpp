@@ -27,11 +27,41 @@
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QSlider>
+#include <QPainter>
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QStyle>
 #include <QToolButton>
 #include <QVBoxLayout>
+
+UrlServiceSwitch::UrlServiceSwitch(QWidget *parent) : QAbstractButton(parent)
+{
+    setCheckable(true);
+    setFocusPolicy(Qt::NoFocus);
+    setCursor(Qt::PointingHandCursor);
+    setToolTip(QStringLiteral("关闭后打开图片 URL 面板不会启动服务；生成链接时会自动开启"));
+    connect(theme::notifier(), &theme::Notifier::changed, this, [this]() { update(); });
+}
+
+QSize UrlServiceSwitch::sizeHint() const
+{
+    return QSize(46, 26);
+}
+
+void UrlServiceSwitch::paintEvent(QPaintEvent *)
+{
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QRectF track(1.0, 1.0, width() - 2.0, height() - 2.0);
+    const qreal radius = track.height() / 2.0;
+    p.setPen(Qt::NoPen);
+    p.setBrush(isChecked() ? theme::accent() : theme::border());
+    p.drawRoundedRect(track, radius, radius);
+    const qreal d = track.height() - 6.0;
+    const qreal x = isChecked() ? track.right() - d - 3.0 : track.left() + 3.0;
+    p.setBrush(isChecked() ? theme::text() : theme::textDim());
+    p.drawEllipse(QRectF(x, track.top() + 3.0, d, d));
+}
 
 namespace
 {
@@ -338,6 +368,18 @@ void SettingsDialog::buildUrlSharePage()
     QVBoxLayout *svcLayout = nullptr;
     auto *svcCard = card(&svcLayout);
 
+    auto *switchRow = new QHBoxLayout();
+    switchRow->setSpacing(10);
+    m_urlServiceSwitch = new UrlServiceSwitch(svcCard);
+    m_urlServiceSwitch->setObjectName(QStringLiteral("settingsUrlServiceSwitch"));
+    m_urlServiceSwitch->setChecked(urlshare::loadSettings().serviceEnabled);
+    auto *switchLabel = new QLabel(QStringLiteral("启用本机分享服务"), svcCard);
+    switchLabel->setObjectName(QStringLiteral("settingsUrlServiceSwitchLabel"));
+    switchRow->addWidget(m_urlServiceSwitch);
+    switchRow->addWidget(switchLabel);
+    switchRow->addStretch(1);
+    svcLayout->addLayout(switchRow);
+
     m_urlStatus = new QLabel(svcCard);
     m_urlStatus->setObjectName(QStringLiteral("urlShareServerStatus"));
     m_urlStatus->setWordWrap(true);
@@ -516,6 +558,45 @@ void SettingsDialog::buildUrlSharePage()
                 updateUrlShareStatus();
             });
 
+    connect(
+        m_urlServiceSwitch, &QAbstractButton::toggled, this,
+        [this](bool on)
+        {
+            auto &svc = urlshare::ShareService::instance();
+            if (!on && svc.serverRunning() && svc.hasActiveRecords())
+            {
+                const bool yes = msgbox::confirm(
+                    this, QStringLiteral("关闭分享服务"),
+                    QStringLiteral("关闭后，已发出去的有效链接会立即失效，对方将无法再查看。<br>"
+                                   "生成新链接时会自动重新开启。"));
+                if (!yes)
+                {
+                    const QSignalBlocker blocker(m_urlServiceSwitch);
+                    m_urlServiceSwitch->setChecked(true);
+                    return;
+                }
+            }
+            urlshare::Settings st = urlshare::loadSettings();
+            st.serviceEnabled = on;
+            urlshare::saveSettings(st);
+            svc.reloadConfig();
+            if (!on)
+            {
+                svc.stopServer();
+            }
+            else
+            {
+                QString err;
+                if (!svc.ensureServerStarted(&err))
+                {
+                    m_urlStatus->setText(QStringLiteral("● 启动失败：%1").arg(err));
+                    m_urlStatus->setProperty("tone", QStringLiteral("bad"));
+                    repolish(m_urlStatus);
+                }
+            }
+            updateUrlShareStatus();
+        });
+
     updateUrlShareStatus();
     addPage(QStringLiteral("imageurl"), QStringLiteral("图片 URL"), scroll);
 }
@@ -535,10 +616,20 @@ void SettingsDialog::updateUrlShareStatus()
         m_urlStatus->setText(QStringLiteral("● 未启动：%1").arg(svc.serverError()));
         m_urlStatus->setProperty("tone", QStringLiteral("bad"));
     }
+    else if (!svc.serviceEnabled())
+    {
+        m_urlStatus->setText(QStringLiteral("○ 已关闭：生成图片链接时会自动开启"));
+        m_urlStatus->setProperty("tone", QStringLiteral("idle"));
+    }
     else
     {
         m_urlStatus->setText(QStringLiteral("○ 尚未启动：打开右侧「图片 URL」面板时自动启动"));
         m_urlStatus->setProperty("tone", QStringLiteral("idle"));
+    }
+    if (m_urlServiceSwitch && m_urlServiceSwitch->isChecked() != svc.serviceEnabled())
+    {
+        const QSignalBlocker blocker(m_urlServiceSwitch);
+        m_urlServiceSwitch->setChecked(svc.serviceEnabled());
     }
     repolish(m_urlStatus);
 }

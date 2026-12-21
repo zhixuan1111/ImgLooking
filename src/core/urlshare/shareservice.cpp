@@ -600,7 +600,8 @@ void ShareService::reloadConfig()
     if (m_server && m_server->isListening() && st.port != m_requestedPort)
     {
         stopServer();
-        ensureServerStarted();
+        if (st.serviceEnabled)
+            ensureServerStarted();
     }
     if (!st.rememberRecords)
         persist(); // 写空列表：下次启动不再恢复历史
@@ -619,6 +620,18 @@ bool ShareService::serverRunning() const
 int ShareService::serverPort() const
 {
     return serverRunning() ? int(m_server->serverPort()) : 0;
+}
+
+bool ShareService::serviceEnabled() const
+{
+    return loadSettings().serviceEnabled;
+}
+
+void ShareService::setServiceEnabled(bool on)
+{
+    Settings st = loadSettings();
+    st.serviceEnabled = on;
+    saveSettings(st);
 }
 
 QString ShareService::serverError() const
