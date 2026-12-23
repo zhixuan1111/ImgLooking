@@ -47,6 +47,10 @@ LoadedImage loadImage(const QString &path, const YuvSpec *spec = nullptr,
                       bool withHistogram = false);
 QImage readThumbnail(const QString &path, int size, const YuvSpec *spec = nullptr);
 QStringList listImages(const QString &dir);
+// 递归列出 dir 及其子目录里的图片；maxFiles <= 0 表示不设上限。
+// outDirCount 输出含有图片的目录数（含根目录），outTruncated 输出是否因上限截断。
+QStringList listImagesRecursive(const QString &dir, int maxFiles = 5000, int *outDirCount = nullptr,
+                                bool *outTruncated = nullptr);
 QStringList imageExtensions();
 QVector<int> computeHistogram(const QImage &image);
 // 快速生成缩略图：先整数倍快速缩小再做一次平滑，避免大图直接平滑缩放的开销

@@ -320,6 +320,7 @@ MainWindow::MainWindow(QWidget *parent)
     QTimer::singleShot(3000, this, [] { clipboard::cleanupTempFiles(3); });
 
     m_lastDir = m_settings.value(QStringLiteral("last/dir")).toString();
+    m_folderMaxImages = m_settings.value(QStringLiteral("folder/maxImages"), 5000).toInt();
     rebuildRecentMenu();
 
     const QByteArray geo = m_settings.value(QStringLiteral("window/geometry")).toByteArray();
@@ -563,6 +564,22 @@ void MainWindow::createMenus()
     openDir->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+O")));
     connect(openDir, &QAction::triggered, this, &MainWindow::openFolderDialog);
     file->addAction(openDir);
+
+    // 与设置 → 外观与窗口 → 窗口的同名开关双向同步，统一落在 folder/recursive
+    m_actRecursive = new QAction(QStringLiteral("包含子文件夹"), this);
+    m_actRecursive->setCheckable(true);
+    m_actRecursive->setChecked(
+        m_settings.value(QStringLiteral("folder/recursive"), false).toBool());
+    m_actRecursive->setStatusTip(QStringLiteral("打开文件夹时一并加载子文件夹里的图片"));
+    connect(m_actRecursive, &QAction::toggled, this,
+            [this](bool on)
+            {
+                m_settings.setValue(QStringLiteral("folder/recursive"), on);
+                showStatus(on ? QStringLiteral("已开启：打开文件夹时包含子文件夹")
+                              : QStringLiteral("已关闭：打开文件夹只看当前层"),
+                           2500);
+            });
+    file->addAction(m_actRecursive);
 
     file->addAction(m_actPaste);
 
@@ -1027,16 +1044,31 @@ void MainWindow::openPath(const QString &path)
     const QFileInfo fi(path);
     if (fi.isDir())
     {
-        const QStringList files = listImages(path);
+        const bool recursive = m_actRecursive && m_actRecursive->isChecked();
+        m_folderRoot = recursive ? fi.absoluteFilePath() : QString();
+        int dirCount = 0;
+        bool truncated = false;
+        const QStringList files = scanFolderImages(recursive ? m_folderRoot : fi.absoluteFilePath(),
+                                                   &dirCount, &truncated);
         if (files.isEmpty())
         {
-            showStatus(QStringLiteral("该文件夹里没有支持的图片"), 4000);
+            m_folderRoot.clear();
+            showStatus(recursive ? QStringLiteral("该文件夹及其子文件夹里没有支持的图片")
+                                 : QStringLiteral("该文件夹里没有支持的图片"),
+                       4000);
             return;
         }
         m_files = files;
         loadFile(files.first(), true);
+        QString msg = QStringLiteral("已加载 %1 张").arg(files.size());
+        if (recursive && dirCount > 1)
+            msg += QStringLiteral(" · 来自 %1 个子文件夹").arg(dirCount);
+        if (truncated)
+            msg += QStringLiteral(" · 已达上限，仅显示前 %1 张").arg(m_folderMaxImages);
+        showStatus(msg, 5000);
         return;
     }
+    m_folderRoot.clear(); // 打开单张图片时回到「只看同目录」的邻居列表
     loadFile(fi.absoluteFilePath(), true);
 }
 
@@ -1167,11 +1199,63 @@ QHash<QString, QString> MainWindow::pasteDisplayNames() const
     return names;
 }
 
+// 按当前会话模式扫描图片：m_folderRoot 非空表示本次来自「打开文件夹（含子文件夹）」，
+// 后续无论翻到哪一级子目录、或重扫列表，都仍以同一个根目录为准，列表不会缩水。
+QStringList MainWindow::scanFolderImages(const QString &anchorPath, int *dirCount,
+                                         bool *truncated) const
+{
+    if (dirCount)
+        *dirCount = 0;
+    if (truncated)
+        *truncated = false;
+    if (!m_folderRoot.isEmpty())
+        return listImagesRecursive(m_folderRoot, m_folderMaxImages, dirCount, truncated);
+    const QFileInfo fi(anchorPath);
+    const QStringList files =
+        listImages(fi.isDir() ? QDir(anchorPath).absolutePath() : fi.absolutePath());
+    if (dirCount)
+        *dirCount = files.isEmpty() ? 0 : 1;
+    return files;
+}
+
+// 缩略图显示名：粘贴名优先；递归列表里重名的本地文件加相对子目录前缀以免混淆
+QHash<QString, QString> MainWindow::displayNamesFor(const QStringList &files) const
+{
+    QHash<QString, QString> names = pasteDisplayNames();
+    if (m_folderRoot.isEmpty())
+        return names;
+    QHash<QString, int> baseCount;
+    for (const QString &p : files)
+    {
+        if (names.contains(p))
+            continue;
+        baseCount[QFileInfo(p).fileName()]++;
+    }
+    const QString rootAbs = QDir::cleanPath(m_folderRoot);
+    for (const QString &p : files)
+    {
+        if (names.contains(p))
+            continue;
+        const QFileInfo fi(p);
+        const QString base = fi.fileName();
+        if (baseCount.value(base) > 1)
+        {
+            const QString dir = QDir::cleanPath(fi.absolutePath());
+            QString rel = dir.startsWith(rootAbs + QLatin1Char('/')) ? dir.mid(rootAbs.size() + 1)
+                                                                     : fi.dir().dirName();
+            if (rel.isEmpty())
+                rel = QLatin1String(".");
+            names.insert(p, QStringLiteral("%1/%2").arg(rel, base));
+        }
+    }
+    return names;
+}
+
 // 重建缩略图条显示：列表就是 m_files（粘贴图已并入其中，不再单独重建列表），
 // 显示名从 m_pasteLabels 派生，本地文件用真实文件名
 void MainWindow::refreshPasteGroup(const QString &selectPath)
 {
-    m_film->setDisplayNames(pasteDisplayNames());
+    m_film->setDisplayNames(displayNamesFor(m_files));
     m_film->setFiles(m_files, selectPath);
 }
 
@@ -1661,7 +1745,8 @@ void MainWindow::openSettings(int page)
     // 否则在无托盘环境（远程会话 / 离屏测试）打开设置会崩
     dlg.setAppearanceState(
         m_actBar && m_actBar->isChecked(), m_actFilmBar && m_actFilmBar->isChecked(),
-        m_actPin && m_actPin->isChecked(), m_actCloseToTray && m_actCloseToTray->isChecked());
+        m_actPin && m_actPin->isChecked(), m_actCloseToTray && m_actCloseToTray->isChecked(),
+        m_actRecursive && m_actRecursive->isChecked(), m_folderMaxImages);
     // 工具栏按钮清单交给设置页（id / 名称 / 分类按下标对应）
     QStringList tbIds, tbLabels, tbCats;
     for (const ToolBtn &b : m_toolbarBtns)
@@ -1677,6 +1762,13 @@ void MainWindow::openSettings(int page)
     connect(&dlg, &SettingsDialog::filmstripRequested, m_actFilmBar, &QAction::setChecked);
     connect(&dlg, &SettingsDialog::pinRequested, m_actPin, &QAction::setChecked);
     connect(&dlg, &SettingsDialog::closeToTrayRequested, m_actCloseToTray, &QAction::setChecked);
+    connect(&dlg, &SettingsDialog::recursiveFolderRequested, m_actRecursive, &QAction::setChecked);
+    connect(&dlg, &SettingsDialog::folderMaxImagesRequested, this,
+            [this](int limit)
+            {
+                m_folderMaxImages = limit;
+                m_settings.setValue(QStringLiteral("folder/maxImages"), limit);
+            });
     // 工具栏按钮勾选变化：按新可见性重建
     connect(&dlg, &SettingsDialog::toolbarLayoutChanged, this, &MainWindow::rebuildToolBar);
     // 浮层宽 / 高调整：浮层卡立即按新尺寸重排（不用等下一张图）
@@ -2004,7 +2096,7 @@ void MainWindow::loadFile(const QString &path, bool rescan)
 
     if (rescan)
     {
-        QStringList files = listImages(QFileInfo(path).absolutePath());
+        QStringList files = scanFolderImages(path);
         if (!files.contains(path))
             files << path;
         // 打开本地文件不清掉粘贴组：把会话里还没显示的临时图追加到列表尾部
@@ -2012,7 +2104,7 @@ void MainWindow::loadFile(const QString &path, bool rescan)
             if (!files.contains(t))
                 files << t;
         m_files = files;
-        m_film->setDisplayNames(pasteDisplayNames());
+        m_film->setDisplayNames(displayNamesFor(m_files));
         m_film->setFiles(m_files, path);
     }
     else
@@ -2020,9 +2112,11 @@ void MainWindow::loadFile(const QString &path, bool rescan)
         m_film->setCurrentPath(path);
     }
 
-    // 粘贴出来的临时文件不记成「上次打开的目录」，否则下次打开对话框会落到 temp
+    // 粘贴出来的临时文件不记成「上次打开的目录」，否则下次打开对话框会落到 temp；
+    // 递归打开时记根目录，避免下次对话框落到某个子文件夹里
     if (!clipboard::isTempPath(path))
-        m_settings.setValue(QStringLiteral("last/dir"), QFileInfo(path).absolutePath());
+        m_settings.setValue(QStringLiteral("last/dir"),
+                            m_folderRoot.isEmpty() ? QFileInfo(path).absolutePath() : m_folderRoot);
     QApplication::restoreOverrideCursor();
 
     // 估算像素数决定走同步还是后台：小图同步解可以少一次事件循环往返，
@@ -2712,7 +2806,8 @@ void MainWindow::showConvert()
         if (!pasted &&
             QFileInfo(written.last()).absolutePath() == QFileInfo(m_currentPath).absolutePath())
         {
-            m_files = listImages(QFileInfo(m_currentPath).absolutePath());
+            m_files = scanFolderImages(m_currentPath);
+            m_film->setDisplayNames(displayNamesFor(m_files));
             m_film->setFiles(m_files, m_currentPath);
         }
     }

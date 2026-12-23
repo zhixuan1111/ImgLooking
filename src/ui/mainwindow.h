@@ -180,6 +180,11 @@ private:
     void
     refreshPasteGroup(const QString &selectPath); // 刷新缩略图条显示（粘贴图并入会话列表后共用）
     QHash<QString, QString> pasteDisplayNames() const; // 粘贴图路径 → 缩略图显示名
+    // 按当前会话模式扫描图片列表：m_folderRoot 非空且递归开启时扫根目录，否则扫文件所在层
+    QStringList scanFolderImages(const QString &anchorPath, int *dirCount = nullptr,
+                                 bool *truncated = nullptr) const;
+    // 缩略图显示名：粘贴名 + 递归模式下重名文件加相对子目录前缀
+    QHash<QString, QString> displayNamesFor(const QStringList &files) const;
     // 从会话列表（m_files / 缩略图条）拿掉一张图并跳到相邻图；
     // deleteFromDisk 为 true 时先删磁盘文件（调用方负责二次确认）
     void removeFromSession(const QString &path, bool deleteFromDisk);
@@ -301,8 +306,11 @@ private:
     QAction *m_actZoomOut = nullptr;
     QAction *m_actFullScreen = nullptr;
     QAction *m_actPin = nullptr;
-    QAction *m_actBar = nullptr;     // 工具栏显示/隐藏
-    QAction *m_actFilmBar = nullptr; // 缩略图条显示/隐藏
+    QAction *m_actBar = nullptr;       // 工具栏显示/隐藏
+    QAction *m_actFilmBar = nullptr;   // 缩略图条显示/隐藏
+    QAction *m_actRecursive = nullptr; // 打开文件夹时包含子文件夹
+    QString m_folderRoot;              // 本次递归打开的根目录（空表示按当前文件所在层）
+    int m_folderMaxImages = 5000;      // 递归加载上限，<=0 表示不设上限
     QAction *m_actRotL = nullptr;
     QAction *m_actRotR = nullptr;
     QAction *m_actFlipH = nullptr;

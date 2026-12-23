@@ -52,7 +52,8 @@ public:
     explicit SettingsDialog(QWidget *parent = nullptr);
 
     // 外观勾选的初始状态（来自主窗口对应 QAction）
-    void setAppearanceState(bool toolbar, bool filmstrip, bool pin, bool closeToTray);
+    void setAppearanceState(bool toolbar, bool filmstrip, bool pin, bool closeToTray,
+                            bool recursive = false, int folderMaxImages = 5000);
     // 工具栏按钮清单（三个列表按下标一一对应；分类用顶部菜单名：文件/查看/图像/工具）
     void setToolbarButtons(const QStringList &ids, const QStringList &labels,
                            const QStringList &cats);
@@ -66,8 +67,10 @@ signals:
     void filmstripRequested(bool on);
     void pinRequested(bool on);
     void closeToTrayRequested(bool on);
-    void toolbarLayoutChanged(); // 工具栏按钮勾选变化，主窗口重建工具栏
-    void aiCardLayoutChanged();  // 浮层卡宽 / 高变化，浮层立即按新尺寸重排
+    void recursiveFolderRequested(bool on);
+    void folderMaxImagesRequested(int limit); // 0 表示不设上限
+    void toolbarLayoutChanged();              // 工具栏按钮勾选变化，主窗口重建工具栏
+    void aiCardLayoutChanged();               // 浮层卡宽 / 高变化，浮层立即按新尺寸重排
 
 private:
     void buildNav();
@@ -116,6 +119,8 @@ private:
     QCheckBox *m_chkFilmstrip = nullptr;
     QCheckBox *m_chkPin = nullptr;
     QCheckBox *m_chkCloseToTray = nullptr;
+    QCheckBox *m_chkRecursive = nullptr;
+    QSpinBox *m_folderMaxImages = nullptr;
     QSlider *m_cardWidth = nullptr;
     QLabel *m_cardWidthVal = nullptr;
     QSlider *m_cardHeight = nullptr;

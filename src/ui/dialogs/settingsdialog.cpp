@@ -334,12 +334,15 @@ int SettingsDialog::pageCount() const
     return m_navBtns.size();
 }
 
-void SettingsDialog::setAppearanceState(bool toolbar, bool filmstrip, bool pin, bool closeToTray)
+void SettingsDialog::setAppearanceState(bool toolbar, bool filmstrip, bool pin, bool closeToTray,
+                                        bool recursive, int folderMaxImages)
 {
     m_chkToolbar->setChecked(toolbar);
     m_chkFilmstrip->setChecked(filmstrip);
     m_chkPin->setChecked(pin);
     m_chkCloseToTray->setChecked(closeToTray);
+    m_chkRecursive->setChecked(recursive);
+    m_folderMaxImages->setValue(folderMaxImages);
 }
 
 void SettingsDialog::showPage(int index)
@@ -929,10 +932,34 @@ void SettingsDialog::buildAppearancePage()
     m_chkFilmstrip = new QCheckBox(QStringLiteral("显示缩略图条"), winCard);
     m_chkPin = new QCheckBox(QStringLiteral("窗口置顶"), winCard);
     m_chkCloseToTray = new QCheckBox(QStringLiteral("关闭按钮收进托盘"), winCard);
+    m_chkRecursive = new QCheckBox(QStringLiteral("打开文件夹时包含子文件夹"), winCard);
+    m_chkRecursive->setObjectName(QStringLiteral("settingsRecursiveFolder"));
+    m_chkRecursive->setToolTip(
+        QStringLiteral("勾选后，「打开文件夹」会一并列出所有子文件夹里的图片"));
+    auto *maxRow = new QHBoxLayout();
+    maxRow->setSpacing(6);
+    maxRow->addWidget(new QLabel(QStringLiteral("单次加载上限"), winCard));
+    m_folderMaxImages = new QSpinBox(winCard);
+    m_folderMaxImages->setObjectName(QStringLiteral("settingsFolderMaxImages"));
+    m_folderMaxImages->setRange(0, 100000);
+    m_folderMaxImages->setSingleStep(500);
+    const QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
+    m_chkRecursive->setChecked(st.value(QStringLiteral("folder/recursive"), false).toBool());
+    m_folderMaxImages->setValue(st.value(QStringLiteral("folder/maxImages"), 5000).toInt());
+    m_folderMaxImages->setSpecialValueText(QStringLiteral("不设上限"));
+    m_folderMaxImages->setSuffix(QStringLiteral(" 张"));
+    m_folderMaxImages->setFixedWidth(120);
+    m_folderMaxImages->setToolTip(
+        QStringLiteral("递归打开文件夹时最多加载多少张图片；0 表示不设上限"));
+    maxRow->addWidget(m_folderMaxImages);
+    maxRow->addStretch(1);
+
     winGrid->addWidget(m_chkToolbar, 0, 0);
     winGrid->addWidget(m_chkFilmstrip, 0, 1);
     winGrid->addWidget(m_chkPin, 1, 0);
     winGrid->addWidget(m_chkCloseToTray, 1, 1);
+    winGrid->addWidget(m_chkRecursive, 2, 0);
+    winGrid->addLayout(maxRow, 2, 1);
     winGrid->setColumnStretch(0, 1);
     winGrid->setColumnStretch(1, 1);
     winLayout->addLayout(winGrid);
@@ -943,6 +970,9 @@ void SettingsDialog::buildAppearancePage()
     connect(m_chkFilmstrip, &QCheckBox::toggled, this, &SettingsDialog::filmstripRequested);
     connect(m_chkPin, &QCheckBox::toggled, this, &SettingsDialog::pinRequested);
     connect(m_chkCloseToTray, &QCheckBox::toggled, this, &SettingsDialog::closeToTrayRequested);
+    connect(m_chkRecursive, &QCheckBox::toggled, this, &SettingsDialog::recursiveFolderRequested);
+    connect(m_folderMaxImages, QOverload<int>::of(&QSpinBox::valueChanged), this,
+            &SettingsDialog::folderMaxImagesRequested);
 
     // —— AI 结果浮层 ——
     v->addWidget(sectionLabel(QStringLiteral("AI 结果浮层")));

@@ -12,6 +12,7 @@
 #include <QImageWriter>
 #include <QMutex>
 #include <QPainter>
+#include <QSet>
 #include <QSvgRenderer>
 
 #include <algorithm>
@@ -491,6 +492,88 @@ QStringList listImages(const QString &dir)
     }
     std::sort(out.begin(), out.end(), [](const QString &a, const QString &b)
               { return QString::compare(a, b, Qt::CaseInsensitive) < 0; });
+    return out;
+}
+
+QStringList listImagesRecursive(const QString &dir, int maxFiles, int *outDirCount,
+                                bool *outTruncated)
+{
+    if (outDirCount)
+        *outDirCount = 0;
+    if (outTruncated)
+        *outTruncated = false;
+    QDir root(dir);
+    if (!root.exists())
+        return {};
+    const QString rootAbs = QDir::cleanPath(root.absolutePath());
+    const QStringList exts = imageExtensions();
+    // 跳过版本控制、依赖缓存与系统回收目录；隐藏目录（以 . 开头）一并跳过
+    static const QSet<QString> skipDirs = {
+        QStringLiteral(".git"),         QStringLiteral(".svn"),
+        QStringLiteral("node_modules"), QStringLiteral("__pycache__"),
+        QStringLiteral("$recycle.bin"), QStringLiteral("system volume information"),
+    };
+
+    // 用纯路径栈迭代（避免深目录递归爆栈，也不在容器里放含 QString 的聚合结构）
+    QStringList stack{rootAbs};
+    QSet<QString> visited;
+    QStringList out;
+    QSet<QString> dirsWithImages;
+    bool truncated = false;
+    while (!stack.isEmpty())
+    {
+        const QString curAbs = stack.takeLast();
+        const QFileInfo cur(curAbs);
+        if (cur.isSymLink())
+            continue; // 不跟随符号链接 / junction，避免循环与越界扫描
+        const QString canon = cur.canonicalFilePath();
+        if (!canon.isEmpty())
+        {
+            if (visited.contains(canon))
+                continue;
+            visited.insert(canon);
+        }
+        const QFileInfoList entries = QDir(curAbs).entryInfoList(
+            QDir::Dirs | QDir::Files | QDir::Readable | QDir::NoDotAndDotDot, QDir::Name);
+        bool hasImage = false;
+        for (const QFileInfo &fi : entries)
+        {
+            if (fi.isDir())
+            {
+                const QString name = fi.fileName();
+                if (name.startsWith(QLatin1Char('.')) || skipDirs.contains(name.toLower()) ||
+                    fi.isSymLink())
+                    continue;
+                stack.append(fi.absoluteFilePath());
+            }
+            else if (fi.isFile() && exts.contains(fi.suffix().toLower()))
+            {
+                hasImage = true;
+                if (maxFiles > 0 && out.size() >= maxFiles)
+                {
+                    truncated = true;
+                    break;
+                }
+                out.append(fi.absoluteFilePath());
+            }
+        }
+        if (hasImage)
+            dirsWithImages.insert(curAbs);
+        if (truncated)
+            break;
+    }
+    // 按相对根目录的路径排序：同一文件夹的图片连续，目录顺序也可预测
+    std::sort(out.begin(), out.end(),
+              [&rootAbs](const QString &a, const QString &b)
+              {
+                  const QString ra = a.mid(rootAbs.size() + 1);
+                  const QString rb = b.mid(rootAbs.size() + 1);
+                  return QString::compare(ra, rb, Qt::CaseInsensitive) < 0;
+              });
+    if (outDirCount)
+        *outDirCount = dirsWithImages.size();
+    if (outTruncated)
+        *outTruncated = truncated;
     return out;
 }
 

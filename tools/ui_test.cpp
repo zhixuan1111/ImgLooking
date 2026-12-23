@@ -3,6 +3,7 @@
 #include <QContextMenuEvent>
 #include "ui/dialogs/lantransferdialog.h"
 #include <QDir>
+#include <QFile>
 #include <QMouseEvent>
 #include <QTimer>
 #include <QElapsedTimer>
@@ -33,6 +34,7 @@
 #include <QSettings>
 #include <QTextStream>
 
+#include "core/imaging.h"
 #include "core/clipboard.h"
 #include "core/ai.h"
 #include "core/mermaid.h"
@@ -3700,6 +3702,179 @@ int main(int argc, char **argv)
             .scaled(bar->width() * 3, bar->height() * 3, Qt::IgnoreAspectRatio,
                     Qt::FastTransformation)
             .save(QDir(outDir).filePath(QStringLiteral("ui_toolbar_x3.png")));
+    }
+
+    // 递归打开文件夹：扫描规则、上限、设置页/菜单双向同步、会话列表与重名显示
+    {
+        QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
+        const QVariant recBackup = st.value(QStringLiteral("folder/recursive"));
+        const QVariant maxBackup = st.value(QStringLiteral("folder/maxImages"));
+        const QVariant dirBackup = st.value(QStringLiteral("last/dir"));
+        st.remove(QStringLiteral("folder/recursive"));
+        st.remove(QStringLiteral("folder/maxImages"));
+
+        const QString root = QDir(outDir).filePath(QStringLiteral("rec_folder_test"));
+        QDir(root).removeRecursively();
+        const QStringList subDirs = {
+            root,
+            QDir(root).filePath(QStringLiteral("sub")),
+            QDir(root).filePath(QStringLiteral("sub/deep")),
+            QDir(root).filePath(QStringLiteral(".git")),
+            QDir(root).filePath(QStringLiteral("node_modules")),
+        };
+        for (const QString &d : subDirs)
+            QDir().mkpath(d);
+        const QStringList copies = {
+            QDir(root).filePath(QStringLiteral("a.png")),
+            QDir(root).filePath(QStringLiteral("sub/a.png")),
+            QDir(root).filePath(QStringLiteral("sub/b.png")),
+            QDir(root).filePath(QStringLiteral("sub/deep/c.png")),
+            QDir(root).filePath(QStringLiteral(".git/skip.png")),
+            QDir(root).filePath(QStringLiteral("node_modules/skip.png")),
+            QDir(root).filePath(QStringLiteral("sub/notes.txt")),
+        };
+        for (const QString &dst : copies)
+        {
+            if (!dst.endsWith(QLatin1String(".txt")))
+                QFile::copy(image, dst);
+            else
+            {
+                QFile f(dst);
+                f.open(QIODevice::WriteOnly);
+                f.write("not an image");
+            }
+        }
+
+        int dirCount = 0;
+        bool truncated = true;
+        const QStringList all = listImagesRecursive(root, 0, &dirCount, &truncated);
+        const bool scanOk = all.size() == 4 && dirCount == 3 && !truncated &&
+                            all.at(0).endsWith(QLatin1String("/a.png")) &&
+                            all.at(1).endsWith(QLatin1String("/sub/a.png")) &&
+                            all.at(2).endsWith(QLatin1String("/sub/b.png")) &&
+                            all.at(3).endsWith(QLatin1String("/sub/deep/c.png"));
+        int cappedDirs = 0;
+        bool cappedTrunc = false;
+        const QStringList capped = listImagesRecursive(root, 2, &cappedDirs, &cappedTrunc);
+        const bool capOk = capped.size() == 2 && cappedTrunc;
+        const bool singleLayerOk = listImages(root).size() == 1;
+
+        QAction *recAct = nullptr;
+        QMenu *fileMenu = nullptr;
+        for (QMenu *m : w.menuBar()->findChildren<QMenu *>())
+        {
+            if (m->title() == QStringLiteral("文件"))
+                fileMenu = m;
+        }
+        if (fileMenu)
+        {
+            for (QAction *a : fileMenu->actions())
+                if (a->text() == QStringLiteral("包含子文件夹"))
+                    recAct = a;
+        }
+        const bool defaultOff = recAct && !recAct->isChecked() &&
+                                !st.value(QStringLiteral("folder/recursive"), false).toBool();
+
+        SettingsDialog dlg(nullptr);
+        auto *chk = dlg.findChild<QCheckBox *>(QStringLiteral("settingsRecursiveFolder"));
+        auto *spin = dlg.findChild<QSpinBox *>(QStringLiteral("settingsFolderMaxImages"));
+        const bool uiOk = chk && spin && !chk->isChecked() && spin->value() == 5000;
+        if (uiOk)
+        {
+            chk->setChecked(true);
+            spin->setValue(0);
+            for (int i = 0; i < 4; ++i)
+                app.processEvents();
+        }
+        const bool uiSyncOk = uiOk && spin->text().contains(QStringLiteral("不设上限"));
+
+        // 菜单勾选 → 设置落盘；设置页打开时读回同一状态
+        if (recAct)
+            recAct->setChecked(true);
+        for (int i = 0; i < 4; ++i)
+            app.processEvents();
+        SettingsDialog dlg2(nullptr);
+        auto *chk2 = dlg2.findChild<QCheckBox *>(QStringLiteral("settingsRecursiveFolder"));
+        const bool syncOk =
+            st.value(QStringLiteral("folder/recursive")).toBool() && chk2 && chk2->isChecked();
+
+        // 主窗口：递归打开 → 4 张；重名显示带相对子目录；切到子目录图后列表不缩水
+        w.show();
+        w.openPath(root);
+        for (int i = 0; i < 8; ++i)
+            app.processEvents();
+        auto *film = w.findChild<FilmStrip *>();
+        QStringList underRoot;
+        QString dupName;
+        if (film)
+        {
+            for (int i = 0; i < film->count(); ++i)
+            {
+                const QString p = film->item(i)->data(Qt::UserRole).toString();
+                if (p.startsWith(root))
+                {
+                    underRoot << p;
+                    if (p.endsWith(QLatin1String("/sub/a.png")))
+                        dupName = film->item(i)->text();
+                }
+            }
+        }
+        const bool openRecursiveOk = underRoot.size() == 4 &&
+                                     dupName.contains(QStringLiteral("sub/a.png")) &&
+                                     st.value(QStringLiteral("last/dir")).toString() == root;
+        QString bPath = QDir(root).filePath(QStringLiteral("sub/b.png"));
+        if (film)
+        {
+            for (int i = 0; i < film->count(); ++i)
+                if (film->item(i)->data(Qt::UserRole).toString() == bPath)
+                {
+                    film->setCurrentRow(i);
+                    break;
+                }
+        }
+        for (int i = 0; i < 6; ++i)
+            app.processEvents();
+        int stillUnderRoot = 0;
+        if (film)
+            for (int i = 0; i < film->count(); ++i)
+                if (film->item(i)->data(Qt::UserRole).toString().startsWith(root))
+                    stillUnderRoot++;
+        const bool noShrinkOk = stillUnderRoot == 4;
+
+        // 关闭递归后打开同一文件夹：只看当前层 1 张
+        if (recAct)
+            recAct->setChecked(false);
+        w.openPath(root);
+        for (int i = 0; i < 8; ++i)
+            app.processEvents();
+        int flatCount = 0;
+        if (film)
+            for (int i = 0; i < film->count(); ++i)
+                if (film->item(i)->data(Qt::UserRole).toString().startsWith(root))
+                    flatCount++;
+        const bool flatOk = flatCount == 1;
+
+        const bool ok = scanOk && capOk && singleLayerOk && defaultOff && uiSyncOk && syncOk &&
+                        openRecursiveOk && noShrinkOk && flatOk;
+        out << (ok ? "recursive folder ok" : "RECURSIVE FOLDER FAILED") << " scan=" << scanOk
+            << " cap=" << capOk << " flatScan=" << singleLayerOk << " defaultOff=" << defaultOff
+            << " uiSync=" << uiSyncOk << " menuSync=" << syncOk << " open=" << openRecursiveOk
+            << " noShrink=" << noShrinkOk << " flat=" << flatOk << "\n";
+        out.flush();
+
+        QDir(root).removeRecursively();
+        if (recBackup.isValid())
+            st.setValue(QStringLiteral("folder/recursive"), recBackup);
+        else
+            st.remove(QStringLiteral("folder/recursive"));
+        if (maxBackup.isValid())
+            st.setValue(QStringLiteral("folder/maxImages"), maxBackup);
+        else
+            st.remove(QStringLiteral("folder/maxImages"));
+        if (dirBackup.isValid())
+            st.setValue(QStringLiteral("last/dir"), dirBackup);
+        else
+            st.remove(QStringLiteral("last/dir"));
     }
 
     out << "done\n";
