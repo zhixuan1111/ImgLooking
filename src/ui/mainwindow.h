@@ -185,6 +185,8 @@ private:
                                  bool *truncated = nullptr) const;
     // 缩略图显示名：粘贴名 + 递归模式下重名文件加相对子目录前缀
     QHash<QString, QString> displayNamesFor(const QStringList &files) const;
+    // 把当前文件夹与相对路径清单同步给 URL 面板（整个文件夹分享）
+    void syncUrlPanelFolder();
     // 从会话列表（m_files / 缩略图条）拿掉一张图并跳到相邻图；
     // deleteFromDisk 为 true 时先删磁盘文件（调用方负责二次确认）
     void removeFromSession(const QString &path, bool deleteFromDisk);
@@ -306,11 +308,10 @@ private:
     QAction *m_actZoomOut = nullptr;
     QAction *m_actFullScreen = nullptr;
     QAction *m_actPin = nullptr;
-    QAction *m_actBar = nullptr;       // 工具栏显示/隐藏
-    QAction *m_actFilmBar = nullptr;   // 缩略图条显示/隐藏
-    QAction *m_actRecursive = nullptr; // 打开文件夹时包含子文件夹
-    QString m_folderRoot;              // 本次递归打开的根目录（空表示按当前文件所在层）
-    int m_folderMaxImages = 5000;      // 递归加载上限，<=0 表示不设上限
+    QAction *m_actBar = nullptr;     // 工具栏显示/隐藏
+    QAction *m_actFilmBar = nullptr; // 缩略图条显示/隐藏
+    QString m_folderRoot;            // 本次递归打开的根目录（空表示按当前文件所在层）
+    int m_folderMaxImages = 5000;    // 递归加载上限，<=0 表示不设上限
     QAction *m_actRotL = nullptr;
     QAction *m_actRotR = nullptr;
     QAction *m_actFlipH = nullptr;

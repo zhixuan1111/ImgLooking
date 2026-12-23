@@ -565,22 +565,6 @@ void MainWindow::createMenus()
     connect(openDir, &QAction::triggered, this, &MainWindow::openFolderDialog);
     file->addAction(openDir);
 
-    // 与设置 → 外观与窗口 → 窗口的同名开关双向同步，统一落在 folder/recursive
-    m_actRecursive = new QAction(QStringLiteral("包含子文件夹"), this);
-    m_actRecursive->setCheckable(true);
-    m_actRecursive->setChecked(
-        m_settings.value(QStringLiteral("folder/recursive"), false).toBool());
-    m_actRecursive->setStatusTip(QStringLiteral("打开文件夹时一并加载子文件夹里的图片"));
-    connect(m_actRecursive, &QAction::toggled, this,
-            [this](bool on)
-            {
-                m_settings.setValue(QStringLiteral("folder/recursive"), on);
-                showStatus(on ? QStringLiteral("已开启：打开文件夹时包含子文件夹")
-                              : QStringLiteral("已关闭：打开文件夹只看当前层"),
-                           2500);
-            });
-    file->addAction(m_actRecursive);
-
     file->addAction(m_actPaste);
 
     // 默认单实例（重复启动会把请求转给已有窗口）；并排比对时用这个刻意多开
@@ -1044,7 +1028,7 @@ void MainWindow::openPath(const QString &path)
     const QFileInfo fi(path);
     if (fi.isDir())
     {
-        const bool recursive = m_actRecursive && m_actRecursive->isChecked();
+        const bool recursive = m_settings.value(QStringLiteral("folder/recursive"), false).toBool();
         m_folderRoot = recursive ? fi.absoluteFilePath() : QString();
         int dirCount = 0;
         bool truncated = false;
@@ -1249,6 +1233,31 @@ QHash<QString, QString> MainWindow::displayNamesFor(const QStringList &files) co
         }
     }
     return names;
+}
+
+void MainWindow::syncUrlPanelFolder()
+{
+    if (!m_urlPanel)
+        return;
+    if (m_currentPath.isEmpty() || !QFileInfo::exists(m_currentPath))
+    {
+        m_urlPanel->setFolderContext(QString(), QStringList());
+        return;
+    }
+    const QString root =
+        m_folderRoot.isEmpty() ? QFileInfo(m_currentPath).absolutePath() : m_folderRoot;
+    const QDir rootDir(root);
+    QStringList rels;
+    for (const QString &p : m_files)
+    {
+        QString rel = rootDir.relativeFilePath(p).replace(QLatin1Char('\\'), QLatin1Char('/'));
+        while (rel.startsWith(QLatin1Char('/')))
+            rel.remove(0, 1);
+        if (rel.isEmpty() || rel.startsWith(QLatin1String("..")) || QDir::isAbsolutePath(rel))
+            continue;
+        rels.append(rel);
+    }
+    m_urlPanel->setFolderContext(root, rels);
 }
 
 // 重建缩略图条显示：列表就是 m_files（粘贴图已并入其中，不再单独重建列表），
@@ -1746,7 +1755,7 @@ void MainWindow::openSettings(int page)
     dlg.setAppearanceState(
         m_actBar && m_actBar->isChecked(), m_actFilmBar && m_actFilmBar->isChecked(),
         m_actPin && m_actPin->isChecked(), m_actCloseToTray && m_actCloseToTray->isChecked(),
-        m_actRecursive && m_actRecursive->isChecked(), m_folderMaxImages);
+        m_settings.value(QStringLiteral("folder/recursive"), false).toBool(), m_folderMaxImages);
     // 工具栏按钮清单交给设置页（id / 名称 / 分类按下标对应）
     QStringList tbIds, tbLabels, tbCats;
     for (const ToolBtn &b : m_toolbarBtns)
@@ -1762,7 +1771,14 @@ void MainWindow::openSettings(int page)
     connect(&dlg, &SettingsDialog::filmstripRequested, m_actFilmBar, &QAction::setChecked);
     connect(&dlg, &SettingsDialog::pinRequested, m_actPin, &QAction::setChecked);
     connect(&dlg, &SettingsDialog::closeToTrayRequested, m_actCloseToTray, &QAction::setChecked);
-    connect(&dlg, &SettingsDialog::recursiveFolderRequested, m_actRecursive, &QAction::setChecked);
+    connect(&dlg, &SettingsDialog::recursiveFolderRequested, this,
+            [this](bool on)
+            {
+                m_settings.setValue(QStringLiteral("folder/recursive"), on);
+                showStatus(on ? QStringLiteral("已开启：打开文件夹时包含子文件夹")
+                              : QStringLiteral("已关闭：打开文件夹只看当前层"),
+                           2500);
+            });
     connect(&dlg, &SettingsDialog::folderMaxImagesRequested, this,
             [this](int limit)
             {
@@ -2229,6 +2245,7 @@ void MainWindow::applyLoaded(const LoadedImage &loaded)
     syncAiImage(); // 换图后 AI 会话跟着换「当前图」，旧结果转为「属于另一张图」
     if (m_urlPanel)
     {
+        syncUrlPanelFolder();
         m_urlPanel->setCurrentImage(m_currentPath, currentDisplayName(),
                                     m_loaded.thumbnail.isNull() ? m_loaded.image
                                                                 : m_loaded.thumbnail,
@@ -2285,7 +2302,10 @@ void MainWindow::closeFile()
     m_info->clear();
     m_hist->setHistogram(QVector<int>());
     if (m_urlPanel)
+    {
+        m_urlPanel->setFolderContext(QString(), QStringList());
         m_urlPanel->setCurrentImage(QString(), QString(), QImage(), 0, 0, 0);
+    }
 
     updateTitle();
     refreshActions();

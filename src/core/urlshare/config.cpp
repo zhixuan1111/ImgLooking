@@ -26,6 +26,12 @@ Settings loadSettings()
     while (s.publicBase.endsWith(QLatin1Char('/')))
         s.publicBase.chop(1);
     s.serviceEnabled = st->value(QStringLiteral("urlshare/serviceEnabled"), true).toBool();
+    s.shareMode = st->value(QStringLiteral("urlshare/shareMode"), ShareFolder).toInt();
+    if (s.shareMode != SharePerImage && s.shareMode != ShareFolder)
+        s.shareMode = ShareFolder;
+    s.linkStyle = st->value(QStringLiteral("urlshare/linkStyle"), LinkRaw).toInt();
+    if (s.linkStyle != LinkViewer && s.linkStyle != LinkRaw)
+        s.linkStyle = LinkRaw;
 
     s.expiryHours = st->value(QStringLiteral("urlshare/expiryHours"), 24).toInt();
     if (s.expiryHours != 1 && s.expiryHours != 24 && s.expiryHours != 168)
@@ -48,6 +54,8 @@ void saveSettings(const Settings &s)
     st->setValue(QStringLiteral("urlshare/port"), qBound(1024, s.port, 65535));
     st->setValue(QStringLiteral("urlshare/publicBase"), s.publicBase.trimmed());
     st->setValue(QStringLiteral("urlshare/serviceEnabled"), s.serviceEnabled);
+    st->setValue(QStringLiteral("urlshare/shareMode"), s.shareMode);
+    st->setValue(QStringLiteral("urlshare/linkStyle"), s.linkStyle);
     st->setValue(QStringLiteral("urlshare/expiryHours"), s.expiryHours);
     st->setValue(QStringLiteral("urlshare/maxSizeMb"), s.maxSizeMb);
     st->setValue(QStringLiteral("urlshare/keepOld"), s.keepOldOnRegen);

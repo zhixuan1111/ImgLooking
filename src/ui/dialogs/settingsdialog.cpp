@@ -420,6 +420,42 @@ void SettingsDialog::buildUrlSharePage()
     auto *ruleCard = card(&ruleLayout);
     QFormLayout *ruleForm = cardForm(ruleLayout);
 
+    // 两组单选各自放进独立父控件：QRadioButton 的 autoExclusive 按同一父控件分组，
+    // 否则同一张卡片里的「分享方式 / 链接形式 / 重新生成时」会互相取消勾选
+    auto *modeHost = new QWidget(ruleCard);
+    auto *modeRow = new QHBoxLayout(modeHost);
+    modeRow->setContentsMargins(0, 0, 0, 0);
+    modeRow->setSpacing(14);
+    m_urlSharePerImage = new QRadioButton(QStringLiteral("逐图分享（随机 ID）"), modeHost);
+    m_urlSharePerImage->setObjectName(QStringLiteral("settingsUrlSharePerImage"));
+    m_urlShareFolder = new QRadioButton(QStringLiteral("整个文件夹（按相对路径）"), modeHost);
+    m_urlShareFolder->setObjectName(QStringLiteral("settingsUrlShareFolder"));
+    modeRow->addWidget(m_urlSharePerImage);
+    modeRow->addWidget(m_urlShareFolder);
+    modeRow->addStretch(1);
+    ruleForm->addRow(QStringLiteral("分享方式"), modeHost);
+    if (st.shareMode == urlshare::ShareFolder)
+        m_urlShareFolder->setChecked(true);
+    else
+        m_urlSharePerImage->setChecked(true);
+
+    auto *styleHost = new QWidget(ruleCard);
+    auto *styleRow = new QHBoxLayout(styleHost);
+    styleRow->setContentsMargins(0, 0, 0, 0);
+    styleRow->setSpacing(14);
+    m_urlLinkViewer = new QRadioButton(QStringLiteral("查看页（HTML）"), styleHost);
+    m_urlLinkViewer->setObjectName(QStringLiteral("settingsUrlLinkViewer"));
+    m_urlLinkRaw = new QRadioButton(QStringLiteral("图片直链（原始图片）"), styleHost);
+    m_urlLinkRaw->setObjectName(QStringLiteral("settingsUrlLinkRaw"));
+    styleRow->addWidget(m_urlLinkViewer);
+    styleRow->addWidget(m_urlLinkRaw);
+    styleRow->addStretch(1);
+    ruleForm->addRow(QStringLiteral("链接形式"), styleHost);
+    if (st.linkStyle == urlshare::LinkRaw)
+        m_urlLinkRaw->setChecked(true);
+    else
+        m_urlLinkViewer->setChecked(true);
+
     m_urlExpiry = new QComboBox(ruleCard);
     m_urlExpiry->setObjectName(QStringLiteral("settingsUrlExpiry"));
     m_urlExpiry->addItem(QStringLiteral("1 小时"), 1);
@@ -453,6 +489,8 @@ void SettingsDialog::buildUrlSharePage()
         m_urlRegenRevoke->setChecked(true);
 
     ruleLayout->addWidget(hintLabel(QStringLiteral(
+        "整个文件夹：生成一个文件夹链接，把链接末尾的相对路径换成同文件夹其他图片路径即可访问；"
+        "直链返回原始图片字节，可直接下载。是否包含子文件夹由「外观与窗口 → 包含子文件夹」决定。"
         "保留旧链接时，同一张图最多同时保留 3 条有效链接，超出会自动撤销最早的一条。")));
     v->addWidget(ruleCard);
 
@@ -517,6 +555,30 @@ void SettingsDialog::buildUrlSharePage()
     connect(m_urlPort, &QSpinBox::editingFinished, this, [this]() { saveUrlShareSettings(); });
     connect(m_urlPublicBase, &QLineEdit::editingFinished, this,
             [this]() { saveUrlShareSettings(); });
+    connect(m_urlSharePerImage, &QRadioButton::toggled, this,
+            [this](bool on)
+            {
+                if (on)
+                    saveUrlShareSettings();
+            });
+    connect(m_urlShareFolder, &QRadioButton::toggled, this,
+            [this](bool on)
+            {
+                if (on)
+                    saveUrlShareSettings();
+            });
+    connect(m_urlLinkViewer, &QRadioButton::toggled, this,
+            [this](bool on)
+            {
+                if (on)
+                    saveUrlShareSettings();
+            });
+    connect(m_urlLinkRaw, &QRadioButton::toggled, this,
+            [this](bool on)
+            {
+                if (on)
+                    saveUrlShareSettings();
+            });
     connect(m_urlExpiry, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
             [this](int) { saveUrlShareSettings(); });
     connect(m_urlMaxSize, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
@@ -646,6 +708,8 @@ void SettingsDialog::saveUrlShareSettings()
     st.publicBase = m_urlPublicBase->text().trimmed();
     while (st.publicBase.endsWith(QLatin1Char('/')))
         st.publicBase.chop(1);
+    st.shareMode = m_urlShareFolder->isChecked() ? urlshare::ShareFolder : urlshare::SharePerImage;
+    st.linkStyle = m_urlLinkRaw->isChecked() ? urlshare::LinkRaw : urlshare::LinkViewer;
     st.expiryHours = m_urlExpiry->currentData().toInt();
     st.maxSizeMb = m_urlMaxSize->currentData().toInt();
     st.keepOldOnRegen = m_urlRegenKeep->isChecked();

@@ -2714,7 +2714,10 @@ int main(int argc, char **argv)
             {
                 b->click();
                 app.processEvents();
-                copyOk = QApplication::clipboard()->text() == linkUrl && statusValid;
+                const QString expectedCopy = urlshare::loadSettings().linkStyle == urlshare::LinkRaw
+                                                 ? linkUrl + QStringLiteral("/raw")
+                                                 : linkUrl;
+                copyOk = QApplication::clipboard()->text() == expectedCopy && statusValid;
                 // Markdown 复制格式（改设置后立即生效）
                 {
                     QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
@@ -2727,8 +2730,8 @@ int main(int argc, char **argv)
                     b->click();
                 app.processEvents();
                 const QString md = QApplication::clipboard()->text();
-                copyMdOk = md.startsWith(QStringLiteral("![")) && md.contains(linkUrl) &&
-                           md.endsWith(QStringLiteral("](%1)").arg(linkUrl));
+                copyMdOk = md.startsWith(QStringLiteral("![")) && md.contains(expectedCopy) &&
+                           md.endsWith(QStringLiteral("](%1)").arg(expectedCopy));
                 {
                     QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
                     st.setValue(QStringLiteral("urlshare/markdownCopy"), false);
@@ -3759,7 +3762,8 @@ int main(int argc, char **argv)
         const bool capOk = capped.size() == 2 && cappedTrunc;
         const bool singleLayerOk = listImages(root).size() == 1;
 
-        QAction *recAct = nullptr;
+        // 「包含子文件夹」已从文件菜单移除，只保留在设置页
+        bool menuHasRecursive = false;
         QMenu *fileMenu = nullptr;
         for (QMenu *m : w.menuBar()->findChildren<QMenu *>())
         {
@@ -3770,10 +3774,10 @@ int main(int argc, char **argv)
         {
             for (QAction *a : fileMenu->actions())
                 if (a->text() == QStringLiteral("包含子文件夹"))
-                    recAct = a;
+                    menuHasRecursive = true;
         }
-        const bool defaultOff = recAct && !recAct->isChecked() &&
-                                !st.value(QStringLiteral("folder/recursive"), false).toBool();
+        const bool menuClean = !menuHasRecursive;
+        const bool defaultOff = !st.value(QStringLiteral("folder/recursive"), false).toBool();
 
         SettingsDialog dlg(nullptr);
         auto *chk = dlg.findChild<QCheckBox *>(QStringLiteral("settingsRecursiveFolder"));
@@ -3788,9 +3792,8 @@ int main(int argc, char **argv)
         }
         const bool uiSyncOk = uiOk && spin->text().contains(QStringLiteral("不设上限"));
 
-        // 菜单勾选 → 设置落盘；设置页打开时读回同一状态
-        if (recAct)
-            recAct->setChecked(true);
+        // 设置页勾选 → 设置落盘；设置页重新打开时读回同一状态
+        st.setValue(QStringLiteral("folder/recursive"), true);
         for (int i = 0; i < 4; ++i)
             app.processEvents();
         SettingsDialog dlg2(nullptr);
@@ -3842,8 +3845,7 @@ int main(int argc, char **argv)
         const bool noShrinkOk = stillUnderRoot == 4;
 
         // 关闭递归后打开同一文件夹：只看当前层 1 张
-        if (recAct)
-            recAct->setChecked(false);
+        st.setValue(QStringLiteral("folder/recursive"), false);
         w.openPath(root);
         for (int i = 0; i < 8; ++i)
             app.processEvents();
@@ -3854,12 +3856,13 @@ int main(int argc, char **argv)
                     flatCount++;
         const bool flatOk = flatCount == 1;
 
-        const bool ok = scanOk && capOk && singleLayerOk && defaultOff && uiSyncOk && syncOk &&
-                        openRecursiveOk && noShrinkOk && flatOk;
+        const bool ok = scanOk && capOk && singleLayerOk && menuClean && defaultOff && uiSyncOk &&
+                        syncOk && openRecursiveOk && noShrinkOk && flatOk;
         out << (ok ? "recursive folder ok" : "RECURSIVE FOLDER FAILED") << " scan=" << scanOk
-            << " cap=" << capOk << " flatScan=" << singleLayerOk << " defaultOff=" << defaultOff
-            << " uiSync=" << uiSyncOk << " menuSync=" << syncOk << " open=" << openRecursiveOk
-            << " noShrink=" << noShrinkOk << " flat=" << flatOk << "\n";
+            << " cap=" << capOk << " flatScan=" << singleLayerOk << " menuClean=" << menuClean
+            << " defaultOff=" << defaultOff << " uiSync=" << uiSyncOk << " settingsSync=" << syncOk
+            << " open=" << openRecursiveOk << " noShrink=" << noShrinkOk << " flat=" << flatOk
+            << "\n";
         out.flush();
 
         QDir(root).removeRecursively();
@@ -3875,6 +3878,222 @@ int main(int argc, char **argv)
             st.setValue(QStringLiteral("last/dir"), dirBackup);
         else
             st.remove(QStringLiteral("last/dir"));
+    }
+
+    // 整个文件夹分享：按相对路径直读原图 / 查看页 / 目录页 / 白名单与撤销 / 设置与面板联动
+    {
+        QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
+        const QVariant shareModeBackup = st.value(QStringLiteral("urlshare/shareMode"));
+        const QVariant linkStyleBackup = st.value(QStringLiteral("urlshare/linkStyle"));
+        const QVariant svcBackup = st.value(QStringLiteral("urlshare/serviceEnabled"));
+        const QVariant firstConfirmBackup = st.value(QStringLiteral("urlshare/firstConfirmDone"));
+        const QVariant rememberBackup = st.value(QStringLiteral("urlshare/remember"));
+        const QVariant portBackup = st.value(QStringLiteral("urlshare/port"));
+        const QVariant publicBaseBackup = st.value(QStringLiteral("urlshare/publicBase"));
+        st.setValue(QStringLiteral("urlshare/shareMode"), urlshare::ShareFolder);
+        st.setValue(QStringLiteral("urlshare/linkStyle"), urlshare::LinkRaw);
+        st.setValue(QStringLiteral("urlshare/serviceEnabled"), true);
+        st.setValue(QStringLiteral("urlshare/firstConfirmDone"), true);
+        st.setValue(QStringLiteral("urlshare/remember"), true);
+        st.remove(QStringLiteral("urlshare/publicBase"));
+        st.sync();
+
+        const QString root = QDir(outDir).filePath(QStringLiteral("folder_share_test"));
+        QDir(root).removeRecursively();
+        QDir().mkpath(QDir(root).filePath(QStringLiteral("sub")));
+        const QString img = QStringLiteral("F:/code/ImgLooking/resources/check.png");
+        const QStringList rels = {QStringLiteral("a.png"), QStringLiteral("sub/b.png"),
+                                  QStringLiteral("\u4e2d\u6587.png")};
+        for (const QString &rel : rels)
+        {
+            QFile::copy(img, QDir(root).filePath(rel));
+            if (rel == QLatin1String("a.png"))
+            {
+                QFile f(QDir(root).filePath(QStringLiteral("secret.txt")));
+                f.open(QIODevice::WriteOnly);
+                f.write("secret");
+            }
+        }
+        const QStringList whiteList = {QStringLiteral("a.png"), QStringLiteral("sub/b.png"),
+                                       QStringLiteral("\u4e2d\u6587.png")};
+
+        auto &svc = urlshare::ShareService::instance();
+        svc.reloadConfig();
+        QString err;
+        urlshare::FolderShare *fs = svc.createFolderShare(root, whiteList, &err);
+        const bool created = fs && err.isEmpty() && svc.serverRunning() && fs->relPaths.size() == 3;
+
+        const auto httpGet = [&](const QString &path, int *code, QByteArray *body,
+                                 QByteArray *ctype) -> bool
+        {
+            QTcpSocket sock;
+            sock.connectToHost(QHostAddress::LocalHost, svc.serverPort());
+            if (!sock.waitForConnected(2000))
+                return false;
+            sock.write(("GET " + path.toUtf8() +
+                        " HTTP/1.1\r\nHost: localhost\r\n"
+                        "Connection: close\r\n\r\n"));
+            sock.flush();
+            QByteArray all;
+            QElapsedTimer t;
+            t.start();
+            while (t.elapsed() < 3000)
+            {
+                app.processEvents();
+                if (sock.state() == QAbstractSocket::UnconnectedState)
+                {
+                    all += sock.readAll();
+                    break;
+                }
+                if (sock.waitForReadyRead(30))
+                    all += sock.readAll();
+            }
+            all += sock.readAll();
+            const int sep = all.indexOf("\r\n\r\n");
+            if (sep < 0)
+                return false;
+            const QByteArray head = all.left(sep);
+            const QList<QByteArray> lines = head.split('\n');
+            *code = lines.isEmpty() ? 0 : lines.first().split(' ').value(1).toInt();
+            for (const QByteArray &ln : lines)
+            {
+                if (ln.toLower().startsWith("content-type:"))
+                    *ctype = ln.mid(13).trimmed();
+            }
+            *body = all.mid(sep + 4);
+            return true;
+        };
+        int code = 0;
+        QByteArray body, ctype;
+        const QString token = fs ? fs->token : QString();
+        const bool rawRoot =
+            fs && httpGet(QStringLiteral("/f/%1/raw/a.png").arg(token), &code, &body, &ctype) &&
+            code == 200 && ctype.startsWith("image/") && body.startsWith("\x89PNG");
+        const bool rawSub =
+            fs && httpGet(QStringLiteral("/f/%1/raw/sub/b.png").arg(token), &code, &body, &ctype) &&
+            code == 200 && ctype.startsWith("image/") && body.startsWith("\x89PNG");
+        const bool rawCn = fs &&
+                           httpGet(QStringLiteral("/f/%1/raw/%E4%B8%AD%E6%96%87.png").arg(token),
+                                   &code, &body, &ctype) &&
+                           code == 200 && ctype.startsWith("image/") && body.startsWith("\x89PNG");
+        const bool viewPage =
+            fs && httpGet(QStringLiteral("/f/%1/view/a.png").arg(token), &code, &body, &ctype) &&
+            code == 200 && ctype.startsWith("text/html") &&
+            body.contains(QStringLiteral("/f/%1/raw/a.png").arg(token).toUtf8());
+        const bool indexPage = fs &&
+                               httpGet(QStringLiteral("/f/%1/").arg(token), &code, &body, &ctype) &&
+                               code == 200 && ctype.startsWith("text/html") &&
+                               body.contains("sub/b.png") && body.contains("a.png");
+        const bool traversalBlocked =
+            fs &&
+            httpGet(QStringLiteral("/f/%1/raw/../secret.txt").arg(token), &code, &body, &ctype) &&
+            (code == 404 || code == 400);
+        const bool missingBlocked =
+            fs && httpGet(QStringLiteral("/f/%1/raw/nope.png").arg(token), &code, &body, &ctype) &&
+            code == 404;
+        const bool notListedBlocked =
+            fs &&
+            httpGet(QStringLiteral("/f/%1/raw/secret.txt").arg(token), &code, &body, &ctype) &&
+            code == 404;
+
+        // 设置页新控件存在且保存生效
+        SettingsDialog dlg(nullptr);
+        auto *shareFolder = dlg.findChild<QRadioButton *>(QStringLiteral("settingsUrlShareFolder"));
+        auto *sharePer = dlg.findChild<QRadioButton *>(QStringLiteral("settingsUrlSharePerImage"));
+        auto *linkRaw = dlg.findChild<QRadioButton *>(QStringLiteral("settingsUrlLinkRaw"));
+        auto *linkViewer = dlg.findChild<QRadioButton *>(QStringLiteral("settingsUrlLinkViewer"));
+        const bool settingsUi = shareFolder && sharePer && linkRaw && linkViewer &&
+                                shareFolder->isChecked() && linkRaw->isChecked();
+        if (settingsUi)
+        {
+            linkViewer->click();
+            for (int i = 0; i < 4; ++i)
+                app.processEvents();
+        }
+        const bool settingsSaved = urlshare::loadSettings().linkStyle == urlshare::LinkViewer;
+
+        // 面板卡片：生成 / 直链 / 查看页 / 复制 / 撤销
+        auto *urlPanel = w.findChild<UrlPanel *>();
+        bool cardOk = false, genOk = false, copyOk = false, styleOk = false, revokeOk = false;
+        if (urlPanel && fs)
+        {
+            urlPanel->setFolderContext(root, whiteList);
+            for (int i = 0; i < 4; ++i)
+                app.processEvents();
+            auto *card = urlPanel->findChild<QFrame *>(QStringLiteral("urlFolderCard"));
+            cardOk = card && !card->isHidden();
+            auto *genBtn = urlPanel->findChild<QPushButton *>(QStringLiteral("urlFolderGenBtn"));
+            auto *edit = urlPanel->findChild<QLineEdit *>(QStringLiteral("urlFolderEdit"));
+            auto *copyBtn = urlPanel->findChild<QPushButton *>(QStringLiteral("urlFolderCopy"));
+            auto *revokeBtn =
+                urlPanel->findChild<QPushButton *>(QStringLiteral("urlFolderRevokeBtn"));
+            if (genBtn && edit && copyBtn && revokeBtn)
+            {
+                genBtn->click();
+                for (int i = 0; i < 6; ++i)
+                    app.processEvents();
+                const urlshare::FolderShare *current = nullptr;
+                for (urlshare::FolderShare *c : svc.folderShares())
+                    if (urlshare::ShareService::isActiveFolder(c, svc.nowMs()))
+                    {
+                        current = c;
+                        break;
+                    }
+                genOk = current && current->token != fs->token &&
+                        edit->text().contains(QStringLiteral("/f/") + current->token +
+                                              QStringLiteral("/view/"));
+                QApplication::clipboard()->clear();
+                copyBtn->click();
+                copyOk = QApplication::clipboard()->text() == edit->text() &&
+                         edit->text().startsWith(QStringLiteral("http://"));
+                // 切回直链形式，地址应立即变为 /raw/
+                urlshare::Settings us = urlshare::loadSettings();
+                us.linkStyle = urlshare::LinkRaw;
+                urlshare::saveSettings(us);
+                urlPanel->refreshFromSettings();
+                styleOk = edit->text().contains(QStringLiteral("/raw/"));
+                revokeBtn->click();
+                for (int i = 0; i < 4; ++i)
+                    app.processEvents();
+                revokeOk = !revokeBtn->isVisible();
+            }
+        }
+        // 撤销后应返回 410
+        const bool revoked410 =
+            fs && httpGet(QStringLiteral("/f/%1/raw/a.png").arg(token), &code, &body, &ctype) &&
+            code == 410;
+
+        const bool ok = created && rawRoot && rawSub && rawCn && viewPage && indexPage &&
+                        traversalBlocked && missingBlocked && notListedBlocked && settingsUi &&
+                        settingsSaved && cardOk && genOk && copyOk && styleOk && revokeOk &&
+                        revoked410;
+        out << (ok ? "folder url share ok" : "FOLDER URL SHARE FAILED") << " created=" << created
+            << " rawRoot=" << rawRoot << " rawSub=" << rawSub << " rawCn=" << rawCn
+            << " view=" << viewPage << " index=" << indexPage << " traverse=" << traversalBlocked
+            << " missing=" << missingBlocked << " notListed=" << notListedBlocked
+            << " settingsUi=" << settingsUi << " settingsSaved=" << settingsSaved
+            << " card=" << cardOk << " gen=" << genOk << " copy=" << copyOk << " style=" << styleOk
+            << " revoke=" << revokeOk << " revoked410=" << revoked410 << "\n";
+        out.flush();
+
+        QDir(root).removeRecursively();
+        auto restore = [&](const QString &key, const QVariant &v)
+        {
+            if (v.isValid())
+                st.setValue(key, v);
+            else
+                st.remove(key);
+        };
+        restore(QStringLiteral("urlshare/shareMode"), shareModeBackup);
+        restore(QStringLiteral("urlshare/linkStyle"), linkStyleBackup);
+        restore(QStringLiteral("urlshare/serviceEnabled"), svcBackup);
+        restore(QStringLiteral("urlshare/firstConfirmDone"), firstConfirmBackup);
+        restore(QStringLiteral("urlshare/remember"), rememberBackup);
+        restore(QStringLiteral("urlshare/port"), portBackup);
+        restore(QStringLiteral("urlshare/publicBase"), publicBaseBackup);
+        if (urlPanel)
+            urlPanel->refreshFromSettings();
+        svc.reloadConfig();
     }
 
     out << "done\n";

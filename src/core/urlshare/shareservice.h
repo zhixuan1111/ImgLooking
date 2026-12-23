@@ -36,6 +36,19 @@ struct ShareRecord
     QImage thumb;
 };
 
+// 一条「整个文件夹」分享记录：拿到一个随机 token，按白名单内的相对路径访问任意图片。
+// 服务端直读原图，不复制副本；撤销或过期后整份分享立即失效。
+struct FolderShare
+{
+    QString token;        // 随机 token（/f/<token>/ 的路径段）
+    QString rootPath;     // 文件夹绝对路径
+    QStringList relPaths; // 允许访问的图片相对路径白名单（'/' 分隔，不含前导 '/'）
+    QString baseUrl;      // 生成时确定的基地址
+    qint64 createdAt = 0;
+    qint64 expiresAt = 0;
+    bool revoked = false;
+};
+
 // 内置本机分享服务 + 链接记录仓库。
 // - 在 0.0.0.0 上监听一个 HTTP 端口，直接向拿到链接的人提供图片与失效页；
 // - 记录与图片副本落盘，软件运行期间（跨重启）到期前一直可访问；
@@ -76,6 +89,19 @@ public:
                             const QString &sourceUrl, QString *error,
                             qint64 expiresAtOverrideMs = 0);
     bool revoke(const QString &id);
+    // 文件夹分享：生成 / 查询 / 撤销；relPaths 是相对 rootPath 的图片路径（统一 '/'）
+    FolderShare *createFolderShare(const QString &rootPath, const QStringList &relPaths,
+                                   QString *error, qint64 expiresAtOverrideMs = 0);
+    FolderShare *folderShare(const QString &token) const;
+    QVector<FolderShare *> folderShares() const
+    {
+        return m_folders;
+    } // 新 → 旧
+    bool revokeFolderShare(const QString &token);
+    QString folderIndexUrlFor(const QString &token) const;
+    static QString folderRawUrlFor(const FolderShare *fs, const QString &relPath);
+    static QString folderViewUrlFor(const FolderShare *fs, const QString &relPath);
+    static bool isActiveFolder(const FolderShare *fs, qint64 now);
     // 撤销（可选）并删除某张图的全部记录元数据（不改本地原图）
     bool dropRecordsForSource(const QString &sourceKey, bool revokeActive);
     // 撤销全部有效链接并清空全部记录与副本（「清除本机记录」）
@@ -108,6 +134,9 @@ private:
 
     void loadHistory();
     void persist();
+    void loadFolderHistory();
+    void persistFolders();
+    void trimFolderHistory();
     void syncTimer();
     void wipeDataDir();
     void trimHistory();
@@ -122,6 +151,8 @@ private:
     void onReadyRead(QTcpSocket *sock);
     void handleRequest(QTcpSocket *sock, const QByteArray &method, const QByteArray &target,
                        const QHash<QByteArray, QByteArray> &headers);
+    void handleFolderRequest(QTcpSocket *sock, const QByteArray &method, const QString &rest,
+                             bool headOnly);
     void sendHtml(QTcpSocket *sock, int code, const QString &reason, const QString &html,
                   bool headOnly);
 
@@ -129,6 +160,8 @@ private:
     bool m_loaded = false;
     QVector<ShareRecord *> m_records; // 新 → 旧
     QHash<QString, ShareRecord *> m_byId;
+    QVector<FolderShare *> m_folders; // 新 → 旧
+    QHash<QString, FolderShare *> m_folderById;
     QTcpServer *m_server = nullptr;
     QHash<QTcpSocket *, Conn *> m_conns;
     QTimer *m_timer = nullptr;

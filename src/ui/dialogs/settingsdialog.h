@@ -93,6 +93,10 @@ private:
     QLabel *m_urlStatus = nullptr;
     QSpinBox *m_urlPort = nullptr;
     QLineEdit *m_urlPublicBase = nullptr;
+    QRadioButton *m_urlSharePerImage = nullptr;
+    QRadioButton *m_urlShareFolder = nullptr;
+    QRadioButton *m_urlLinkViewer = nullptr;
+    QRadioButton *m_urlLinkRaw = nullptr;
     QComboBox *m_urlExpiry = nullptr;
     QComboBox *m_urlMaxSize = nullptr;
     QRadioButton *m_urlRegenRevoke = nullptr;

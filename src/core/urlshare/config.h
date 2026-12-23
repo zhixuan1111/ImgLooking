@@ -7,6 +7,18 @@
 namespace urlshare
 {
 
+enum ShareMode
+{
+    SharePerImage = 0,
+    ShareFolder = 1
+};
+
+enum LinkStyle
+{
+    LinkViewer = 0,
+    LinkRaw = 1
+};
+
 struct Settings
 {
     // 分享服务（内置本机 HTTP 服务）
@@ -14,6 +26,10 @@ struct Settings
     QString publicBase; // 对外访问地址（可选，如 http://host:port 或反代域名）
     // 总开关：关掉后面板激活不再自动拉起服务；生成链接时会自动重新打开
     bool serviceEnabled = true;
+    // 分享方式：0=逐图随机 ID，1=整个文件夹按相对路径访问
+    int shareMode = ShareFolder;
+    // 默认链接形式：0=查看页（HTML），1=图片直链（原始图片字节）
+    int linkStyle = LinkRaw;
     // 链接规则
     int expiryHours = 24; // 1 / 24 / 168
     int maxSizeMb = 20;   // 5 / 10 / 20 / 50

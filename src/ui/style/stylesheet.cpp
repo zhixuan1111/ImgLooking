@@ -293,6 +293,28 @@ QPushButton#urlDetailRevoke { background: transparent; border: none; border-radi
                               padding: 0 10px; min-height: 28px; font-size: @fontBody@px;
                               font-weight: 500; color: @danger@; }
 QPushButton#urlDetailRevoke:hover { background: @hover@; border: none; }
+QFrame#urlFolderCard { background: @surface@; border: 1px solid @borderStrong@;
+                       border-radius: 10px; }
+QFrame#urlFolderLinkBox { background: @input@; border: 1px solid @borderStrong@;
+                          border-radius: 7px; }
+QLineEdit#urlFolderEdit { background: transparent; border: none; border-radius: 0;
+                          padding: 0 6px; min-height: 0; font-size: @fontMono@px;
+                          font-family: "Consolas", "Cascadia Mono", monospace; }
+QPushButton#urlFolderCopy { background: @accentSoft@; border: none; border-radius: 6px;
+                            padding: 0; min-height: 0; }
+QPushButton#urlFolderCopy:hover { background: @accentSoft@; border: 1px solid @accent@; }
+QLabel#urlFolderTitle { color: @text@; font-size: @fontBody@px; font-weight: 600; }
+QPushButton#urlFolderGenBtn, QPushButton#urlFolderIndexBtn {
+    background: transparent; border: none; border-radius: 6px;
+    padding: 0 8px; min-height: 28px; font-size: @fontBody@px;
+    font-weight: 500; color: @accent@; }
+QPushButton#urlFolderGenBtn:hover, QPushButton#urlFolderIndexBtn:hover {
+    background: @accentSoft@; border: none; }
+QPushButton#urlFolderGenBtn:disabled { color: @faint@; background: transparent; }
+QPushButton#urlFolderRevokeBtn { background: transparent; border: none; border-radius: 6px;
+                                 padding: 0 8px; min-height: 28px; font-size: @fontBody@px;
+                                 font-weight: 500; color: @danger@; }
+QPushButton#urlFolderRevokeBtn:hover { background: @hover@; border: none; }
 QLabel#urlEmptyTitle { color: @text@; font-weight: 600; font-size: @fontItem@px; }
 
 /* 设置页「图片 URL」 */

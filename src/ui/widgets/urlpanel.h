@@ -39,6 +39,8 @@ public:
                          int width, int height, qint64 bytes);
     // 设置页改动后调用
     void refreshFromSettings();
+    // 主窗口当前文件夹上下文（根路径 + 相对路径清单），供「整个文件夹」分享使用
+    void setFolderContext(const QString &rootPath, const QStringList &relPaths);
 
     // 测试与外部查询用
     QStringList rowKeys() const;
@@ -144,6 +146,7 @@ private:
     void updateListGeometry();
     RowInfo makeRowInfo(const QString &key) const;
     void updateDetail();
+    void updateFolderCard();
     void updateServiceStatus();
     void setInputHint(const QString &text, int tone = 0); // 0 次要 1 成功 3 错误
     void selectRow(const QString &key);
@@ -185,6 +188,10 @@ private:
     void onDetailCopy();
     void onDetailRevoke();
     void onDetailRegen();
+    void onFolderGenerate();
+    void onFolderCopy();
+    void onFolderRevoke();
+    void onFolderIndex();
     void onRecordsChanged();
 
     // regenConfirmed：已确认「重新生成」；publicConfirmed：已确认首次公开提示。
@@ -215,6 +222,8 @@ private:
     int m_currentW = 0;
     int m_currentH = 0;
     qint64 m_currentBytes = 0;
+    QString m_folderRoot;         // 当前文件夹分享根路径
+    QStringList m_folderRelPaths; // 相对 m_folderRoot 的图片路径（'/' 分隔）
 
     QVector<RemoteItem *> m_remotes; // 新 → 旧
     QHash<QString, Job *> m_jobs;
@@ -233,6 +242,14 @@ private:
     QLineEdit *m_input = nullptr;
     QPushButton *m_loadBtn = nullptr;
     QLabel *m_inputHint = nullptr;
+    QFrame *m_folderCard = nullptr;
+    QLabel *m_folderTitle = nullptr;
+    QLineEdit *m_folderUrl = nullptr;
+    QPushButton *m_folderCopyBtn = nullptr;
+    QPushButton *m_folderGenBtn = nullptr;
+    QPushButton *m_folderRevokeBtn = nullptr;
+    QPushButton *m_folderIndexBtn = nullptr;
+    QLabel *m_folderHint = nullptr;
     QLabel *m_listTitle = nullptr;
     QLabel *m_listCount = nullptr;
     QScrollArea *m_scroll = nullptr;

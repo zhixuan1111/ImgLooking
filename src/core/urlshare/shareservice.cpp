@@ -12,8 +12,10 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
 #include <QRegularExpression>
+#include <QUrl>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTimer>
@@ -81,6 +83,12 @@ footer { margin-top: 4px; color: #94918a; font-size: 12px; line-height: 1.7;
 .dim { color: #a3a099; font-size: 11px; }
 .brand { display: inline-flex; align-items: center; gap: 6px; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: #7c72e0; display: inline-block; }
+ul { list-style: none; margin: 0; padding: 0; text-align: left; max-height: 60vh;
+  overflow: auto; width: min(560px, 100%); }
+li { padding: 6px 10px; border-bottom: 1px solid rgba(128,128,128,.18);
+  font-size: 13px; word-break: break-all; }
+a { color: #7c72e0; text-decoration: none; }
+a:hover { text-decoration: underline; }
 @media (prefers-color-scheme: dark) {
   body { background: #1c1b19; color: #ecebe6; }
   p { color: #a9a69e; }
@@ -121,6 +129,48 @@ QString viewerPageHtml(const QString &id, const QString &remainText)
     return pageShell(QStringLiteral("图片分享"), body);
 }
 
+QString encodeRelPath(const QString &rel)
+{
+    return QString::fromLatin1(QUrl::toPercentEncoding(rel, QByteArray("/")));
+}
+
+QString folderViewerPageHtml(const QString &token, const QString &encodedRel,
+                             const QString &remainText)
+{
+    const QString body =
+        QStringLiteral(
+            "<main class=\"card\"><img src=\"/f/%1/raw/%2\" alt=\"分享的图片\">"
+            "</main><footer>由 ImgLooking 分享 · 此链接将在 <b>%3</b> 后失效"
+            "<br><a href=\"/f/%1/\">查看文件夹内全部图片</a>"
+            "<br><span class=\"dim\">此链接由分享者的软件直接提供，仅在对方软件运行期间可访问。</span>"
+            "</footer>")
+            .arg(token, encodedRel, urlshare::htmlEscape(remainText));
+    return pageShell(QStringLiteral("图片分享"), body);
+}
+
+QString folderIndexPageHtml(const FolderShare *fs, const QString &remainText)
+{
+    QStringList items;
+    for (const QString &rel : fs->relPaths)
+    {
+        const QString enc = encodeRelPath(rel);
+        items << QStringLiteral("<li><a href=\"/f/%1/raw/%2\">%3</a> · "
+                                "<a href=\"/f/%1/view/%2\">查看页</a></li>")
+                     .arg(fs->token, enc, urlshare::htmlEscape(rel));
+    }
+    const QString body =
+        QStringLiteral("<main class=\"card\"><h1>文件夹分享</h1>"
+                       "<p>共 %1 张图片 · 此链接将在 <b>%2</b> 后失效</p>"
+                       "<p class=\"dim\">直链可直接下载原图；把链接末尾的相对路径换成列表中"
+                       "其他路径即可访问对应图片。</p>"
+                       "<ul>%3</ul></main>"
+                       "<footer><span class=\"brand\"><span class=\"dot\"></span>"
+                       "ImgLooking 图片分享</span></footer>")
+            .arg(QString::number(fs->relPaths.size()), urlshare::htmlEscape(remainText),
+                 items.join(QString()));
+    return pageShell(QStringLiteral("文件夹分享"), body);
+}
+
 } // namespace
 
 ShareService::ShareService(const QString &dataDir, QObject *parent)
@@ -129,6 +179,7 @@ ShareService::ShareService(const QString &dataDir, QObject *parent)
     QDir().mkpath(m_dataDir + QStringLiteral("/objects"));
     QDir().mkpath(m_dataDir + QStringLiteral("/thumbs"));
     loadHistory();
+    loadFolderHistory();
 
     m_timer = new QTimer(this);
     m_timer->setInterval(30000);
@@ -151,6 +202,17 @@ void ShareService::syncTimer()
             break;
         }
     }
+    if (!need)
+    {
+        for (const FolderShare *fs : m_folders)
+        {
+            if (!fs->revoked && !fs->relPaths.isEmpty())
+            {
+                need = true;
+                break;
+            }
+        }
+    }
     if (need && !m_timer->isActive())
         m_timer->start();
     else if (!need && m_timer->isActive())
@@ -163,6 +225,9 @@ ShareService::~ShareService()
     qDeleteAll(m_records);
     m_records.clear();
     m_byId.clear();
+    qDeleteAll(m_folders);
+    m_folders.clear();
+    m_folderById.clear();
 }
 
 ShareService &ShareService::instance()
@@ -299,7 +364,110 @@ void ShareService::persist()
         return;
     f.write(QJsonDocument(arr).toJson(QJsonDocument::Compact));
     f.commit();
+    persistFolders();
     syncTimer();
+}
+
+void ShareService::loadFolderHistory()
+{
+    const Settings st = loadSettings();
+    if (!st.rememberRecords)
+    {
+        wipeDataDir();
+        return;
+    }
+    QFile f(m_dataDir + QStringLiteral("/folders.json"));
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+    f.close();
+    if (!doc.isArray())
+        return;
+    const qint64 now = nowMs();
+    for (const QJsonValue &v : doc.array())
+    {
+        const QJsonObject o = v.toObject();
+        FolderShare *fs = new FolderShare;
+        fs->token = o.value(QStringLiteral("token")).toString();
+        fs->rootPath = o.value(QStringLiteral("rootPath")).toString();
+        fs->baseUrl = o.value(QStringLiteral("baseUrl")).toString();
+        fs->createdAt = qint64(o.value(QStringLiteral("createdAt")).toDouble());
+        fs->expiresAt = qint64(o.value(QStringLiteral("expiresAt")).toDouble());
+        fs->revoked = o.value(QStringLiteral("revoked")).toBool(false);
+        for (const QJsonValue &p : o.value(QStringLiteral("relPaths")).toArray())
+        {
+            const QString rel = p.toString();
+            if (!rel.isEmpty())
+                fs->relPaths.append(rel);
+        }
+        if (fs->token.isEmpty() || fs->rootPath.isEmpty() || fs->baseUrl.isEmpty() ||
+            fs->relPaths.isEmpty())
+        {
+            delete fs;
+            continue;
+        }
+        m_folders.append(fs);
+        m_folderById.insert(fs->token, fs);
+        if (!fs->revoked && now >= fs->expiresAt)
+        {
+            fs->revoked = true;
+            fs->relPaths.clear();
+        }
+    }
+    std::sort(m_folders.begin(), m_folders.end(), [](const FolderShare *a, const FolderShare *b)
+              { return a->createdAt > b->createdAt; });
+    trimFolderHistory();
+}
+
+void ShareService::persistFolders()
+{
+    QJsonArray arr;
+    if (loadSettings().rememberRecords)
+    {
+        for (const FolderShare *fs : m_folders)
+        {
+            QJsonObject o;
+            o.insert(QStringLiteral("token"), fs->token);
+            o.insert(QStringLiteral("rootPath"), fs->rootPath);
+            o.insert(QStringLiteral("baseUrl"), fs->baseUrl);
+            o.insert(QStringLiteral("createdAt"), double(fs->createdAt));
+            o.insert(QStringLiteral("expiresAt"), double(fs->expiresAt));
+            o.insert(QStringLiteral("revoked"), fs->revoked);
+            QJsonArray paths;
+            for (const QString &rel : fs->relPaths)
+                paths.append(rel);
+            o.insert(QStringLiteral("relPaths"), paths);
+            arr.append(o);
+        }
+    }
+    QSaveFile f(m_dataDir + QStringLiteral("/folders.json"));
+    if (!f.open(QIODevice::WriteOnly))
+        return;
+    f.write(QJsonDocument(arr).toJson(QJsonDocument::Compact));
+    f.commit();
+}
+
+void ShareService::trimFolderHistory()
+{
+    // 最多保留 20 份文件夹分享：先淘汰失效的，再淘汰最旧的
+    while (m_folders.size() > 20)
+    {
+        int victim = -1;
+        for (int i = m_folders.size() - 1; i >= 0; --i)
+        {
+            if (!isActiveFolder(m_folders.at(i), nowMs()))
+            {
+                victim = i;
+                break;
+            }
+        }
+        if (victim < 0)
+            victim = m_folders.size() - 1;
+        delete m_folders.takeAt(victim);
+        m_folderById.clear();
+        for (FolderShare *fs : m_folders)
+            m_folderById.insert(fs->token, fs);
+    }
 }
 
 void ShareService::wipeDataDir()
@@ -312,6 +480,7 @@ void ShareService::wipeDataDir()
             d.remove(name);
     }
     QFile::remove(m_dataDir + QStringLiteral("/records.json"));
+    QFile::remove(m_dataDir + QStringLiteral("/folders.json"));
     Q_UNUSED(dir)
 }
 
@@ -417,7 +586,17 @@ bool ShareService::hasActiveRecords() const
         if (isActive(r, now))
             return true;
     }
+    for (const FolderShare *fs : m_folders)
+    {
+        if (isActiveFolder(fs, now))
+            return true;
+    }
     return false;
+}
+
+bool ShareService::isActiveFolder(const FolderShare *fs, qint64 now)
+{
+    return fs && !fs->revoked && now < fs->expiresAt && !fs->relPaths.isEmpty();
 }
 
 void ShareService::enforceSourcePolicy(const QString &sourceKey, const QString &keepId)
@@ -538,6 +717,110 @@ bool ShareService::revoke(const QString &id)
     return true;
 }
 
+FolderShare *ShareService::folderShare(const QString &token) const
+{
+    return m_folderById.value(token, nullptr);
+}
+
+QString ShareService::folderIndexUrlFor(const QString &token) const
+{
+    return baseUrl() + QStringLiteral("/f/") + token + QLatin1Char('/');
+}
+
+QString ShareService::folderRawUrlFor(const FolderShare *fs, const QString &relPath)
+{
+    return fs ? fs->baseUrl + QStringLiteral("/f/") + fs->token + QStringLiteral("/raw/") +
+                    encodeRelPath(relPath)
+              : QString();
+}
+
+QString ShareService::folderViewUrlFor(const FolderShare *fs, const QString &relPath)
+{
+    return fs ? fs->baseUrl + QStringLiteral("/f/") + fs->token + QStringLiteral("/view/") +
+                    encodeRelPath(relPath)
+              : QString();
+}
+
+FolderShare *ShareService::createFolderShare(const QString &rootPath, const QStringList &relPaths,
+                                             QString *error, qint64 expiresAtOverrideMs)
+{
+    auto setErr = [error](const QString &msg)
+    {
+        if (error)
+            *error = msg;
+    };
+    const QDir root(rootPath);
+    if (rootPath.isEmpty() || !root.exists())
+    {
+        setErr(QStringLiteral("文件夹不存在或已被移动"));
+        return nullptr;
+    }
+    const QString rootCanon = QDir(root.canonicalPath()).cleanPath(root.canonicalPath());
+    QStringList clean;
+    QSet<QString> seen;
+    for (QString rel : relPaths)
+    {
+        rel.replace(QLatin1Char('\\'), QLatin1Char('/'));
+        while (rel.startsWith(QLatin1Char('/')))
+            rel.remove(0, 1);
+        if (rel.isEmpty() || rel.contains(QLatin1String("..")) || rel.contains(QLatin1Char('\0')) ||
+            QDir::isAbsolutePath(rel))
+            continue;
+        const QString abs = QDir::cleanPath(rootCanon + QLatin1Char('/') + rel);
+        const QFileInfo fi(abs);
+        if (!fi.exists() || !fi.isFile())
+            continue;
+        const QString canon = fi.canonicalFilePath();
+        if (!canon.startsWith(rootCanon + QLatin1Char('/')))
+            continue;
+        if (!seen.contains(rel))
+        {
+            seen.insert(rel);
+            clean.append(rel);
+        }
+    }
+    if (clean.isEmpty())
+    {
+        setErr(QStringLiteral("没有可分享的图片文件"));
+        return nullptr;
+    }
+    QString serverErr;
+    if (!ensureServerStarted(&serverErr))
+    {
+        setErr(QStringLiteral("分享服务启动失败：%1").arg(serverErr));
+        return nullptr;
+    }
+    const Settings st = loadSettings();
+    const qint64 now = nowMs();
+    auto *fs = new FolderShare;
+    fs->token = newId();
+    fs->rootPath = rootCanon;
+    fs->relPaths = clean;
+    fs->baseUrl = baseUrl();
+    fs->createdAt = now;
+    fs->expiresAt =
+        expiresAtOverrideMs > 0 ? expiresAtOverrideMs : now + qint64(st.expiryHours) * 3600 * 1000;
+    fs->revoked = false;
+    m_folders.prepend(fs);
+    m_folderById.insert(fs->token, fs);
+    trimFolderHistory();
+    persist();
+    emit recordsChanged();
+    return m_folderById.value(fs->token, nullptr);
+}
+
+bool ShareService::revokeFolderShare(const QString &token)
+{
+    FolderShare *fs = m_folderById.value(token, nullptr);
+    if (!fs)
+        return false;
+    fs->revoked = true;
+    fs->relPaths.clear();
+    persist();
+    emit recordsChanged();
+    return true;
+}
+
 bool ShareService::dropRecordsForSource(const QString &sourceKey, bool revokeActive)
 {
     const QVector<ShareRecord *> list = recordsForSource(sourceKey);
@@ -564,6 +847,9 @@ void ShareService::clearAllData()
     }
     m_records.clear();
     m_byId.clear();
+    qDeleteAll(m_folders);
+    m_folders.clear();
+    m_folderById.clear();
     wipeDataDir();
     persist();
     emit recordsChanged();
@@ -573,6 +859,15 @@ void ShareService::purgeExpiredNow()
 {
     const qint64 now = nowMs();
     bool changed = false;
+    for (FolderShare *fs : m_folders)
+    {
+        if (!fs->revoked && now >= fs->expiresAt)
+        {
+            fs->revoked = true;
+            fs->relPaths.clear();
+            changed = true;
+        }
+    }
     for (ShareRecord *r : m_records)
     {
         if (!r->revoked && now >= r->expiresAt && !r->objectPath.isEmpty())
@@ -835,6 +1130,11 @@ void ShareService::handleRequest(QTcpSocket *sock, const QByteArray &method,
         }
     };
 
+    if (path.startsWith(QLatin1String("/f/")))
+    {
+        handleFolderRequest(sock, method, path.mid(3), headOnly);
+        return;
+    }
     if (!path.startsWith(QLatin1String("/s/")))
     {
         notFound();
@@ -912,6 +1212,124 @@ void ShareService::handleRequest(QTcpSocket *sock, const QByteArray &method,
 
     const QString remain = remainingText(r->expiresAt - now);
     sendHtml(sock, 200, QStringLiteral("OK"), viewerPageHtml(r->id, remain), headOnly);
+}
+
+void ShareService::handleFolderRequest(QTcpSocket *sock, const QByteArray &method,
+                                       const QString &rest, bool headOnly)
+{
+    Q_UNUSED(method)
+    auto sendPage = [&](int code, const QString &title, const QString &msg)
+    {
+        sendHtml(sock, code, QString::fromLatin1(reasonPhrase(code)), messagePageHtml(title, msg),
+                 headOnly);
+    };
+    const QString token = rest.section(QLatin1Char('/'), 0, 0);
+    const FolderShare *fs = folderShare(token);
+    if (!QRegularExpression(QStringLiteral("^[0-9a-f]{16,64}$")).match(token).hasMatch() || !fs)
+    {
+        sendPage(404, QStringLiteral("链接不存在"), QStringLiteral("请检查链接是否复制完整。"));
+        return;
+    }
+    const qint64 now = nowMs();
+    if (fs->revoked)
+    {
+        sendPage(410, QStringLiteral("链接已失效"), QStringLiteral("分享者已停止分享这个文件夹。"));
+        return;
+    }
+    if (now >= fs->expiresAt)
+    {
+        sendPage(
+            410, QStringLiteral("链接已过期"),
+            QStringLiteral("这个文件夹的查看期限已结束。如仍需查看，请联系分享者重新生成链接。"));
+        return;
+    }
+    const QString rootCanon = QDir(fs->rootPath).canonicalPath();
+    if (rootCanon.isEmpty())
+    {
+        sendPage(410, QStringLiteral("链接已失效"),
+                 QStringLiteral("分享的文件夹已不存在或被移动。"));
+        return;
+    }
+
+    const QString tail = rest.mid(token.size());
+    if (tail.isEmpty() || tail == QLatin1String("/"))
+    {
+        sendHtml(sock, 200, QStringLiteral("OK"),
+                 folderIndexPageHtml(fs, remainingText(fs->expiresAt - now)), headOnly);
+        return;
+    }
+
+    QString relEnc;
+    if (tail.startsWith(QLatin1String("/raw/")))
+        relEnc = tail.mid(5);
+    else if (tail.startsWith(QLatin1String("/view/")))
+        relEnc = tail.mid(6);
+    else
+    {
+        sendPage(404, QStringLiteral("链接不存在"), QStringLiteral("请检查链接是否复制完整。"));
+        return;
+    }
+    const bool wantsRaw = tail.startsWith(QLatin1String("/raw/"));
+
+    QString rel = QUrl::fromPercentEncoding(relEnc.toUtf8());
+    rel.replace(QLatin1Char('\\'), QLatin1Char('/'));
+    while (rel.startsWith(QLatin1Char('/')))
+        rel.remove(0, 1);
+    // 相对路径白名单精确匹配：既支持子目录，也彻底杜绝 '../' 任意文件读取
+    if (rel.isEmpty() || rel.contains(QLatin1String("..")) || !fs->relPaths.contains(rel))
+    {
+        sendPage(404, QStringLiteral("图片不存在"),
+                 QStringLiteral("这个文件夹里没有对应的图片，请检查相对路径。"));
+        return;
+    }
+    const QFileInfo fi(QDir::cleanPath(rootCanon + QLatin1Char('/') + rel));
+    const QString canon = fi.canonicalFilePath();
+    if (!fi.exists() || !fi.isFile() || !canon.startsWith(rootCanon + QLatin1Char('/')))
+    {
+        sendPage(410, QStringLiteral("图片已失效"), QStringLiteral("这张图片已被移动或删除。"));
+        return;
+    }
+    if (!wantsRaw)
+    {
+        sendHtml(
+            sock, 200, QStringLiteral("OK"),
+            folderViewerPageHtml(token, encodeRelPath(rel), remainingText(fs->expiresAt - now)),
+            headOnly);
+        return;
+    }
+    const qint64 maxBytes = qint64(loadSettings().maxSizeMb) * 1024 * 1024;
+    if (fi.size() > maxBytes)
+    {
+        sendPage(413, QStringLiteral("图片过大"),
+                 QStringLiteral("这张图片超过分享服务允许的大小上限。"));
+        return;
+    }
+    QFile f(fi.absoluteFilePath());
+    if (!f.open(QIODevice::ReadOnly))
+    {
+        sendPage(410, QStringLiteral("图片已失效"), QStringLiteral("无法读取这张图片。"));
+        return;
+    }
+    const QByteArray data = f.readAll();
+    f.close();
+    const QString mime = sniffMime(data);
+    if (mime.isEmpty())
+    {
+        sendPage(404, QStringLiteral("不是图片"), QStringLiteral("这个文件不是支持的图片格式。"));
+        return;
+    }
+    QByteArray resp;
+    resp += "HTTP/1.1 200 OK\r\n";
+    resp += "Content-Type: " + mime.toUtf8() + "\r\n";
+    resp += "Content-Length: " + QByteArray::number(data.size()) + "\r\n";
+    resp += "Cache-Control: no-store\r\n";
+    resp += "X-Content-Type-Options: nosniff\r\n";
+    resp += "Content-Security-Policy: default-src 'none'; sandbox\r\n";
+    resp += "Connection: close\r\n\r\n";
+    if (!headOnly)
+        resp += data;
+    sock->write(resp);
+    sock->disconnectFromHost();
 }
 
 } // namespace urlshare

@@ -522,6 +522,7 @@ UrlPanel::UrlPanel(QWidget *parent) : QWidget(parent)
                 updateServiceStatus();
                 rebuildRows();
                 updateDetail();
+                updateFolderCard();
             });
     if (theme::Notifier *n = theme::notifier())
     {
@@ -619,6 +620,64 @@ void UrlPanel::buildUi()
     m_inputHint->setVisible(false);
     root->addWidget(m_inputHint);
     root->addSpacing(14);
+
+    // ②-b 整个文件夹分享卡片：一个根链接，按相对路径访问文件夹内任意图片
+    m_folderCard = new QFrame(this);
+    m_folderCard->setObjectName(QStringLiteral("urlFolderCard"));
+    auto *fv = new QVBoxLayout(m_folderCard);
+    fv->setContentsMargins(12, 10, 12, 10);
+    fv->setSpacing(8);
+
+    auto *fhead = new QHBoxLayout();
+    fhead->setSpacing(4);
+    m_folderTitle = new QLabel(m_folderCard);
+    m_folderTitle->setObjectName(QStringLiteral("urlFolderTitle"));
+    m_folderTitle->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    fhead->addWidget(m_folderTitle, 1);
+    m_folderIndexBtn = new QPushButton(QStringLiteral("目录页"), m_folderCard);
+    m_folderIndexBtn->setObjectName(QStringLiteral("urlFolderIndexBtn"));
+    m_folderIndexBtn->setFocusPolicy(Qt::NoFocus);
+    m_folderIndexBtn->setCursor(Qt::PointingHandCursor);
+    fhead->addWidget(m_folderIndexBtn);
+    m_folderGenBtn = new QPushButton(QStringLiteral("生成链接"), m_folderCard);
+    m_folderGenBtn->setObjectName(QStringLiteral("urlFolderGenBtn"));
+    m_folderGenBtn->setFocusPolicy(Qt::NoFocus);
+    m_folderGenBtn->setCursor(Qt::PointingHandCursor);
+    fhead->addWidget(m_folderGenBtn);
+    m_folderRevokeBtn = new QPushButton(QStringLiteral("撤销"), m_folderCard);
+    m_folderRevokeBtn->setObjectName(QStringLiteral("urlFolderRevokeBtn"));
+    m_folderRevokeBtn->setFocusPolicy(Qt::NoFocus);
+    m_folderRevokeBtn->setCursor(Qt::PointingHandCursor);
+    fhead->addWidget(m_folderRevokeBtn);
+    fv->addLayout(fhead);
+
+    auto *fLinkBox = new QFrame(m_folderCard);
+    fLinkBox->setObjectName(QStringLiteral("urlFolderLinkBox"));
+    auto *fboxRow = new QHBoxLayout(fLinkBox);
+    fboxRow->setContentsMargins(4, 3, 4, 3);
+    fboxRow->setSpacing(4);
+    m_folderUrl = new QLineEdit(fLinkBox);
+    m_folderUrl->setObjectName(QStringLiteral("urlFolderEdit"));
+    m_folderUrl->setReadOnly(true);
+    m_folderUrl->setFrame(false);
+    m_folderUrl->setFixedHeight(28);
+    fboxRow->addWidget(m_folderUrl, 1);
+    m_folderCopyBtn = new QPushButton(fLinkBox);
+    m_folderCopyBtn->setObjectName(QStringLiteral("urlFolderCopy"));
+    m_folderCopyBtn->setFixedSize(34, 28);
+    m_folderCopyBtn->setIconSize(QSize(14, 14));
+    m_folderCopyBtn->setToolTip(QStringLiteral("复制当前图片的链接"));
+    m_folderCopyBtn->setCursor(Qt::PointingHandCursor);
+    m_folderCopyBtn->setFocusPolicy(Qt::NoFocus);
+    fboxRow->addWidget(m_folderCopyBtn);
+    fv->addWidget(fLinkBox);
+
+    m_folderHint = new QLabel(m_folderCard);
+    m_folderHint->setObjectName(QStringLiteral("urlDetailMeta"));
+    m_folderHint->setWordWrap(true);
+    fv->addWidget(m_folderHint);
+    root->addWidget(m_folderCard);
+    root->addSpacing(10);
 
     // ③ 列表标题
     auto *listHead = new QHBoxLayout();
@@ -740,6 +799,10 @@ void UrlPanel::buildUi()
     connect(m_detailCopy, &QPushButton::clicked, this, &UrlPanel::onDetailCopy);
     connect(m_detailRevoke, &QPushButton::clicked, this, &UrlPanel::onDetailRevoke);
     connect(m_detailRegen, &QPushButton::clicked, this, &UrlPanel::onDetailRegen);
+    connect(m_folderGenBtn, &QPushButton::clicked, this, &UrlPanel::onFolderGenerate);
+    connect(m_folderCopyBtn, &QPushButton::clicked, this, &UrlPanel::onFolderCopy);
+    connect(m_folderRevokeBtn, &QPushButton::clicked, this, &UrlPanel::onFolderRevoke);
+    connect(m_folderIndexBtn, &QPushButton::clicked, this, &UrlPanel::onFolderIndex);
     connect(m_detail, &QWidget::customContextMenuRequested, this,
             [this](const QPoint &pos)
             {
@@ -769,6 +832,7 @@ void UrlPanel::activate(bool focusInput)
     updateServiceStatus();
     rebuildRows();
     updateDetail();
+    updateFolderCard();
     if (focusInput)
     {
         m_input->setFocus(Qt::OtherFocusReason);
@@ -793,6 +857,7 @@ void UrlPanel::refreshFromSettings()
     updateServiceStatus();
     rebuildRows();
     updateDetail();
+    updateFolderCard();
 }
 
 // ---------------------------------------------------------------------------
@@ -1464,7 +1529,8 @@ void UrlPanel::updateDetail()
     m_detailRegen->setVisible(true);
     if (active)
     {
-        m_detailUrl->setText(rec->url);
+        m_detailUrl->setText(loadSettings().linkStyle == LinkRaw ? rec->url + QStringLiteral("/raw")
+                                                                 : rec->url);
         m_detailUrl->setCursorPosition(0);
         m_detailCopy->setIcon(
             icons::pixmap(copied ? QStringLiteral("check") : QStringLiteral("copy"), 14,
@@ -1509,6 +1575,172 @@ void UrlPanel::updateDetail()
         m_detailRegen->setToolTip(QStringLiteral("重新上传原图，生成一条全新的链接"));
     }
     m_detailRegen->setEnabled(!m_jobs.contains(key));
+}
+
+void UrlPanel::updateFolderCard()
+{
+    if (!m_folderCard)
+        return;
+    const Settings st = loadSettings();
+    m_folderCard->setVisible(st.shareMode == ShareFolder);
+    if (st.shareMode != ShareFolder)
+        return;
+
+    auto &svc = ShareService::instance();
+    const qint64 now = svc.nowMs();
+    const QString rootCanon = QDir(m_folderRoot).canonicalPath();
+    FolderShare *fs = nullptr;
+    for (FolderShare *cand : svc.folderShares())
+    {
+        if (ShareService::isActiveFolder(cand, now) && cand->rootPath == rootCanon)
+        {
+            fs = cand;
+            break;
+        }
+    }
+
+    const QString dirName = QFileInfo(m_folderRoot).fileName();
+    QString title = QStringLiteral("文件夹分享 · %1（%2 张）")
+                        .arg(dirName.isEmpty() ? m_folderRoot : dirName,
+                             QString::number(m_folderRelPaths.size()));
+    if (fs)
+        title += QStringLiteral(" · 剩 %1").arg(remainingText(fs->expiresAt - now));
+    m_folderTitle->setText(title);
+    m_folderTitle->setToolTip(m_folderRoot);
+
+    const bool copied = (m_copiedKey == QStringLiteral("__folder__") && now < m_copiedUntil);
+    m_folderCopyBtn->setVisible(fs != nullptr);
+    m_folderRevokeBtn->setVisible(fs != nullptr);
+    m_folderIndexBtn->setVisible(fs != nullptr);
+    m_folderCopyBtn->setIcon(
+        icons::pixmap(copied ? QStringLiteral("check") : QStringLiteral("copy"), 14,
+                      copied ? theme::success() : theme::accent()));
+    m_folderCopyBtn->setToolTip(copied ? QStringLiteral("已复制")
+                                       : QStringLiteral("复制当前图片的链接"));
+    m_folderGenBtn->setEnabled(!m_folderRelPaths.isEmpty() && !rootCanon.isEmpty());
+    m_folderGenBtn->setText(fs ? QStringLiteral("重新生成") : QStringLiteral("生成链接"));
+
+    if (!fs)
+    {
+        m_folderUrl->setText(QStringLiteral("尚未生成文件夹链接"));
+        m_folderUrl->setCursorPosition(0);
+        m_folderHint->setText(QStringLiteral(
+            "生成后把链接末尾的相对路径换成同文件夹其他图片路径即可访问，也可打开目录页查看全部路径。"));
+        return;
+    }
+
+    QString rel = QDir(m_folderRoot)
+                      .relativeFilePath(m_currentPath)
+                      .replace(QLatin1Char('\\'), QLatin1Char('/'));
+    while (rel.startsWith(QLatin1Char('/')))
+        rel.remove(0, 1);
+    if (rel.startsWith(QLatin1String("..")) || !fs->relPaths.contains(rel))
+        rel = fs->relPaths.value(0, QString());
+    if (rel.isEmpty())
+    {
+        m_folderUrl->setText(QStringLiteral("尚未生成文件夹链接"));
+        return;
+    }
+    const QString url = st.linkStyle == LinkRaw ? ShareService::folderRawUrlFor(fs, rel)
+                                                : ShareService::folderViewUrlFor(fs, rel);
+    m_folderUrl->setText(url);
+    m_folderUrl->setCursorPosition(0);
+    QString example = rel;
+    for (const QString &p : fs->relPaths)
+    {
+        if (p != rel)
+        {
+            example = p;
+            break;
+        }
+    }
+    QString hint =
+        QStringLiteral("把链接末尾的相对路径换成其他图片路径即可访问，例如 %1").arg(example);
+    if (!svc.serverRunning())
+        hint += QStringLiteral(" · 服务未开启，链接暂不可访问");
+    m_folderHint->setText(hint);
+}
+
+void UrlPanel::setFolderContext(const QString &rootPath, const QStringList &relPaths)
+{
+    m_folderRoot = rootPath;
+    m_folderRelPaths = relPaths;
+    updateFolderCard();
+}
+
+void UrlPanel::onFolderGenerate()
+{
+    auto &svc = ShareService::instance();
+    const QString rootCanon = QDir(m_folderRoot).canonicalPath();
+    const qint64 now = svc.nowMs();
+    for (FolderShare *fs : svc.folderShares())
+        if (ShareService::isActiveFolder(fs, now) && fs->rootPath == rootCanon)
+            svc.revokeFolderShare(fs->token);
+    QString err;
+    FolderShare *fs = svc.createFolderShare(m_folderRoot, m_folderRelPaths, &err);
+    if (!fs)
+    {
+        emit statusMessage(err);
+        return;
+    }
+    updateFolderCard();
+    emit statusMessage(
+        QStringLiteral("文件夹链接已生成 · 有效期至 %1").arg(fmtExpiry(fs->expiresAt)));
+}
+
+void UrlPanel::onFolderCopy()
+{
+    auto &svc = ShareService::instance();
+    const QString url = m_folderUrl->text();
+    if (url.isEmpty() || url.startsWith(QStringLiteral("尚未")))
+        return;
+    QString text = url;
+    if (loadSettings().markdownCopy)
+    {
+        const QString alt = QFileInfo(m_currentPath).completeBaseName();
+        text = QStringLiteral("![%1](%2)").arg(alt, url);
+    }
+    QApplication::clipboard()->setText(text);
+    m_copiedKey = QStringLiteral("__folder__");
+    m_copiedUntil = svc.nowMs() + 1500;
+    updateFolderCard();
+    const QString rootCanon = QDir(m_folderRoot).canonicalPath();
+    for (FolderShare *fs : svc.folderShares())
+        if (ShareService::isActiveFolder(fs, svc.nowMs()) && fs->rootPath == rootCanon)
+        {
+            emit statusMessage(
+                QStringLiteral("链接已复制 · 有效期至 %1").arg(fmtExpiry(fs->expiresAt)));
+            break;
+        }
+    QTimer::singleShot(1550, this, [this]() { updateFolderCard(); });
+}
+
+void UrlPanel::onFolderRevoke()
+{
+    auto &svc = ShareService::instance();
+    const QString rootCanon = QDir(m_folderRoot).canonicalPath();
+    const qint64 now = svc.nowMs();
+    for (FolderShare *fs : svc.folderShares())
+        if (ShareService::isActiveFolder(fs, now) && fs->rootPath == rootCanon &&
+            svc.revokeFolderShare(fs->token))
+        {
+            updateFolderCard();
+            emit statusMessage(QStringLiteral("文件夹链接已撤销"));
+            return;
+        }
+}
+
+void UrlPanel::onFolderIndex()
+{
+    auto &svc = ShareService::instance();
+    const QString rootCanon = QDir(m_folderRoot).canonicalPath();
+    const qint64 now = svc.nowMs();
+    for (FolderShare *fs : svc.folderShares())
+        if (ShareService::isActiveFolder(fs, now) && fs->rootPath == rootCanon)
+        {
+            QDesktopServices::openUrl(QUrl(svc.folderIndexUrlFor(fs->token)));
+            return;
+        }
 }
 
 void UrlPanel::updateServiceStatus()
@@ -2341,7 +2573,7 @@ void UrlPanel::copyLink(const QString &key)
     if (!rec || !ShareService::isActive(rec, now))
         return;
     const Settings st = loadSettings();
-    QString text = rec->url;
+    QString text = st.linkStyle == LinkRaw ? rec->url + QStringLiteral("/raw") : rec->url;
     if (st.markdownCopy)
     {
         QString alt = rec->name;
@@ -2349,7 +2581,7 @@ void UrlPanel::copyLink(const QString &key)
         if (dot > 0)
             alt = alt.left(dot);
         alt.replace(QLatin1Char(']'), QLatin1Char(')'));
-        text = QStringLiteral("![%1](%2)").arg(alt, rec->url);
+        text = QStringLiteral("![%1](%2)").arg(alt, text);
     }
     QApplication::clipboard()->setText(text);
     m_copiedKey = key;
@@ -2453,6 +2685,7 @@ void UrlPanel::onRecordsChanged()
     updateServiceStatus();
     rebuildRows();
     updateDetail();
+    updateFolderCard();
 }
 
 // ---------------------------------------------------------------------------
@@ -2509,4 +2742,5 @@ void UrlPanel::setCurrentImage(const QString &path, const QString &displayName, 
     }
     rebuildRows();
     updateDetail();
+    updateFolderCard();
 }
