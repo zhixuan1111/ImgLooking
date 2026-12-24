@@ -633,6 +633,7 @@ void UrlPanel::buildUi()
     m_folderTitle = new QLabel(m_folderCard);
     m_folderTitle->setObjectName(QStringLiteral("urlFolderTitle"));
     m_folderTitle->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    m_folderTitle->setWordWrap(true);
     fhead->addWidget(m_folderTitle, 1);
     m_folderIndexBtn = new QPushButton(QStringLiteral("目录页"), m_folderCard);
     m_folderIndexBtn->setObjectName(QStringLiteral("urlFolderIndexBtn"));
@@ -650,6 +651,11 @@ void UrlPanel::buildUi()
     m_folderRevokeBtn->setCursor(Qt::PointingHandCursor);
     fhead->addWidget(m_folderRevokeBtn);
     fv->addLayout(fhead);
+
+    m_folderMeta = new QLabel(m_folderCard);
+    m_folderMeta->setObjectName(QStringLiteral("urlFolderMeta"));
+    m_folderMeta->setWordWrap(true);
+    fv->addWidget(m_folderMeta);
 
     auto *fLinkBox = new QFrame(m_folderCard);
     fLinkBox->setObjectName(QStringLiteral("urlFolderLinkBox"));
@@ -1590,23 +1596,34 @@ void UrlPanel::updateFolderCard()
     const qint64 now = svc.nowMs();
     const QString rootCanon = QDir(m_folderRoot).canonicalPath();
     FolderShare *fs = nullptr;
-    for (FolderShare *cand : svc.folderShares())
+    if (st.linkStyle == LinkRaw)
     {
-        if (ShareService::isActiveFolder(cand, now) && cand->rootPath == rootCanon)
+        // 无令牌直链只对应「最近一次生成的文件夹」，避免面板显示指向别处的链接
+        FolderShare *direct = svc.directFolderShare();
+        if (direct && direct->rootPath == rootCanon)
+            fs = direct;
+    }
+    else
+    {
+        for (FolderShare *cand : svc.folderShares())
         {
-            fs = cand;
-            break;
+            if (ShareService::isActiveFolder(cand, now) && cand->rootPath == rootCanon)
+            {
+                fs = cand;
+                break;
+            }
         }
     }
 
     const QString dirName = QFileInfo(m_folderRoot).fileName();
-    QString title = QStringLiteral("文件夹分享 · %1（%2 张）")
-                        .arg(dirName.isEmpty() ? m_folderRoot : dirName,
-                             QString::number(m_folderRelPaths.size()));
-    if (fs)
-        title += QStringLiteral(" · 剩 %1").arg(remainingText(fs->expiresAt - now));
-    m_folderTitle->setText(title);
+    const bool isRaw = st.linkStyle == LinkRaw;
+    m_folderTitle->setText(
+        QStringLiteral("文件夹分享 · %1").arg(dirName.isEmpty() ? m_folderRoot : dirName));
     m_folderTitle->setToolTip(m_folderRoot);
+    m_folderMeta->setText(
+        fs ? QStringLiteral("%1 张 · 剩 %2")
+                 .arg(QString::number(m_folderRelPaths.size()), remainingText(fs->expiresAt - now))
+           : QStringLiteral("%1 张").arg(QString::number(m_folderRelPaths.size())));
 
     const bool copied = (m_copiedKey == QStringLiteral("__folder__") && now < m_copiedUntil);
     m_folderCopyBtn->setVisible(fs != nullptr);
@@ -1620,12 +1637,24 @@ void UrlPanel::updateFolderCard()
     m_folderGenBtn->setEnabled(!m_folderRelPaths.isEmpty() && !rootCanon.isEmpty());
     m_folderGenBtn->setText(fs ? QStringLiteral("重新生成") : QStringLiteral("生成链接"));
 
+    m_folderHint->setText(isRaw ? QStringLiteral("直链模式 · 无令牌")
+                                : QStringLiteral("查看模式 · 带令牌"));
+    QString tip =
+        isRaw
+            ? QStringLiteral("直链模式：链接形如 http://192.168.x.x:49300/a.jpg，不含访问令牌；"
+                             "把末尾相对路径换成同文件夹其他图片即可直接下载原图，目录页为 %1。"
+                             "仅指向最近一次生成的文件夹分享，撤销或到期后立即失效。")
+                  .arg(svc.folderDirectIndexUrl())
+            : QStringLiteral("查看模式：链接带访问令牌，打开为带有效期提示的 HTML 查看页；"
+                             "把末尾相对路径换成同文件夹其他图片即可访问，目录页可查看全部路径。");
+    if (!svc.serverRunning())
+        tip += QStringLiteral("\n服务未开启，链接暂不可访问");
+    m_folderHint->setToolTip(tip);
+
     if (!fs)
     {
         m_folderUrl->setText(QStringLiteral("尚未生成文件夹链接"));
         m_folderUrl->setCursorPosition(0);
-        m_folderHint->setText(QStringLiteral(
-            "生成后把链接末尾的相对路径换成同文件夹其他图片路径即可访问，也可打开目录页查看全部路径。"));
         return;
     }
 
@@ -1641,7 +1670,7 @@ void UrlPanel::updateFolderCard()
         m_folderUrl->setText(QStringLiteral("尚未生成文件夹链接"));
         return;
     }
-    const QString url = st.linkStyle == LinkRaw ? ShareService::folderRawUrlFor(fs, rel)
+    const QString url = st.linkStyle == LinkRaw ? ShareService::folderDirectUrlFor(fs, rel)
                                                 : ShareService::folderViewUrlFor(fs, rel);
     m_folderUrl->setText(url);
     m_folderUrl->setCursorPosition(0);
@@ -1654,11 +1683,10 @@ void UrlPanel::updateFolderCard()
             break;
         }
     }
-    QString hint =
-        QStringLiteral("把链接末尾的相对路径换成其他图片路径即可访问，例如 %1").arg(example);
-    if (!svc.serverRunning())
-        hint += QStringLiteral(" · 服务未开启，链接暂不可访问");
-    m_folderHint->setText(hint);
+    tip += QStringLiteral("\n例如另一张图片：%1")
+               .arg(isRaw ? ShareService::folderDirectUrlFor(fs, example)
+                          : ShareService::folderViewUrlFor(fs, example));
+    m_folderHint->setToolTip(tip);
 }
 
 void UrlPanel::setFolderContext(const QString &rootPath, const QStringList &relPaths)
@@ -1720,6 +1748,16 @@ void UrlPanel::onFolderRevoke()
     auto &svc = ShareService::instance();
     const QString rootCanon = QDir(m_folderRoot).canonicalPath();
     const qint64 now = svc.nowMs();
+    if (loadSettings().linkStyle == LinkRaw)
+    {
+        FolderShare *direct = svc.directFolderShare();
+        if (direct && direct->rootPath == rootCanon && svc.revokeFolderShare(direct->token))
+        {
+            updateFolderCard();
+            emit statusMessage(QStringLiteral("文件夹链接已撤销"));
+        }
+        return;
+    }
     for (FolderShare *fs : svc.folderShares())
         if (ShareService::isActiveFolder(fs, now) && fs->rootPath == rootCanon &&
             svc.revokeFolderShare(fs->token))
@@ -1730,17 +1768,24 @@ void UrlPanel::onFolderRevoke()
         }
 }
 
-void UrlPanel::onFolderIndex()
+QString UrlPanel::folderIndexUrl() const
 {
     auto &svc = ShareService::instance();
+    if (loadSettings().linkStyle == LinkRaw)
+        return svc.folderDirectIndexUrl();
     const QString rootCanon = QDir(m_folderRoot).canonicalPath();
     const qint64 now = svc.nowMs();
     for (FolderShare *fs : svc.folderShares())
         if (ShareService::isActiveFolder(fs, now) && fs->rootPath == rootCanon)
-        {
-            QDesktopServices::openUrl(QUrl(svc.folderIndexUrlFor(fs->token)));
-            return;
-        }
+            return svc.folderIndexUrlFor(fs->token);
+    return QString();
+}
+
+void UrlPanel::onFolderIndex()
+{
+    const QString url = folderIndexUrl();
+    if (!url.isEmpty())
+        QDesktopServices::openUrl(QUrl(url));
 }
 
 void UrlPanel::updateServiceStatus()

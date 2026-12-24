@@ -93,14 +93,18 @@ public:
     FolderShare *createFolderShare(const QString &rootPath, const QStringList &relPaths,
                                    QString *error, qint64 expiresAtOverrideMs = 0);
     FolderShare *folderShare(const QString &token) const;
+    // 当前无令牌直链指向的文件夹分享（未撤销未过期时非空）
+    FolderShare *directFolderShare() const;
     QVector<FolderShare *> folderShares() const
     {
         return m_folders;
     } // 新 → 旧
     bool revokeFolderShare(const QString &token);
     QString folderIndexUrlFor(const QString &token) const;
+    QString folderDirectIndexUrl() const;
     static QString folderRawUrlFor(const FolderShare *fs, const QString &relPath);
     static QString folderViewUrlFor(const FolderShare *fs, const QString &relPath);
+    static QString folderDirectUrlFor(const FolderShare *fs, const QString &relPath);
     static bool isActiveFolder(const FolderShare *fs, qint64 now);
     // 撤销（可选）并删除某张图的全部记录元数据（不改本地原图）
     bool dropRecordsForSource(const QString &sourceKey, bool revokeActive);
@@ -153,6 +157,8 @@ private:
                        const QHash<QByteArray, QByteArray> &headers);
     void handleFolderRequest(QTcpSocket *sock, const QByteArray &method, const QString &rest,
                              bool headOnly);
+    void handleDirectRequest(QTcpSocket *sock, const QByteArray &method, const QString &path,
+                             bool headOnly);
     void sendHtml(QTcpSocket *sock, int code, const QString &reason, const QString &html,
                   bool headOnly);
 
@@ -162,6 +168,7 @@ private:
     QHash<QString, ShareRecord *> m_byId;
     QVector<FolderShare *> m_folders; // 新 → 旧
     QHash<QString, FolderShare *> m_folderById;
+    QString m_directToken; // 当前无令牌直链指向的文件夹分享（撤销即清空，不回退旧分享）
     QTcpServer *m_server = nullptr;
     QHash<QTcpSocket *, Conn *> m_conns;
     QTimer *m_timer = nullptr;

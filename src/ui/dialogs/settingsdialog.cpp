@@ -217,8 +217,9 @@ SettingsDialog::SettingsDialog(QWidget *parent) : FramelessDialog(parent)
     body->addWidget(pageWrap, 1);
 
     buildNav();
-    // 顺序即导航顺序（按基础重要性）：外观与窗口 → 文件关联 → 大模型 → 图片 URL。
+    // 顺序即导航顺序（按基础重要性）：行为 → 外观与窗口 → 文件关联 → 大模型 → 图片 URL。
     // 图片 URL 属于进阶能力，放最后，不抢基础设置的位置。
+    buildBehaviorPage();
     buildAppearancePage();
     buildAssocPage();
     buildModelPage();
@@ -258,7 +259,7 @@ SettingsDialog::SettingsDialog(QWidget *parent) : FramelessDialog(parent)
     connect(m_pages, &QStackedWidget::currentChanged, this,
             [this](int index)
             {
-                const bool modelPage = index == 2;
+                const bool modelPage = m_pages->widget(index) == m_modelPage;
                 m_saveBtn->setVisible(modelPage);
                 m_saveHint->setVisible(modelPage);
             });
@@ -314,6 +315,13 @@ void SettingsDialog::addPage(const QString &icon, const QString &text, QWidget *
     navLayout->insertWidget(navLayout->count() - 1, btn); // 末尾是伸缩项
     m_navBtns.append(btn);
 
+    // 滚动内容页统一在末尾补弹簧：内容少时（如「行为」）由底部吃掉剩余空间，
+    // 不把空白均匀摊到页头和各个分组之间；内容多时弹簧高度为 0，不影响滚动
+    if (auto *scroll = qobject_cast<QScrollArea *>(page))
+        if (auto *content = scroll->widget())
+            if (auto *lay = qobject_cast<QVBoxLayout *>(content->layout()))
+                lay->addStretch(1);
+
     m_pages->addWidget(page);
 }
 
@@ -340,7 +348,8 @@ void SettingsDialog::setAppearanceState(bool toolbar, bool filmstrip, bool pin, 
     m_chkToolbar->setChecked(toolbar);
     m_chkFilmstrip->setChecked(filmstrip);
     m_chkPin->setChecked(pin);
-    m_chkCloseToTray->setChecked(closeToTray);
+    m_radioTray->setChecked(closeToTray);
+    m_radioQuit->setChecked(!closeToTray);
     m_chkRecursive->setChecked(recursive);
     m_folderMaxImages->setValue(folderMaxImages);
 }
@@ -352,6 +361,60 @@ void SettingsDialog::showPage(int index)
         m_navBtns.at(index)->setChecked(true);
         m_pages->setCurrentIndex(index);
     }
+}
+
+// ---- 行为 -------------------------------------------------------------------
+
+void SettingsDialog::buildBehaviorPage()
+{
+    QVBoxLayout *v = nullptr;
+    auto *scroll = pageShell(&v);
+
+    v->addWidget(pageHeader(QStringLiteral("行为"),
+                            QStringLiteral("开机启动与关闭窗口的方式，改动立即生效。")));
+
+    const QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
+
+    v->addWidget(sectionLabel(QStringLiteral("启动")));
+    QVBoxLayout *startLayout = nullptr;
+    auto *startCard = card(&startLayout);
+    m_chkAutoStart = new QCheckBox(QStringLiteral("开机自启动"), startCard);
+    m_chkAutoStart->setObjectName(QStringLiteral("settingsAutoStart"));
+    m_chkAutoStart->setChecked(st.value(QStringLiteral("behavior/autoStart"), false).toBool());
+    m_chkAutoStart->setToolTip(
+        QStringLiteral("把 ImgLooking 加入当前用户的开机启动项；关闭后自动从启动项移除"));
+    startLayout->addWidget(m_chkAutoStart);
+    startLayout->addWidget(
+        hintLabel(QStringLiteral("开启后登录 Windows 时自动启动并常驻托盘；默认不启动。")));
+    v->addWidget(startCard);
+
+    v->addWidget(sectionLabel(QStringLiteral("关闭按钮")));
+    QVBoxLayout *closeLayout = nullptr;
+    auto *closeCard = card(&closeLayout);
+    auto *host = new QWidget(closeCard);
+    auto *row = new QHBoxLayout(host);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(20);
+    m_radioTray = new QRadioButton(QStringLiteral("收进托盘（默认）"), host);
+    m_radioTray->setObjectName(QStringLiteral("settingsCloseToTray"));
+    m_radioQuit = new QRadioButton(QStringLiteral("直接退出程序"), host);
+    m_radioQuit->setObjectName(QStringLiteral("settingsCloseToQuit"));
+    row->addWidget(m_radioTray);
+    row->addWidget(m_radioQuit);
+    row->addStretch(1);
+    closeLayout->addWidget(host);
+    closeLayout->addWidget(hintLabel(QStringLiteral(
+        "点击窗口右上角的 × 时生效；收进托盘后右键系统托盘图标可「显示主窗口」或「彻底退出」。")));
+    v->addWidget(closeCard);
+
+    const bool tray = st.value(QStringLiteral("ui/closeToTray"), true).toBool();
+    m_radioTray->setChecked(tray);
+    m_radioQuit->setChecked(!tray);
+
+    connect(m_chkAutoStart, &QCheckBox::toggled, this, &SettingsDialog::autoStartRequested);
+    connect(m_radioTray, &QRadioButton::toggled, this, &SettingsDialog::closeToTrayRequested);
+
+    addPage(QStringLiteral("settings"), QStringLiteral("行为"), scroll);
 }
 
 // ---- 图片 URL ---------------------------------------------------------------
@@ -443,14 +506,14 @@ void SettingsDialog::buildUrlSharePage()
     auto *styleRow = new QHBoxLayout(styleHost);
     styleRow->setContentsMargins(0, 0, 0, 0);
     styleRow->setSpacing(14);
-    m_urlLinkViewer = new QRadioButton(QStringLiteral("查看页（HTML）"), styleHost);
+    m_urlLinkViewer = new QRadioButton(QStringLiteral("查看模式（HTML 查看页）"), styleHost);
     m_urlLinkViewer->setObjectName(QStringLiteral("settingsUrlLinkViewer"));
-    m_urlLinkRaw = new QRadioButton(QStringLiteral("图片直链（原始图片）"), styleHost);
+    m_urlLinkRaw = new QRadioButton(QStringLiteral("直链模式（原图直链）"), styleHost);
     m_urlLinkRaw->setObjectName(QStringLiteral("settingsUrlLinkRaw"));
     styleRow->addWidget(m_urlLinkViewer);
     styleRow->addWidget(m_urlLinkRaw);
     styleRow->addStretch(1);
-    ruleForm->addRow(QStringLiteral("链接形式"), styleHost);
+    ruleForm->addRow(QStringLiteral("访问模式"), styleHost);
     if (st.linkStyle == urlshare::LinkRaw)
         m_urlLinkRaw->setChecked(true);
     else
@@ -489,9 +552,10 @@ void SettingsDialog::buildUrlSharePage()
         m_urlRegenRevoke->setChecked(true);
 
     ruleLayout->addWidget(hintLabel(QStringLiteral(
-        "整个文件夹：生成一个文件夹链接，把链接末尾的相对路径换成同文件夹其他图片路径即可访问；"
-        "直链返回原始图片字节，可直接下载。是否包含子文件夹由「外观与窗口 → 包含子文件夹」决定。"
-        "保留旧链接时，同一张图最多同时保留 3 条有效链接，超出会自动撤销最早的一条。")));
+        "查看模式：链接像 http://192.168.x.x:49300/f/令牌/view/a.jpg 那样带访问令牌，打开为带有效期提示的查看页；"
+        "直链模式：链接像 http://192.168.x.x:49300/a.jpg 这样直接是相对路径，不含令牌，打开即原图，"
+        "改末尾路径即可访问同文件夹其他图片，目录页为 http://192.168.x.x:49300/。"
+        "直链仅在分享有效期间开放，撤销或到期即失效；是否包含子文件夹由「外观与窗口 → 包含子文件夹」决定。")));
     v->addWidget(ruleCard);
 
     // —— 隐私与复制 ——
@@ -849,6 +913,7 @@ void SettingsDialog::buildModelPage()
                 });
         });
 
+    m_modelPage = scroll;
     addPage(QStringLiteral("ai"), QStringLiteral("大模型"), scroll);
 }
 
@@ -995,7 +1060,6 @@ void SettingsDialog::buildAppearancePage()
     m_chkToolbar = new QCheckBox(QStringLiteral("显示工具栏"), winCard);
     m_chkFilmstrip = new QCheckBox(QStringLiteral("显示缩略图条"), winCard);
     m_chkPin = new QCheckBox(QStringLiteral("窗口置顶"), winCard);
-    m_chkCloseToTray = new QCheckBox(QStringLiteral("关闭按钮收进托盘"), winCard);
     m_chkRecursive = new QCheckBox(QStringLiteral("打开文件夹时包含子文件夹"), winCard);
     m_chkRecursive->setObjectName(QStringLiteral("settingsRecursiveFolder"));
     m_chkRecursive->setToolTip(
@@ -1021,9 +1085,8 @@ void SettingsDialog::buildAppearancePage()
     winGrid->addWidget(m_chkToolbar, 0, 0);
     winGrid->addWidget(m_chkFilmstrip, 0, 1);
     winGrid->addWidget(m_chkPin, 1, 0);
-    winGrid->addWidget(m_chkCloseToTray, 1, 1);
-    winGrid->addWidget(m_chkRecursive, 2, 0);
-    winGrid->addLayout(maxRow, 2, 1);
+    winGrid->addWidget(m_chkRecursive, 1, 1);
+    winGrid->addLayout(maxRow, 2, 0, 1, 2);
     winGrid->setColumnStretch(0, 1);
     winGrid->setColumnStretch(1, 1);
     winLayout->addLayout(winGrid);
@@ -1033,7 +1096,6 @@ void SettingsDialog::buildAppearancePage()
     connect(m_chkToolbar, &QCheckBox::toggled, this, &SettingsDialog::toolbarRequested);
     connect(m_chkFilmstrip, &QCheckBox::toggled, this, &SettingsDialog::filmstripRequested);
     connect(m_chkPin, &QCheckBox::toggled, this, &SettingsDialog::pinRequested);
-    connect(m_chkCloseToTray, &QCheckBox::toggled, this, &SettingsDialog::closeToTrayRequested);
     connect(m_chkRecursive, &QCheckBox::toggled, this, &SettingsDialog::recursiveFolderRequested);
     connect(m_folderMaxImages, QOverload<int>::of(&QSpinBox::valueChanged), this,
             &SettingsDialog::folderMaxImagesRequested);

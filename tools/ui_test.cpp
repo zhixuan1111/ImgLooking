@@ -13,6 +13,7 @@
 #include <QToolButton>
 #include <QLabel>
 #include <QLayout>
+#include <QLayoutItem>
 #include <QDockWidget>
 #include <QToolBar>
 #include <QAction>
@@ -1152,8 +1153,9 @@ int main(int argc, char **argv)
 
         bool restored = false;
         bool hasShowItem = false;
+        bool hasSettingsItem = false;
         bool hasQuitItem = false;
-        bool closeToTrayChecked = false;
+        bool noCloseToTrayItem = true;
         bool quitWorks = false;
         // 托盘菜单不再挂 setContextMenu（Windows 原生 TrackPopupMenu 无法被
         // 程序主动收掉，见 setupTray），改为右键时手动 popup——测试直接按
@@ -1184,15 +1186,15 @@ int main(int argc, char **argv)
                     hasShowItem = true;
                     a->trigger();
                 }
+                else if (a->text() == QStringLiteral("设置"))
+                    hasSettingsItem = true;
                 else if (a->text() == QStringLiteral("彻底退出"))
                 {
                     hasQuitItem = true;
                     quitAct = a;
                 }
                 else if (a->text() == QStringLiteral("关闭按钮收进托盘"))
-                {
-                    closeToTrayChecked = a->isChecked();
-                }
+                    noCloseToTrayItem = false;
             }
             for (int i = 0; i < 5; ++i)
                 app.processEvents();
@@ -1209,12 +1211,12 @@ int main(int argc, char **argv)
                 quitWorks = !w.isVisible() && !tray->isVisible();
             }
         }
-        const bool ok5 = trayVisible && hidden && restored && hasShowItem && hasQuitItem &&
-                         closeToTrayChecked && quitWorks;
+        const bool ok5 = trayVisible && hidden && restored && hasShowItem && hasSettingsItem &&
+                         hasQuitItem && noCloseToTrayItem && quitWorks;
         out << (ok5 ? "tray hide/restore/quit ok" : "TRAY FAILED") << " tray=" << trayVisible
             << " hidden=" << hidden << " restored=" << restored << " menuitems=" << hasShowItem
-            << "/" << hasQuitItem << " checked=" << closeToTrayChecked << " quit=" << quitWorks
-            << "\n";
+            << "/" << hasSettingsItem << "/" << hasQuitItem << " clean=" << noCloseToTrayItem
+            << " quit=" << quitWorks << "\n";
         out.flush();
         trayRan = true;
     }
@@ -1624,6 +1626,15 @@ int main(int argc, char **argv)
         bool ok = false;
         int dbgNav = -1, dbgPages = -1, dbgTb = 0, dbgExt = 0, dbgGrp = 0, dbgAiTab = -1;
         bool navOrder = false, navCompact = false, cardSizeUi = false, cardSizeSaved = false;
+        bool behaviorUi = false, behaviorSaved = false, behaviorCompact = false;
+        QVariant autoStartBackup, closeToTrayBackup;
+        {
+            QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
+            autoStartBackup = st.value(QStringLiteral("behavior/autoStart"));
+            closeToTrayBackup = st.value(QStringLiteral("ui/closeToTray"));
+            st.remove(QStringLiteral("behavior/autoStart"));
+            st.remove(QStringLiteral("ui/closeToTray"));
+        }
         bool defaultValuePage = false, urlPageUi = false, urlPageSaved = false;
         bool settingsDirect = false, viewMenuOk = false;
         bool wheelSafe = false, wheelScrollable = false;
@@ -1647,21 +1658,87 @@ int main(int argc, char **argv)
             auto *pages = dlg.findChild<QStackedWidget *>(QStringLiteral("settingsPages"));
             QList<QToolButton *> nav =
                 dlg.findChildren<QToolButton *>(QStringLiteral("settingsNavBtn"));
-            // 导航顺序按基础重要性：外观与窗口 → 文件关联 → 大模型 → 图片 URL（放最后）
-            navOrder = nav.size() == 4 && nav.at(0)->text() == QStringLiteral("外观与窗口") &&
-                       nav.at(1)->text() == QStringLiteral("文件关联") &&
-                       nav.at(2)->text() == QStringLiteral("大模型") &&
-                       nav.at(3)->text() == QStringLiteral("图片 URL");
-            // 打开设置默认停在「外观与窗口」（首位）
+            // 导航顺序按基础重要性：行为 → 外观与窗口 → 文件关联 → 大模型 → 图片 URL（放最后）
+            navOrder = nav.size() == 5 && nav.at(0)->text() == QStringLiteral("行为") &&
+                       nav.at(1)->text() == QStringLiteral("外观与窗口") &&
+                       nav.at(2)->text() == QStringLiteral("文件关联") &&
+                       nav.at(3)->text() == QStringLiteral("大模型") &&
+                       nav.at(4)->text() == QStringLiteral("图片 URL");
+            // 打开设置默认停在「行为」（首位）
             defaultValuePage =
-                pages && pages->currentIndex() == 0 && nav.size() == 4 && nav.at(0)->isChecked();
+                pages && pages->currentIndex() == 0 && nav.size() == 5 && nav.at(0)->isChecked();
             // 条目是紧凑横排：小图标在左、文字在右、行高接近工具栏密度，
             // 导航栏自身也不再占掉一大块宽度
             auto *navFrame = dlg.findChild<QFrame *>(QStringLiteral("settingsNav"));
-            navCompact = nav.size() == 4 && navFrame != nullptr && navFrame->width() <= 160 &&
+            navCompact = nav.size() == 5 && navFrame != nullptr && navFrame->width() <= 160 &&
                          nav.at(0)->toolButtonStyle() == Qt::ToolButtonTextBesideIcon &&
                          nav.at(0)->iconSize().width() <= 18 && nav.at(0)->minimumHeight() <= 36 &&
                          !nav.at(0)->icon().isNull();
+
+            // 行为页（置顶）：开机自启动默认关闭，点叉默认收进托盘；切换发出同步信号
+            {
+                auto *autoStart = dlg.findChild<QCheckBox *>(QStringLiteral("settingsAutoStart"));
+                auto *trayRadio =
+                    dlg.findChild<QRadioButton *>(QStringLiteral("settingsCloseToTray"));
+                auto *quitRadio =
+                    dlg.findChild<QRadioButton *>(QStringLiteral("settingsCloseToQuit"));
+                behaviorUi = autoStart && trayRadio && quitRadio && !autoStart->isChecked() &&
+                             trayRadio->isChecked() && !quitRadio->isChecked();
+                if (behaviorUi)
+                {
+                    int toggled = 0;
+                    auto conn = QObject::connect(trayRadio, &QRadioButton::toggled, &dlg,
+                                                 [&toggled](bool) { ++toggled; });
+                    quitRadio->click();
+                    for (int i = 0; i < 4; ++i)
+                        app.processEvents();
+                    behaviorSaved =
+                        toggled >= 1 && quitRadio->isChecked() && !trayRadio->isChecked();
+                    QObject::disconnect(conn);
+                    trayRadio->click();
+                    for (int i = 0; i < 4; ++i)
+                        app.processEvents();
+                    dlg.grab().save(
+                        QDir(outDir).filePath(QStringLiteral("ui_settings_behavior.png")));
+                }
+                for (int i = 0; i < 6; ++i)
+                    app.processEvents();
+                // 底部弹簧吃掉剩余空间：标题与分组卡片紧凑排布，不把空白均摊到各组之间
+                auto *behaviorScroll =
+                    qobject_cast<QScrollArea *>(pages ? pages->widget(0) : nullptr);
+                auto *behaviorContent = behaviorScroll ? behaviorScroll->widget() : nullptr;
+                auto *behaviorLayout = behaviorContent ? behaviorContent->layout() : nullptr;
+                if (behaviorLayout && behaviorLayout->count() > 0)
+                {
+                    QLayoutItem *last = behaviorLayout->itemAt(behaviorLayout->count() - 1);
+                    const bool bottomSpring =
+                        last && last->spacerItem() &&
+                        (last->spacerItem()->expandingDirections() & Qt::Vertical);
+                    QList<QFrame *> cards;
+                    QList<QLabel *> sections;
+                    for (int i = 0; i < behaviorLayout->count(); ++i)
+                    {
+                        QWidget *w = behaviorLayout->itemAt(i)->widget();
+                        if (auto *f = qobject_cast<QFrame *>(w))
+                            if (f->objectName() == QStringLiteral("settingsCard"))
+                                cards << f;
+                        if (auto *l = qobject_cast<QLabel *>(w))
+                            if (l->objectName() == QStringLiteral("settingsSection"))
+                                sections << l;
+                    }
+                    const bool headerActor = behaviorLayout->count() > 0 &&
+                                             behaviorLayout->itemAt(0)->geometry().bottom() > 0;
+                    behaviorCompact =
+                        bottomSpring && headerActor && cards.size() == 2 && sections.size() == 2 &&
+                        sections.at(0)->geometry().top() -
+                                behaviorLayout->itemAt(0)->geometry().bottom() <=
+                            28 &&
+                        cards.at(0)->geometry().top() - sections.at(0)->geometry().bottom() <= 20 &&
+                        sections.at(1)->geometry().top() - cards.at(0)->geometry().bottom() <= 28 &&
+                        cards.at(1)->geometry().top() - sections.at(1)->geometry().bottom() <= 20 &&
+                        behaviorContent->height() - cards.at(1)->geometry().bottom() >= 60;
+                }
+            }
 
             // AI 浮层宽 / 高可调：滑杆改了立即落盘，卡片据此重排
             QSlider *wSlider = dlg.findChild<QSlider *>(QStringLiteral("settingsCardWidth"));
@@ -1683,6 +1760,7 @@ int main(int argc, char **argv)
             // 滚轮防误触：下拉框 / 滑杆上的滚轮要滚页面，不能改值
             auto *themeCombo = dlg.findChild<QComboBox *>(QStringLiteral("settingsThemeCombo"));
             // 缩小窗口，让外观页真的出现滚动条（否则"滚轮滚页面"无从验证）
+            dlg.showPage(SettingsDialog::PageAppearance);
             dlg.resize(820, 470);
             for (int i = 0; i < 6; ++i)
                 app.processEvents();
@@ -1735,7 +1813,7 @@ int main(int argc, char **argv)
                     ++tbBoxes;
             }
             // 文件关联页：分组三态头 + 扩展名复选框（文本必须 ".xxx"）
-            dlg.showPage(1);
+            dlg.showPage(SettingsDialog::PageAssoc);
             for (int i = 0; i < 10; ++i)
                 app.processEvents();
             int extCount = 0;
@@ -1755,18 +1833,19 @@ int main(int argc, char **argv)
                 }
             }
             dlg.grab().save(QDir(outDir).filePath(QStringLiteral("assoc_page.png")));
-            dlg.showPage(0); // 外观与窗口页（含浮层尺寸与工具栏自定义）截图
+            dlg.showPage(
+                SettingsDialog::PageAppearance); // 外观与窗口页（含浮层尺寸与工具栏自定义）截图
             for (int i = 0; i < 10; ++i)
                 app.processEvents();
             dlg.grab().save(QDir(outDir).filePath(QStringLiteral("ui_settings.png")));
-            dlg.showPage(2); // 大模型页（字体 / 分组与其他页一致）
+            dlg.showPage(SettingsDialog::PageModel); // 大模型页（字体 / 分组与其他页一致）
             for (int i = 0; i < 10; ++i)
                 app.processEvents();
             dlg.grab().save(QDir(outDir).filePath(QStringLiteral("ui_settings_model.png")));
 
             // 图片 URL 设置页（导航末位）：控件齐全、改动立即落盘
             {
-                dlg.showPage(3);
+                dlg.showPage(SettingsDialog::PageUrlShare);
                 for (int i = 0; i < 10; ++i)
                     app.processEvents();
                 auto *expiry = dlg.findChild<QComboBox *>(QStringLiteral("settingsUrlExpiry"));
@@ -1978,7 +2057,7 @@ int main(int argc, char **argv)
                                         bodyS->value() == cur.body &&
                                         smallS->value() == cur.small &&
                                         hintS->value() == cur.hint && monoS->value() == cur.mono;
-                    dlg.showPage(0);
+                    dlg.showPage(SettingsDialog::PageAppearance);
                     for (int i = 0; i < 8; ++i)
                         app.processEvents();
                     pageS->setValue(20);
@@ -2025,12 +2104,12 @@ int main(int argc, char **argv)
                     app.processEvents();
             }
 
-            ok = pages != nullptr && nav.size() == 4 && pages->count() == 4 && navOrder &&
-                 navCompact && defaultValuePage && urlPageUi && urlPageSaved && cardSizeUi &&
-                 cardSizeSaved && settingsDirect && viewMenuOk && wheelSafe && tbHasNew &&
-                 tbConfigurable && menusClean && aiNetUi && aiNetSaved && fontUi && fontSpinbox &&
-                 fontSaved && fontApplied && fontReset && aiOk && tbBoxes >= 4 && extCount >= 30 &&
-                 groupCount >= 6 && broken.isEmpty();
+            ok = pages != nullptr && nav.size() == 5 && pages->count() == 5 && navOrder &&
+                 navCompact && defaultValuePage && behaviorUi && behaviorSaved && behaviorCompact &&
+                 urlPageUi && urlPageSaved && cardSizeUi && cardSizeSaved && settingsDirect &&
+                 viewMenuOk && wheelSafe && tbHasNew && tbConfigurable && menusClean && aiNetUi &&
+                 aiNetSaved && fontUi && fontSpinbox && fontSaved && fontApplied && fontReset &&
+                 aiOk && tbBoxes >= 4 && extCount >= 30 && groupCount >= 6 && broken.isEmpty();
             dbgNav = nav.size();
             dbgPages = pages ? pages->count() : -1;
             dbgTb = tbBoxes;
@@ -2038,9 +2117,10 @@ int main(int argc, char **argv)
             dbgGrp = groupCount;
             dbgAiTab = (dockTabs && ai) ? dockTabs->indexOf(ai) : -1;
         }
-        out << (ok ? "settings dialog ok pages=4" : "SETTINGS FAILED") << " nav=" << dbgNav
+        out << (ok ? "settings dialog ok pages=5" : "SETTINGS FAILED") << " nav=" << dbgNav
             << " pages=" << dbgPages << " order=" << navOrder << " compact=" << navCompact
-            << " defaultPage=" << defaultValuePage << " urlPage=" << urlPageUi
+            << " defaultPage=" << defaultValuePage << " behavior=" << behaviorUi << "/"
+            << behaviorSaved << "/" << behaviorCompact << " urlPage=" << urlPageUi
             << " urlSaved=" << urlPageSaved << " cardSize=" << cardSizeUi
             << " saved=" << cardSizeSaved << " settingsDirect=" << settingsDirect
             << " viewMenu=" << viewMenuOk << " wheelSafe=" << wheelSafe
@@ -2052,6 +2132,18 @@ int main(int argc, char **argv)
             << " groups=" << dbgGrp << " aiPanel=" << (w.findChild<AiPanel *>() != nullptr)
             << " aiTab=" << dbgAiTab << "\n";
         out.flush();
+        {
+            QSettings st(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
+            auto restore = [&](const QString &key, const QVariant &v)
+            {
+                if (v.isValid())
+                    st.setValue(key, v);
+                else
+                    st.remove(key);
+            };
+            restore(QStringLiteral("behavior/autoStart"), autoStartBackup);
+            restore(QStringLiteral("ui/closeToTray"), closeToTrayBackup);
+        }
     }
 
     // 信息页「属性 / EXIF」页签字号与顶部导航「信息」同级（13/600，不再更大）；
@@ -3920,11 +4012,18 @@ int main(int argc, char **argv)
         auto &svc = urlshare::ShareService::instance();
         svc.reloadConfig();
         QString err;
+        // 先造一份旧文件夹分享：直链目录页与图片都不应再混入它
+        const QString oldRoot = QDir(outDir).filePath(QStringLiteral("folder_share_old"));
+        QDir(oldRoot).removeRecursively();
+        QDir().mkpath(oldRoot);
+        QFile::copy(img, QDir(oldRoot).filePath(QStringLiteral("old_only.png")));
+        urlshare::FolderShare *oldFs =
+            svc.createFolderShare(oldRoot, {QStringLiteral("old_only.png")}, &err);
         urlshare::FolderShare *fs = svc.createFolderShare(root, whiteList, &err);
         const bool created = fs && err.isEmpty() && svc.serverRunning() && fs->relPaths.size() == 3;
 
         const auto httpGet = [&](const QString &path, int *code, QByteArray *body,
-                                 QByteArray *ctype) -> bool
+                                 QByteArray *ctype, QByteArray *respHead = nullptr) -> bool
         {
             QTcpSocket sock;
             sock.connectToHost(QHostAddress::LocalHost, svc.serverPort());
@@ -3953,6 +4052,8 @@ int main(int argc, char **argv)
             if (sep < 0)
                 return false;
             const QByteArray head = all.left(sep);
+            if (respHead)
+                *respHead = head;
             const QList<QByteArray> lines = head.split('\n');
             *code = lines.isEmpty() ? 0 : lines.first().split(' ').value(1).toInt();
             for (const QByteArray &ln : lines)
@@ -3996,6 +4097,36 @@ int main(int argc, char **argv)
             httpGet(QStringLiteral("/f/%1/raw/secret.txt").arg(token), &code, &body, &ctype) &&
             code == 404;
 
+        // 直链模式：无令牌的 /<相对路径> 与 / 目录页，且响应头不含 CSP sandbox（避免图片偏左）
+        QByteArray imgHead;
+        const bool directRoot =
+            fs && httpGet(QStringLiteral("/a.png"), &code, &body, &ctype, &imgHead) &&
+            code == 200 && ctype.startsWith("image/") && body.startsWith("\x89PNG") &&
+            !imgHead.toLower().contains("content-security-policy");
+        const bool directSub = fs && httpGet(QStringLiteral("/sub/b.png"), &code, &body, &ctype) &&
+                               code == 200 && ctype.startsWith("image/") &&
+                               body.startsWith("\x89PNG");
+        const bool directCn =
+            fs && httpGet(QStringLiteral("/%E4%B8%AD%E6%96%87.png"), &code, &body, &ctype) &&
+            code == 200 && ctype.startsWith("image/") && body.startsWith("\x89PNG");
+        QByteArray directIndexBody, viewIndexBody;
+        const bool directIndex =
+            fs && httpGet(QStringLiteral("/"), &code, &directIndexBody, &ctype) && code == 200 &&
+            ctype.startsWith("text/html") && directIndexBody.contains("href=\"/a.png\"") &&
+            directIndexBody.contains("href=\"/sub/b.png\"") &&
+            directIndexBody.contains("\u76f4\u94fe\u6a21\u5f0f") &&
+            !directIndexBody.contains("/f/") && !directIndexBody.contains("old_only.png");
+        const bool oldExcluded =
+            oldFs && httpGet(QStringLiteral("/old_only.png"), &code, &body, &ctype) && code == 404;
+        const bool viewIndex =
+            fs && httpGet(QStringLiteral("/f/%1/").arg(token), &code, &viewIndexBody, &ctype) &&
+            code == 200 && ctype.startsWith("text/html") &&
+            viewIndexBody.contains(QStringLiteral("/f/%1/view/a.png").arg(token).toUtf8()) &&
+            viewIndexBody.contains("\u67e5\u770b\u6a21\u5f0f") && viewIndexBody != directIndexBody;
+        const bool directTraversal =
+            fs && httpGet(QStringLiteral("/../secret.txt"), &code, &body, &ctype) && code == 404 &&
+            httpGet(QStringLiteral("/secret.txt"), &code, &body, &ctype) && code == 404;
+
         // 设置页新控件存在且保存生效
         SettingsDialog dlg(nullptr);
         auto *shareFolder = dlg.findChild<QRadioButton *>(QStringLiteral("settingsUrlShareFolder"));
@@ -4015,6 +4146,8 @@ int main(int argc, char **argv)
         // 面板卡片：生成 / 直链 / 查看页 / 复制 / 撤销
         auto *urlPanel = w.findChild<UrlPanel *>();
         bool cardOk = false, genOk = false, copyOk = false, styleOk = false, revokeOk = false;
+        bool indexUrlOk = false, compactCard = false;
+        QLabel *hintLbl = nullptr;
         if (urlPanel && fs)
         {
             urlPanel->setFolderContext(root, whiteList);
@@ -4022,6 +4155,18 @@ int main(int argc, char **argv)
                 app.processEvents();
             auto *card = urlPanel->findChild<QFrame *>(QStringLiteral("urlFolderCard"));
             cardOk = card && !card->isHidden();
+            auto *titleLbl =
+                card ? card->findChild<QLabel *>(QStringLiteral("urlFolderTitle")) : nullptr;
+            auto *metaLbl =
+                card ? card->findChild<QLabel *>(QStringLiteral("urlFolderMeta")) : nullptr;
+            hintLbl = card ? card->findChild<QLabel *>(QStringLiteral("urlDetailMeta")) : nullptr;
+            compactCard =
+                titleLbl && metaLbl && hintLbl && titleLbl->wordWrap() &&
+                !titleLbl->text().contains(QStringLiteral("剩")) &&
+                metaLbl->text().contains(QStringLiteral("张")) &&
+                hintLbl->text() ==
+                    QStringLiteral("\u67e5\u770b\u6a21\u5f0f \u00b7 \u5e26\u4ee4\u724c") &&
+                !hintLbl->toolTip().isEmpty();
             auto *genBtn = urlPanel->findChild<QPushButton *>(QStringLiteral("urlFolderGenBtn"));
             auto *edit = urlPanel->findChild<QLineEdit *>(QStringLiteral("urlFolderEdit"));
             auto *copyBtn = urlPanel->findChild<QPushButton *>(QStringLiteral("urlFolderCopy"));
@@ -4042,16 +4187,33 @@ int main(int argc, char **argv)
                 genOk = current && current->token != fs->token &&
                         edit->text().contains(QStringLiteral("/f/") + current->token +
                                               QStringLiteral("/view/"));
+                indexUrlOk =
+                    current && urlPanel->folderIndexUrl() == svc.folderIndexUrlFor(current->token);
                 QApplication::clipboard()->clear();
                 copyBtn->click();
                 copyOk = QApplication::clipboard()->text() == edit->text() &&
                          edit->text().startsWith(QStringLiteral("http://"));
-                // 切回直链形式，地址应立即变为 /raw/
+                // 切回直链模式：地址应变成无令牌的 <基地址>/a.png，目录页变为 <基地址>/
                 urlshare::Settings us = urlshare::loadSettings();
                 us.linkStyle = urlshare::LinkRaw;
                 urlshare::saveSettings(us);
                 urlPanel->refreshFromSettings();
-                styleOk = edit->text().contains(QStringLiteral("/raw/"));
+                styleOk = current &&
+                          edit->text() == svc.folderDirectIndexUrl() + QStringLiteral("a.png") &&
+                          !edit->text().contains(QStringLiteral("/f/"));
+                compactCard =
+                    compactCard && hintLbl &&
+                    hintLbl->text() ==
+                        QStringLiteral("\u76f4\u94fe\u6a21\u5f0f \u00b7 \u65e0\u4ee4\u724c") &&
+                    hintLbl->toolTip().contains(QStringLiteral("\u76ee\u5f55\u9875"));
+                if (QTabWidget *tabs = w.findChild<QTabWidget *>(QStringLiteral("dockTabs")))
+                    tabs->setCurrentWidget(urlPanel);
+                for (int i = 0; i < 4; ++i)
+                    app.processEvents();
+                w.grab().save(QDir(outDir).filePath(QStringLiteral("ui_url_panel_generated.png")));
+                indexUrlOk = indexUrlOk && current &&
+                             urlPanel->folderIndexUrl() == svc.folderDirectIndexUrl() &&
+                             urlPanel->folderIndexUrl() != svc.folderIndexUrlFor(current->token);
                 revokeBtn->click();
                 for (int i = 0; i < 4; ++i)
                     app.processEvents();
@@ -4062,21 +4224,34 @@ int main(int argc, char **argv)
         const bool revoked410 =
             fs && httpGet(QStringLiteral("/f/%1/raw/a.png").arg(token), &code, &body, &ctype) &&
             code == 410;
+        const bool directRevoked404 =
+            fs && httpGet(QStringLiteral("/a.png"), &code, &body, &ctype) && code == 404;
+        const bool oldStillBlocked =
+            oldFs && httpGet(QStringLiteral("/old_only.png"), &code, &body, &ctype) && code == 404;
 
         const bool ok = created && rawRoot && rawSub && rawCn && viewPage && indexPage &&
-                        traversalBlocked && missingBlocked && notListedBlocked && settingsUi &&
-                        settingsSaved && cardOk && genOk && copyOk && styleOk && revokeOk &&
-                        revoked410;
+                        traversalBlocked && missingBlocked && notListedBlocked && directRoot &&
+                        directSub && directCn && directIndex && viewIndex && directTraversal &&
+                        oldExcluded && settingsUi && settingsSaved && cardOk && compactCard &&
+                        genOk && copyOk && styleOk && indexUrlOk && revokeOk && revoked410 &&
+                        directRevoked404 && oldStillBlocked;
         out << (ok ? "folder url share ok" : "FOLDER URL SHARE FAILED") << " created=" << created
             << " rawRoot=" << rawRoot << " rawSub=" << rawSub << " rawCn=" << rawCn
             << " view=" << viewPage << " index=" << indexPage << " traverse=" << traversalBlocked
             << " missing=" << missingBlocked << " notListed=" << notListedBlocked
-            << " settingsUi=" << settingsUi << " settingsSaved=" << settingsSaved
-            << " card=" << cardOk << " gen=" << genOk << " copy=" << copyOk << " style=" << styleOk
-            << " revoke=" << revokeOk << " revoked410=" << revoked410 << "\n";
+            << " directRoot=" << directRoot << " directSub=" << directSub
+            << " directCn=" << directCn << " directIndex=" << directIndex
+            << " viewIndex=" << viewIndex << " directTraverse=" << directTraversal
+            << " oldExcluded=" << oldExcluded << " settingsUi=" << settingsUi
+            << " settingsSaved=" << settingsSaved << " card=" << cardOk
+            << " compact=" << compactCard << " gen=" << genOk << " copy=" << copyOk
+            << " style=" << styleOk << " indexUrl=" << indexUrlOk << " revoke=" << revokeOk
+            << " revoked410=" << revoked410 << " direct404=" << directRevoked404
+            << " old404=" << oldStillBlocked << "\n";
         out.flush();
 
         QDir(root).removeRecursively();
+        QDir(oldRoot).removeRecursively();
         auto restore = [&](const QString &key, const QVariant &v)
         {
             if (v.isValid())

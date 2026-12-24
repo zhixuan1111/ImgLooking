@@ -304,15 +304,16 @@ QPushButton#urlFolderCopy { background: @accentSoft@; border: none; border-radiu
                             padding: 0; min-height: 0; }
 QPushButton#urlFolderCopy:hover { background: @accentSoft@; border: 1px solid @accent@; }
 QLabel#urlFolderTitle { color: @text@; font-size: @fontBody@px; font-weight: 600; }
+QLabel#urlFolderMeta { color: @muted@; font-size: @fontSmall@px; }
 QPushButton#urlFolderGenBtn, QPushButton#urlFolderIndexBtn {
     background: transparent; border: none; border-radius: 6px;
-    padding: 0 8px; min-height: 28px; font-size: @fontBody@px;
+    padding: 0 6px; min-height: 28px; font-size: @fontSmall@px;
     font-weight: 500; color: @accent@; }
 QPushButton#urlFolderGenBtn:hover, QPushButton#urlFolderIndexBtn:hover {
     background: @accentSoft@; border: none; }
 QPushButton#urlFolderGenBtn:disabled { color: @faint@; background: transparent; }
 QPushButton#urlFolderRevokeBtn { background: transparent; border: none; border-radius: 6px;
-                                 padding: 0 8px; min-height: 28px; font-size: @fontBody@px;
+                                 padding: 0 6px; min-height: 28px; font-size: @fontSmall@px;
                                  font-weight: 500; color: @danger@; }
 QPushButton#urlFolderRevokeBtn:hover { background: @hover@; border: none; }
 QLabel#urlEmptyTitle { color: @text@; font-weight: 600; font-size: @fontItem@px; }

@@ -958,21 +958,11 @@ void MainWindow::setupTray()
     connect(m_actTrayShow, &QAction::triggered, this, &MainWindow::showFromTray);
     m_trayMenu->addSeparator();
 
-    // 放在托盘菜单里而不是主菜单：它是「点叉行为」的开关，和托盘是同一件事
-    m_actCloseToTray = m_trayMenu->addAction(QStringLiteral("关闭按钮收进托盘"));
-    m_actCloseToTray->setCheckable(true);
-    m_actCloseToTray->setChecked(m_settings.value(QStringLiteral("ui/closeToTray"), true).toBool());
-    m_actCloseToTray->setStatusTip(QStringLiteral("取消勾选后，点窗口的叉会直接退出程序"));
-    connect(m_actCloseToTray, &QAction::toggled, this,
-            [this](bool on)
-            {
-                m_settings.setValue(QStringLiteral("ui/closeToTray"), on);
-                showStatus(on ? QStringLiteral("点叉将收进系统托盘，用托盘菜单「彻底退出」结束程序")
-                              : QStringLiteral("点叉将直接退出程序"),
-                           5000);
-            });
-
+    // 点叉行为已归入「设置 → 行为」；托盘右键只留常用三项
+    auto *settingsAct = m_trayMenu->addAction(QStringLiteral("设置"));
+    connect(settingsAct, &QAction::triggered, this, &MainWindow::showSettings);
     m_trayMenu->addSeparator();
+
     auto *quit = m_trayMenu->addAction(QStringLiteral("彻底退出"));
     connect(quit, &QAction::triggered, this, &MainWindow::quitApplication);
     // 不用 setContextMenu：Windows 上那会走原生 TrackPopupMenu，Qt 侧拿不到
@@ -997,6 +987,26 @@ bool MainWindow::closeToTray() const
 {
     return m_tray && m_tray->isVisible() &&
            m_settings.value(QStringLiteral("ui/closeToTray"), true).toBool();
+}
+
+void MainWindow::applyAutoStart(bool on)
+{
+    m_settings.setValue(QStringLiteral("behavior/autoStart"), on);
+#ifdef Q_OS_WIN
+    QSettings run(
+        QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
+        QSettings::NativeFormat);
+    const QString key = QStringLiteral("ImgLooking");
+    if (on)
+    {
+        const QString exe = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+        run.setValue(key, QStringLiteral("\"%1\"").arg(exe));
+    }
+    else
+        run.remove(key);
+    run.sync();
+#endif
+    showStatus(on ? QStringLiteral("已开启开机自启动") : QStringLiteral("已关闭开机自启动"), 2500);
 }
 
 void MainWindow::showFromTray()
@@ -1744,17 +1754,16 @@ void MainWindow::showAiResultSurface()
 
 void MainWindow::showSettings()
 {
-    openSettings(PageAppearance);
+    openSettings(PageBehavior);
 }
 
 void MainWindow::openSettings(int page)
 {
     SettingsDialog dlg(this);
-    // 托盘不可用时 m_actCloseToTray 为空（setupTray 提前返回），这里必须容错，
-    // 否则在无托盘环境（远程会话 / 离屏测试）打开设置会崩
     dlg.setAppearanceState(
         m_actBar && m_actBar->isChecked(), m_actFilmBar && m_actFilmBar->isChecked(),
-        m_actPin && m_actPin->isChecked(), m_actCloseToTray && m_actCloseToTray->isChecked(),
+        m_actPin && m_actPin->isChecked(),
+        m_settings.value(QStringLiteral("ui/closeToTray"), true).toBool(),
         m_settings.value(QStringLiteral("folder/recursive"), false).toBool(), m_folderMaxImages);
     // 工具栏按钮清单交给设置页（id / 名称 / 分类按下标对应）
     QStringList tbIds, tbLabels, tbCats;
@@ -1770,7 +1779,15 @@ void MainWindow::openSettings(int page)
     connect(&dlg, &SettingsDialog::toolbarRequested, m_actBar, &QAction::setChecked);
     connect(&dlg, &SettingsDialog::filmstripRequested, m_actFilmBar, &QAction::setChecked);
     connect(&dlg, &SettingsDialog::pinRequested, m_actPin, &QAction::setChecked);
-    connect(&dlg, &SettingsDialog::closeToTrayRequested, m_actCloseToTray, &QAction::setChecked);
+    connect(&dlg, &SettingsDialog::closeToTrayRequested, this,
+            [this](bool on)
+            {
+                m_settings.setValue(QStringLiteral("ui/closeToTray"), on);
+                showStatus(on ? QStringLiteral("点叉将收进系统托盘，用托盘菜单「彻底退出」结束程序")
+                              : QStringLiteral("点叉将直接退出程序"),
+                           5000);
+            });
+    connect(&dlg, &SettingsDialog::autoStartRequested, this, &MainWindow::applyAutoStart);
     connect(&dlg, &SettingsDialog::recursiveFolderRequested, this,
             [this](bool on)
             {

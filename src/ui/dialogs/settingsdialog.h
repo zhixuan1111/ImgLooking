@@ -36,10 +36,11 @@ protected:
 
 // 分类设置窗口：左侧自绘导航 + 右侧分组设置页（FramelessDialog，四周可拉伸）。
 //
-// 导航顺序固定为「外观与窗口 → 文件关联 → 大模型 → 图片 URL」：按基础重要性
+// 导航顺序固定为「行为 → 外观与窗口 → 文件关联 → 大模型 → 图片 URL」：按基础重要性
 // 排列，图片 URL 这类进阶能力放最后，不抢基础设置的位置。每项是自绘图标 + 文字，
 // 选中态用强调色浅底。
 //
+// - 行为：即改即生效（开机自启动 / 点击叉号收进托盘或直接退出）
 // - 外观与窗口：即改即生效（主题 / 各级字号 / 窗口 / AI 浮层尺寸 / 工具栏按钮）
 // - 文件关联：内嵌 AssocPanel，应用即写注册表
 // - 大模型：批量保存（URL / 模型 / Key）
@@ -49,6 +50,15 @@ class SettingsDialog : public FramelessDialog
     Q_OBJECT
 
 public:
+    enum Page
+    {
+        PageBehavior = 0,
+        PageAppearance = 1,
+        PageAssoc = 2,
+        PageModel = 3,
+        PageUrlShare = 4
+    };
+
     explicit SettingsDialog(QWidget *parent = nullptr);
 
     // 外观勾选的初始状态（来自主窗口对应 QAction）
@@ -57,7 +67,7 @@ public:
     // 工具栏按钮清单（三个列表按下标一一对应；分类用顶部菜单名：文件/查看/图像/工具）
     void setToolbarButtons(const QStringList &ids, const QStringList &labels,
                            const QStringList &cats);
-    // 切到指定分类页（0=外观与窗口 1=文件关联 2=大模型 3=图片 URL）
+    // 切到指定分类页（见 Page 枚举）
     void showPage(int index);
     int pageCount() const;
 
@@ -67,6 +77,7 @@ signals:
     void filmstripRequested(bool on);
     void pinRequested(bool on);
     void closeToTrayRequested(bool on);
+    void autoStartRequested(bool on);
     void recursiveFolderRequested(bool on);
     void folderMaxImagesRequested(int limit); // 0 表示不设上限
     void toolbarLayoutChanged();              // 工具栏按钮勾选变化，主窗口重建工具栏
@@ -74,6 +85,7 @@ signals:
 
 private:
     void buildNav();
+    void buildBehaviorPage();
     void buildUrlSharePage();
     void buildAppearancePage();
     void buildAssocPage();
@@ -87,6 +99,12 @@ private:
     QWidget *m_nav = nullptr;
     QStackedWidget *m_pages = nullptr;
     QVector<QToolButton *> m_navBtns;
+    QWidget *m_modelPage = nullptr;
+
+    // 行为页
+    QCheckBox *m_chkAutoStart = nullptr;
+    QRadioButton *m_radioTray = nullptr;
+    QRadioButton *m_radioQuit = nullptr;
 
     // 图片 URL 页
     UrlServiceSwitch *m_urlServiceSwitch = nullptr;
@@ -122,7 +140,6 @@ private:
     QCheckBox *m_chkToolbar = nullptr;
     QCheckBox *m_chkFilmstrip = nullptr;
     QCheckBox *m_chkPin = nullptr;
-    QCheckBox *m_chkCloseToTray = nullptr;
     QCheckBox *m_chkRecursive = nullptr;
     QSpinBox *m_folderMaxImages = nullptr;
     QSlider *m_cardWidth = nullptr;

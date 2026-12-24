@@ -44,6 +44,8 @@ public:
 
     // 测试与外部查询用
     QStringList rowKeys() const;
+    // 当前模式对应的目录页地址：直链模式 {base}/，查看模式 /f/<token>/
+    QString folderIndexUrl() const;
 
 signals:
     void openLocalImageRequested(const QString &path);
@@ -244,6 +246,7 @@ private:
     QLabel *m_inputHint = nullptr;
     QFrame *m_folderCard = nullptr;
     QLabel *m_folderTitle = nullptr;
+    QLabel *m_folderMeta = nullptr;
     QLineEdit *m_folderUrl = nullptr;
     QPushButton *m_folderCopyBtn = nullptr;
     QPushButton *m_folderGenBtn = nullptr;

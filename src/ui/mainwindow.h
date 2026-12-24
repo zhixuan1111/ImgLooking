@@ -157,14 +157,16 @@ private:
     // 设置页标识：导航顺序变了也只改这里，不再依赖裸序号
     enum SettingsPage
     {
-        PageAppearance = 0,
-        PageAssoc = 1,
-        PageModel = 2,
-        PageUrlShare = 3,
+        PageBehavior = 0,
+        PageAppearance = 1,
+        PageAssoc = 2,
+        PageModel = 3,
+        PageUrlShare = 4,
     };
-    void openSettings(int page); // 打开设置窗口并落在指定分类页
-    void setupTray();            // 系统托盘：常驻图标 + 右键菜单（显示 / 彻底退出）
-    bool closeToTray() const;    // 关窗时是否收进托盘（无托盘时永远为 false）
+    void openSettings(int page);  // 打开设置窗口并落在指定分类页
+    void setupTray();             // 系统托盘：常驻图标 + 右键菜单（显示 / 设置 / 彻底退出）
+    bool closeToTray() const;     // 关窗时是否收进托盘（无托盘时永远为 false）
+    void applyAutoStart(bool on); // 开机自启动开关（写当前用户 Run 项）
     void setupFramelessChrome();
     void applyRoundedCorners(); // 主窗口圆角：Win11 走 DWM，旧系统退化 setMask
     void updateRoundedMask();
@@ -296,7 +298,6 @@ private:
     QStringList m_lanFileNames;
     QMenu *m_trayMenu = nullptr;
     QAction *m_actTrayShow = nullptr;
-    QAction *m_actCloseToTray = nullptr;
     QAction *m_actQuit = nullptr;
     bool m_forceQuit = false;   // 由「彻底退出」置位，让 closeEvent 真的放行
     bool m_maskRounded = false; // DWM 圆角不可用时用 setMask 兜底
