@@ -36,6 +36,8 @@
 #include <QTextStream>
 
 #include "core/imaging.h"
+#include "core/lanshare/service.h"
+#include "core/lanshare/webupload.h"
 #include "core/clipboard.h"
 #include "core/ai.h"
 #include "core/mermaid.h"
@@ -1247,6 +1249,59 @@ int main(int argc, char **argv)
             out.flush();
             if (dlg)
             {
+                QTabWidget *tabs = dlg->findChild<QTabWidget *>(QStringLiteral("lanTabs"));
+                QAbstractButton *webToggle =
+                    dlg->findChild<QAbstractButton *>(QStringLiteral("lanWebToggle"));
+                QLabel *qrLabel = dlg->findChild<QLabel *>(QStringLiteral("lanWebQr"));
+                QLabel *urlLabel = dlg->findChild<QLabel *>(QStringLiteral("lanWebUrl"));
+                QLabel *statusLabel = dlg->findChild<QLabel *>(QStringLiteral("lanWebStatus"));
+                QPushButton *copyBtn = dlg->findChild<QPushButton *>(QStringLiteral("lanWebCopy"));
+                const bool tabsOk = tabs && tabs->count() == 2 &&
+                                    tabs->tabText(0) == QStringLiteral("电脑互传") &&
+                                    tabs->tabText(1) == QStringLiteral("跨设备上传");
+                const bool defaultOff =
+                    webToggle && !webToggle->isChecked() && statusLabel &&
+                    statusLabel->text().contains(QStringLiteral("服务已关闭")) && qrLabel &&
+                    qrLabel->pixmap(Qt::ReturnByValue).isNull();
+                if (tabs)
+                    tabs->setCurrentIndex(1);
+                for (int i = 0; i < 5; ++i)
+                    app.processEvents();
+                if (webToggle)
+                    webToggle->click();
+                for (int i = 0; i < 10; ++i)
+                    app.processEvents();
+                const QString url = LanShareService::instance()->webUploadUrl();
+                QApplication::clipboard()->clear();
+                if (copyBtn)
+                    copyBtn->click();
+                const bool webOn = webToggle && webToggle->isChecked() &&
+                                   LanShareService::instance()->webUploadEnabled() &&
+                                   !url.isEmpty() && url.startsWith(QStringLiteral("http://")) &&
+                                   urlLabel && urlLabel->text() == url && qrLabel &&
+                                   !qrLabel->pixmap(Qt::ReturnByValue).isNull() && statusLabel &&
+                                   statusLabel->text().contains(QStringLiteral("服务已开启")) &&
+                                   QApplication::clipboard()->text() == url;
+                dlg->grab().save(QDir(outDir).filePath(QStringLiteral("ui_lan_web_upload.png")));
+                const bool urlShareStillOk =
+                    LanShareService::instance()->rawWebUpload() != nullptr &&
+                    LanShareService::instance()->rawWebUpload()->running();
+                if (webToggle)
+                    webToggle->click(); // 测试结束关闭，恢复默认
+                for (int i = 0; i < 5; ++i)
+                    app.processEvents();
+                const bool webOff = !LanShareService::instance()->webUploadEnabled() &&
+                                    !LanShareService::instance()->rawWebUpload()->running() &&
+                                    qrLabel && qrLabel->pixmap(Qt::ReturnByValue).isNull();
+                const bool webOk = tabsOk && defaultOff && webOn && urlShareStillOk && webOff;
+                out << (webOk ? "web upload panel ok" : "WEB UPLOAD PANEL FAILED")
+                    << " tabs=" << tabsOk << " off=" << defaultOff << " on=" << webOn
+                    << " running=" << urlShareStillOk << " stopped=" << webOff << "\n";
+                out.flush();
+                if (tabs)
+                    tabs->setCurrentIndex(0);
+                for (int i = 0; i < 5; ++i)
+                    app.processEvents();
                 dlg->grab().save(QDir(outDir).filePath(QStringLiteral("ui_lan_dialog.png")));
                 dlg->close();
                 for (int i = 0; i < 10; ++i)

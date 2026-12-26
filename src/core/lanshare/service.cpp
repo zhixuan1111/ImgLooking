@@ -1,12 +1,13 @@
 #include "core/lanshare/service.h"
 
 #include "core/lanshare/sender.h"
+#include "core/lanshare/webupload.h"
+#include "core/urlshare/util.h"
 
 #include <QDir>
 #include <QNetworkInterface>
 #include <QSettings>
 #include <QStandardPaths>
-#include <QUdpSocket>
 
 namespace
 {
@@ -35,6 +36,11 @@ LanShareService::LanShareService(QObject *parent) : QObject(parent)
     connect(m_send, &lanshare::LanSender::progress, this, &LanShareService::sendProgress);
     connect(m_send, &lanshare::LanSender::fileStarted, this, &LanShareService::sendFileStarted);
     connect(m_send, &lanshare::LanSender::finished, this, &LanShareService::sendFinished);
+
+    m_web = new WebUploadServer(this);
+    connect(m_web, &WebUploadServer::requestArrived, this, &LanShareService::requestArrived);
+    connect(m_web, &WebUploadServer::receiveProgress, this, &LanShareService::receiveProgress);
+    connect(m_web, &WebUploadServer::finished, this, &LanShareService::receiveFinished);
 }
 
 LanShareService *LanShareService::instance()
@@ -50,32 +56,9 @@ QString LanShareService::selfName()
 
 QString LanShareService::localAddress()
 {
-    // 用 UDP "connect" 探测默认路由出口：操作系统为 8.8.8.8 选定的出口地址
-    // 就是真正对外通信的网卡（不会误选 VMnet1/VMnet8 之类虚拟网卡）。
-    // connectToHost 只查路由不发包，无网络时保持 Unconnected，走下面的兜底。
-    {
-        QUdpSocket probe;
-        probe.connectToHost(QHostAddress(QStringLiteral("8.8.8.8")), 53);
-        if (probe.state() == QAbstractSocket::ConnectedState)
-        {
-            const QHostAddress la = probe.localAddress();
-            if (la.protocol() == QAbstractSocket::IPv4Protocol && !la.isNull() && !la.isLoopback())
-                return la.toString();
-        }
-    }
-    const auto ifaces = QNetworkInterface::allInterfaces();
-    for (const QNetworkInterface &ni : ifaces)
-    {
-        if (!(ni.flags() & QNetworkInterface::IsUp) || ni.flags() & QNetworkInterface::IsLoopBack)
-            continue;
-        for (const QNetworkAddressEntry &e : ni.addressEntries())
-        {
-            const QHostAddress ip = e.ip();
-            if (ip.protocol() == QAbstractSocket::IPv4Protocol && !ip.isLoopback())
-                return ip.toString();
-        }
-    }
-    return QStringLiteral("127.0.0.1");
+    // 与图片 URL 分享共用同一套网卡过滤，避免 VPN/TUN 抢默认路由时
+    // 展示 28.0.0.1 这类局域网不可达地址（扫码/手输网址会失败）
+    return urlshare::localIPv4();
 }
 
 QString LanShareService::localAddressForPeer(const QString &peerIp)
@@ -123,6 +106,10 @@ void LanShareService::ensureStarted()
     m_disc->start(selfName(), m_recv->port());
     // 开机不广播：只有用户打开「允许接收」才出现在别人列表里
     m_disc->setAdvertise(receiveEnabled());
+    m_web->setComputerName(selfName());
+    m_web->setSaveDir(saveDir());
+    if (webUploadEnabled())
+        m_web->start(webUploadPort());
 }
 
 void LanShareService::shutdown()
@@ -133,6 +120,7 @@ void LanShareService::shutdown()
     m_send->cancel();
     m_disc->stop(); // 发 bye，让对方列表立刻摘掉自己
     m_recv->stop();
+    m_web->stop();
 }
 
 bool LanShareService::receiveEnabled() const
@@ -149,6 +137,36 @@ void LanShareService::setReceiveEnabled(bool on)
     m_disc->setAdvertise(on);
 }
 
+bool LanShareService::webUploadEnabled() const
+{
+    return settings()->value(QStringLiteral("lan/webUploadEnabled"), false).toBool();
+}
+
+void LanShareService::setWebUploadEnabled(bool on)
+{
+    settings()->setValue(QStringLiteral("lan/webUploadEnabled"), on);
+    ensureStarted();
+    m_web->setComputerName(selfName());
+    m_web->setSaveDir(saveDir());
+    if (on)
+        m_web->start(webUploadPort());
+    else
+        m_web->stop();
+}
+
+int LanShareService::webUploadPort() const
+{
+    int p = settings()->value(QStringLiteral("lan/webPort"), 9000).toInt();
+    if (p < 1 || p > 65535)
+        p = 9000;
+    return p;
+}
+
+QString LanShareService::webUploadUrl() const
+{
+    return m_web->running() ? m_web->url() : QString();
+}
+
 QString LanShareService::saveDir() const
 {
     return settings()->value(QStringLiteral("lan/saveDir"), defaultSaveDir()).toString();
@@ -158,6 +176,7 @@ void LanShareService::setSaveDir(const QString &dir)
 {
     settings()->setValue(QStringLiteral("lan/saveDir"), dir);
     m_recv->setSaveDir(dir);
+    m_web->setSaveDir(dir);
 }
 
 QVector<lanshare::LanDiscovery::Device> LanShareService::devices() const
@@ -174,14 +193,17 @@ void LanShareService::sendTo(const lanshare::LanDiscovery::Device &dev, const QS
 void LanShareService::acceptRequest(const QString &token)
 {
     m_recv->accept(token);
+    m_web->accept(token);
 }
 
 void LanShareService::rejectRequest(const QString &token, const QString &reason)
 {
     m_recv->reject(token, reason);
+    m_web->reject(token, reason);
 }
 
 void LanShareService::cancelReceive(const QString &token)
 {
     m_recv->cancel(token);
+    m_web->cancel(token);
 }

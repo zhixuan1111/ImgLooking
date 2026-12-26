@@ -345,6 +345,11 @@ QTabBar::tab:selected:hover { background: transparent; }
 /* 右侧面板：页签并进顶部导航后，内容区不再需要页签条与卡片外框 */
 QTabWidget#dockTabs { background: @surface@; }
 QTabWidget#dockTabs::pane { border: none; border-radius: 0; background: @surface@; }
+/* 局域网传图面板的两个页签：内容自带卡片，不需要额外外框 */
+QTabWidget#lanTabs { background: transparent; }
+QTabWidget#lanTabs::pane { border: none; background: transparent; }
+QLabel[role="qrCard"] { background: @surfaceAlt@; border: 1px solid @border@;
+                        border-radius: @radiusChip@px; color: @muted@; font-size: @fontSmall@px; }
 
 /* ---------- 列表 / 表格：白底 + 发丝分隔，靠留白而不是格子线 ---------- */
 QListWidget, QTreeWidget, QTableWidget {

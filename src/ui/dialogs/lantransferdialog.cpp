@@ -1,7 +1,9 @@
 #include "ui/dialogs/lantransferdialog.h"
 
+#include "core/lanshare/qrcode.h"
 #include "core/lanshare/service.h"
 #include "core/lanshare/sender.h"
+#include "core/lanshare/webupload.h"
 #include "ui/dialogs/framelessdialog.h"
 #include "ui/icons.h"
 #include "ui/theme.h"
@@ -10,6 +12,7 @@
 #include <QStyle>
 
 #include <QApplication>
+#include <QClipboard>
 #include <QCloseEvent>
 #include <QDir>
 #include <QElapsedTimer>
@@ -24,9 +27,11 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QPainter>
+#include <QPixmap>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QStackedWidget>
+#include <QTabWidget>
 #include <QStyledItemDelegate>
 #include <QTcpSocket>
 #include <QTimer>
@@ -120,8 +125,17 @@ LanTransferDialog::LanTransferDialog(QWidget *parent) : FramelessDialog(parent)
     setMinimumSize(560, 400);
 
     auto *root = bodyLayout();
-    root->setContentsMargins(14, 12, 14, 12);
-    root->setSpacing(10);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+    m_tabs = new QTabWidget(this);
+    m_tabs->setObjectName(QStringLiteral("lanTabs"));
+    root->addWidget(m_tabs);
+
+    auto *pcTab = new QWidget(m_tabs);
+    auto *pcRoot = new QVBoxLayout(pcTab);
+    pcRoot->setContentsMargins(14, 12, 14, 12);
+    pcRoot->setSpacing(10);
+    m_tabs->addTab(pcTab, QStringLiteral("电脑互传"));
 
     // —— 顶部：允许接收（胶囊开关）+ 保存位置（胶囊）+ 本机信息 ——
     auto *top = new QHBoxLayout;
@@ -166,7 +180,12 @@ LanTransferDialog::LanTransferDialog(QWidget *parent) : FramelessDialog(parent)
     // 换 WiFi / 插拔网线后 IP 会变：定时重算，不用重启软件
     m_selfTick = new QTimer(this);
     m_selfTick->setInterval(2000);
-    connect(m_selfTick, &QTimer::timeout, this, &LanTransferDialog::updateSelfLabel);
+    connect(m_selfTick, &QTimer::timeout, this,
+            [this]()
+            {
+                updateSelfLabel();
+                updateWebPage();
+            });
     m_selfTick->start();
     top->addWidget(m_recvToggle);
     top->addWidget(m_recvLabel);
@@ -174,7 +193,7 @@ LanTransferDialog::LanTransferDialog(QWidget *parent) : FramelessDialog(parent)
     top->addWidget(m_saveChip);
     top->addStretch();
     top->addWidget(m_selfLabel);
-    root->addLayout(top);
+    pcRoot->addLayout(top);
 
     // —— 中部：左设备列表 / 右传输区 ——
     auto *split = new QHBoxLayout;
@@ -328,7 +347,7 @@ LanTransferDialog::LanTransferDialog(QWidget *parent) : FramelessDialog(parent)
     m_stack->setCurrentIndex(0);
     rightCol->addWidget(m_stack, 1);
     split->addLayout(rightCol, 4);
-    root->addLayout(split, 1);
+    pcRoot->addLayout(split, 1);
 
     // —— 底部：只放「发什么」（保存位置已上移到开关后面）——
     auto *bottom = new QHBoxLayout;
@@ -348,7 +367,7 @@ LanTransferDialog::LanTransferDialog(QWidget *parent) : FramelessDialog(parent)
     bottom->addWidget(m_sendFiles);
     bottom->addStretch();
     bottom->addWidget(bottomHint);
-    root->addLayout(bottom);
+    pcRoot->addLayout(bottom);
 
     connect(m_sendCurrent, &QPushButton::clicked, this,
             [this]()
@@ -373,6 +392,103 @@ LanTransferDialog::LanTransferDialog(QWidget *parent) : FramelessDialog(parent)
                 setPendingFiles(files);
                 sendToCurrentDevice();
             });
+
+    // —— 跨设备上传页：二维码 + 网址 + 开关 ——
+    auto *webTab = new QWidget(m_tabs);
+    auto *webRoot = new QVBoxLayout(webTab);
+    webRoot->setContentsMargins(14, 12, 14, 12);
+    webRoot->setSpacing(10);
+    m_tabs->addTab(webTab, QStringLiteral("跨设备上传"));
+
+    auto *webHead = new QHBoxLayout;
+    webHead->setSpacing(8);
+    auto *webTitle = new QLabel(QStringLiteral("跨设备上传"), webTab);
+    QFont webFont = webTitle->font();
+    webFont.setWeight(QFont::Medium);
+    webTitle->setFont(webFont);
+    m_webToggle = new ToggleSwitch(webTab);
+    m_webToggle->setObjectName(QStringLiteral("lanWebToggle"));
+    m_webToggle->setToolTip(
+        QStringLiteral("打开后会在 9000 端口托管上传网页；关闭即停止监听，不影响电脑互传"));
+    m_webToggle->setChecked(LanShareService::instance()->webUploadEnabled());
+    connect(m_webToggle, &QAbstractButton::toggled, this,
+            [this](bool on)
+            {
+                LanShareService::instance()->setWebUploadEnabled(on);
+                updateWebPage();
+            });
+    m_webToggleLabel = new QLabel(QStringLiteral("允许跨设备上传"), webTab);
+    m_webToggleLabel->setObjectName(QStringLiteral("lanWebToggleLabel"));
+    m_webToggleLabel->setCursor(Qt::PointingHandCursor);
+    m_webToggleLabel->installEventFilter(this);
+    webHead->addWidget(webTitle);
+    webHead->addStretch();
+    webHead->addWidget(m_webToggle);
+    webHead->addWidget(m_webToggleLabel);
+    webRoot->addLayout(webHead);
+
+    auto *webCard = new QFrame(webTab);
+    webCard->setProperty("role", "card");
+    auto *cardRoot = new QHBoxLayout(webCard);
+    cardRoot->setContentsMargins(16, 14, 16, 14);
+    cardRoot->setSpacing(16);
+    m_qrLabel = new QLabel(webCard);
+    m_qrLabel->setObjectName(QStringLiteral("lanWebQr"));
+    m_qrLabel->setFixedSize(168, 168);
+    m_qrLabel->setAlignment(Qt::AlignCenter);
+    m_qrLabel->setProperty("role", "qrCard");
+    cardRoot->addWidget(m_qrLabel);
+
+    auto *infoCol = new QVBoxLayout;
+    infoCol->setSpacing(6);
+    auto *urlRow = new QHBoxLayout;
+    urlRow->setSpacing(8);
+    m_webUrlLabel = new QLabel(webCard);
+    m_webUrlLabel->setObjectName(QStringLiteral("lanWebUrl"));
+    m_webUrlLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    m_webUrlLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    QFont urlFont = m_webUrlLabel->font();
+    urlFont.setWeight(QFont::Medium);
+    m_webUrlLabel->setFont(urlFont);
+    m_webCopyBtn = new QPushButton(QStringLiteral("复制网址"), webCard);
+    m_webCopyBtn->setObjectName(QStringLiteral("lanWebCopy"));
+    m_webCopyBtn->setCursor(Qt::PointingHandCursor);
+    urlRow->addWidget(m_webUrlLabel, 1);
+    urlRow->addWidget(m_webCopyBtn);
+    connect(m_webCopyBtn, &QPushButton::clicked, this,
+            [this]()
+            {
+                const QString url = LanShareService::instance()->webUploadUrl();
+                if (url.isEmpty())
+                    return;
+                QApplication::clipboard()->setText(url);
+                m_webCopyBtn->setText(QStringLiteral("已复制"));
+                QTimer::singleShot(1800, m_webCopyBtn,
+                                   [this]() { m_webCopyBtn->setText(QStringLiteral("复制网址")); });
+            });
+
+    auto *tip1 = new QLabel(
+        QStringLiteral("手机 / 平板 / 电脑连同一局域网，扫码或打开上方网址即可上传图片"), webCard);
+    tip1->setProperty("role", "secondary");
+    tip1->setWordWrap(true);
+    auto *tip2 = new QLabel(QStringLiteral("选图后电脑弹出「接收」确认（30 秒）"), webCard);
+    tip2->setProperty("role", "secondary");
+    auto *tip3 = new QLabel(QStringLiteral("单批最多 200 张 / 500 MB · 仅本机局域网"), webCard);
+    tip3->setProperty("role", "hint");
+    infoCol->addLayout(urlRow);
+    infoCol->addWidget(tip1);
+    infoCol->addWidget(tip2);
+    infoCol->addWidget(tip3);
+    infoCol->addStretch(1);
+    cardRoot->addLayout(infoCol, 1);
+    webRoot->addWidget(webCard);
+
+    m_webStatusLabel = new QLabel(webTab);
+    m_webStatusLabel->setObjectName(QStringLiteral("lanWebStatus"));
+    m_webStatusLabel->setProperty("role", "hint");
+    webRoot->addWidget(m_webStatusLabel);
+    webRoot->addStretch(1);
+    updateWebPage();
 
     // 请求倒计时
     m_countdown = new QTimer(this);
@@ -538,6 +654,11 @@ bool LanTransferDialog::eventFilter(QObject *watched, QEvent *event)
         m_recvToggle->toggle();
         return true;
     }
+    if (watched == m_webToggleLabel && event->type() == QEvent::MouseButtonRelease)
+    {
+        m_webToggle->toggle();
+        return true;
+    }
     return FramelessDialog::eventFilter(watched, event);
 }
 
@@ -684,6 +805,7 @@ void LanTransferDialog::showRequest(const QString &token, const QString &peer,
     m_reqCountdown->setText(QStringLiteral("%1 秒后自动拒绝").arg(int((m_left + 999) / 1000)));
     m_countdown->start();
     updateProgressUi(0, total);
+    m_tabs->setCurrentIndex(0); // 请求到达时切回电脑互传页，确保确认卡片可见
     m_stack->setCurrentIndex(1);
     QApplication::alert(this); // 任务栏闪烁，不抢焦点
 }
@@ -712,6 +834,7 @@ void LanTransferDialog::showReceiveProgress(const QString &token, const QString 
     m_receiving = true;
     m_reqCount = fileCount;
     m_reqFileName = QStringLiteral("…");
+    m_tabs->setCurrentIndex(0);
     showProgressCard(QStringLiteral("正在接收来自 %1 的图片 …").arg(peer), total);
 }
 
@@ -782,6 +905,37 @@ void LanTransferDialog::updateSelfLabel()
     const QString ip = devs.isEmpty() ? LanShareService::localAddress()
                                       : LanShareService::localAddressForPeer(devs.first().host);
     m_selfLabel->setText(QStringLiteral("本机  %1 · %2").arg(LanShareService::selfName(), ip));
+}
+
+void LanTransferDialog::updateWebPage()
+{
+    auto *svc = LanShareService::instance();
+    const QString url = svc->webUploadUrl();
+    if (url.isEmpty())
+    {
+        m_webUrlLabel->setText(QStringLiteral("开启后显示上传网址"));
+        m_qrLabel->setPixmap(QPixmap());
+        m_qrLabel->setText(QStringLiteral("二维码"));
+        m_webCopyBtn->setEnabled(false);
+        m_webStatusLabel->setText(QStringLiteral("服务已关闭 · 开启后同局域网设备可扫码上传"));
+        m_lastWebUrl.clear();
+        return;
+    }
+    if (url != m_lastWebUrl)
+    {
+        m_lastWebUrl = url;
+        m_webUrlLabel->setText(url);
+        m_qrLabel->setText(QString());
+        const QImage qr = qrcode::makeImage(url.toUtf8(), 160);
+        if (!qr.isNull())
+            m_qrLabel->setPixmap(QPixmap::fromImage(qr));
+        m_webCopyBtn->setEnabled(true);
+    }
+    const int port = svc->rawWebUpload() ? svc->rawWebUpload()->port() : 0;
+    QString status = QStringLiteral("服务已开启 · %1 端口").arg(port);
+    if (port != svc->webUploadPort())
+        status += QStringLiteral("（%1 被占用，已改用 %2）").arg(svc->webUploadPort()).arg(port);
+    m_webStatusLabel->setText(status);
 }
 
 void LanTransferDialog::updateProgressUi(qint64 done, qint64 total)

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(ImgLooking VERSION 0.32.1 LANGUAGES CXX)
+project(ImgLooking VERSION 0.33.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -108,7 +108,7 @@ target_link_libraries(makeicon PRIVATE Qt5::Core Qt5::Gui)
 
 # SVG：显示用 QSvgRenderer 栅格化，导出用 QSvgGenerator
 foreach(t ImgLooking core_test ui_test bench loadtime convertcheck svgcheck gridtest
-        lanshare_test mermaid_test binview_test)
+        lanshare_test webupload_test mermaid_test binview_test)
     if(TARGET ${t})
         target_link_libraries(${t} PRIVATE Qt5::Svg)
     endif()
@@ -117,7 +117,7 @@ endforeach()
 # 局域网传图（core/lanshare 在 CORE_SOURCES 里，所有编它的目标都要 Network；
 # lanshare_test 定义在 Svg foreach 之后，这里一并补上 Svg）
 foreach(t ImgLooking core_test ui_test bench loadtime convertcheck svgcheck gridtest
-        lanshare_test mermaid_test binview_test)
+        lanshare_test webupload_test mermaid_test binview_test)
     if(TARGET ${t})
         target_link_libraries(${t} PRIVATE Qt5::Network)
     endif()
@@ -126,13 +126,17 @@ endforeach()
 add_executable(lanshare_test tools/lanshare_test.cpp ${CORE_SOURCES})
 target_include_directories(lanshare_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(lanshare_test PRIVATE Qt5::Core Qt5::Gui Qt5::Network Qt5::Svg)
+# 跨设备上传回环测试（HTTP 两阶段 + QR 编码器）
+add_executable(webupload_test tools/webupload_test.cpp ${CORE_SOURCES})
+target_include_directories(webupload_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(webupload_test PRIVATE Qt5::Core Qt5::Gui Qt5::Network Qt5::Svg)
 
 # WIC（HEIF 解码 / 导出）+ Media Foundation（H.264 I 帧解码）
 # shell32：文件关联的 SHChangeNotify（注册表本身走 QSettings，不需要 advapi32 显式链接）
 # advapi32：AI API Key 的 DPAPI 加密（CryptProtectData 在 crypt32，历史注释有误）
 if(WIN32)
     foreach(t ImgLooking core_test ui_test bench loadtime convertcheck svgcheck gridtest
-            lanshare_test mermaid_test binview_test)
+            lanshare_test webupload_test mermaid_test binview_test)
         if(TARGET ${t})
             target_link_libraries(${t} PRIVATE windowscodecs shlwapi mfplat mfuuid de265 shell32 crypt32)
         endif()

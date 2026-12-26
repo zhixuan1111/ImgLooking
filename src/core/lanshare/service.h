@@ -11,6 +11,7 @@ namespace lanshare
 {
 class LanSender;
 }
+class WebUploadServer;
 
 // ---------------------------------------------------------------------------
 // 局域网传图对外唯一入口：聚合发现 / 接收 / 发送，读写 QSettings。
@@ -37,6 +38,16 @@ public:
 
     bool receiveEnabled() const;
     void setReceiveEnabled(bool on); // 会同步开关广播
+
+    // 跨设备上传（9000 端口网页，默认关闭、按需监听）
+    bool webUploadEnabled() const;
+    void setWebUploadEnabled(bool on);
+    int webUploadPort() const;
+    QString webUploadUrl() const;
+    WebUploadServer *rawWebUpload() const
+    {
+        return m_web;
+    } // 测试用
 
     QString saveDir() const;
     void setSaveDir(const QString &dir);
@@ -72,5 +83,6 @@ private:
     lanshare::LanDiscovery *m_disc = nullptr;
     lanshare::LanReceiver *m_recv = nullptr;
     lanshare::LanSender *m_send = nullptr;
+    WebUploadServer *m_web = nullptr;
     bool m_started = false;
 };

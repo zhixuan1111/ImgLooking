@@ -18,15 +18,17 @@ class QListWidget;
 class QProgressBar;
 class QPushButton;
 class QStackedWidget;
+class QTabWidget;
 class QTimer;
 class ToggleSwitch;
 
 // ---------------------------------------------------------------------------
 // 局域网传图面板（非模态）：
-//   顶部  允许接收（胶囊开关）· 保存位置（胶囊，点击可改）· 本机名 / IP
-//   左列  附近设备列表（广播自动发现）+ 手动添加 IP
-//   右列  传输区：请求卡片（30 秒倒计时）/ 进度卡片 / 空态 三态切换
-//   底部  发送当前图片 / 发送全部图片 / 发送文件…
+//   页签  「电脑互传」/「跨设备上传」
+//   电脑互传页：顶部 允许接收（胶囊开关）· 保存位置（胶囊）+ 本机名 / IP；
+//               左列 附近设备列表，右列 传输区（请求卡片 / 进度卡片 / 空态），
+//               底部 发送当前图片 / 发送全部图片 / 发送文件…
+//   跨设备上传页：开关 + 二维码 + 网址 + 复制，手机/平板/电脑同局域网扫码上传
 //
 // 保存位置放在「允许接收」后面是有意的：这两件事同属"收"的范畴
 // （收不收 + 收到哪），放在一起看比塞到底栏更好读，底栏也能只放发送动作。
@@ -79,7 +81,20 @@ private:
     void showIdleCard();
     void setSaveDirLabel(const QString &dir);
     void updateSelfLabel();
+    void updateWebPage();
     void updateProgressUi(qint64 done, qint64 total);
+
+    // —— 页签 ——
+    QTabWidget *m_tabs = nullptr;
+
+    // —— 跨设备上传页 ——
+    ToggleSwitch *m_webToggle = nullptr;
+    QLabel *m_webToggleLabel = nullptr;
+    QLabel *m_qrLabel = nullptr;
+    QLabel *m_webUrlLabel = nullptr;
+    QLabel *m_webStatusLabel = nullptr;
+    QPushButton *m_webCopyBtn = nullptr;
+    QString m_lastWebUrl;
 
     // —— 顶部 ——
     ToggleSwitch *m_recvToggle = nullptr; // 允许接收（胶囊开关，自绘）
