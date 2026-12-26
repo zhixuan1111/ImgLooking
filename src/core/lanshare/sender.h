@@ -14,7 +14,8 @@ namespace lanshare
 
 // ---------------------------------------------------------------------------
 // 发送端：连上接收端后 hello → 逐文件 [file 头帧 + 裸字节] → 等 ack → done。
-// 进度按「累计已发字节 / 总字节」发信号；1 MB 分块，等 bytesWritten 续发。
+// 进度按「累计已发字节 / 总字节」发信号；2 MB 分块，等 bytesWritten 续发，
+// 并节流 UI 进度信号避免每个 TCP 分段都触发重绘。
 // ---------------------------------------------------------------------------
 class LanSender : public QObject
 {
@@ -69,6 +70,9 @@ private:
     qint64 m_fileRemaining = 0;
     int m_confirmed = 0;  // 已收到 ack 的文件数
     QString m_errorStage; // 超时提示用
+    qint64 m_lastProgressMs = 0;
+    qint64 m_lastProgressBytes = 0;
+    qint64 m_lastWatchMs = 0;
 };
 
 } // namespace lanshare

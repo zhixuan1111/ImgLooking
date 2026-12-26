@@ -12,6 +12,9 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QHostAddress>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTimer>
 
@@ -89,6 +92,17 @@ int main(int argc, char **argv)
         buf = evil;
         QJsonObject out3;
         CHECK(decodeFrame(buf, &out3) && out3.isEmpty(), "oversize frame rejected");
+        QTcpServer probeSrv;
+        probeSrv.listen(QHostAddress::LocalHost, 0);
+        QTcpSocket sock;
+        sock.connectToHost(QHostAddress::LocalHost, probeSrv.serverPort());
+        CHECK(sock.waitForConnected(2000), "socket option probe connected");
+        tuneTcpSocket(&sock);
+        CHECK(sock.socketOption(QAbstractSocket::LowDelayOption).toInt() == 1,
+              "TCP_NODELAY enabled for LAN transfer");
+        CHECK(sock.socketOption(QAbstractSocket::ReceiveBufferSizeSocketOption).toInt() >=
+                  1024 * 1024,
+              "receive buffer enlarged");
     }
 
     // ---------- 2. 文件名清洗 ----------
@@ -132,6 +146,7 @@ int main(int argc, char **argv)
     rx.setAccepting(true); // 「允许接收」开关（默认关，服务层按设置打开）
 
     // 造 3 个文件
+    QElapsedTimer transferClock;
     const QByteArray h1 = makeFile(sendDir.filePath("photo_a.jpg"), 1, 1);
     const QByteArray h2 = makeFile(sendDir.filePath("photo_b.png"), 8, 2);
     const QByteArray h3 = makeFile(sendDir.filePath("测试 图.webp"), 2, 3);
@@ -186,7 +201,10 @@ int main(int argc, char **argv)
                         CHECK(sameHash(res.saved[1], h2), "file2 hash (8MB)");
                         CHECK(sameHash(res.saved[2], h3), "file3 hash");
                     }
-                    CHECK(res.progressTicks > 3, "progress signaled");
+                    CHECK(res.progressTicks > 3 && res.progressTicks < 100,
+                          "progress signaled and throttled");
+                    fprintf(stderr, "  info  11 MB loopback: %lld ms, %d progress ticks\n",
+                            static_cast<long long>(transferClock.elapsed()), res.progressTicks);
                     CHECK(!QFileInfo(dir + QStringLiteral("/photo_a.jpg.part")).exists(),
                           "no .part residue");
                     app.quit();
@@ -198,6 +216,7 @@ int main(int argc, char **argv)
                                  res.error = err;
                                  res.saved = saved;
                              });
+            transferClock.start();
             tx->sendTo(QStringLiteral("127.0.0.1"), rx.port(),
                        {sendDir.filePath("photo_a.jpg"), sendDir.filePath("photo_b.png"),
                         sendDir.filePath("测试 图.webp")});

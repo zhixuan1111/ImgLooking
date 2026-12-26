@@ -6,9 +6,23 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonValue>
+#include <QTcpSocket>
 
 namespace lanshare
 {
+
+void tuneTcpSocket(QTcpSocket *sock)
+{
+    if (!sock)
+        return;
+    // TCP_NODELAY：hello / accept / file / ack / done 都是几十字节的小帧，
+    // 开启 Nagle 时容易与 Windows 延迟 ACK 叠加出 40ms 一跳的停顿
+    sock->setSocketOption(QAbstractSocket::LowDelayOption, 1);
+    // 1 MB 接收缓冲：Windows Qt 默认仅 64 KB，Wi-Fi 高延迟链路上会让 9 MB 照片批传
+    // 反复等待窗口确认（SO_SNDBUF 在 Windows Qt5 上被固定为 64 KB，设置会被忽略）
+    sock->setSocketOption(QAbstractSocket::SendBufferSizeSocketOption, 1024 * 1024);
+    sock->setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, 1024 * 1024);
+}
 
 QByteArray encodeFrame(const QJsonObject &obj)
 {

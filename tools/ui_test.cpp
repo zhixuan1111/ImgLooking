@@ -1236,6 +1236,10 @@ int main(int argc, char **argv)
                 lan = a;
         if (lan)
         {
+            // 默认关闭态与上次运行遗留的 QSettings 无关
+            QSettings lanSt(QStringLiteral("ImgLooking"), QStringLiteral("ImgLooking"));
+            lanSt.setValue(QStringLiteral("lan/webUploadEnabled"), false);
+            LanShareService::instance()->setWebUploadEnabled(false);
             lan->trigger();
             for (int i = 0; i < 15; ++i)
                 app.processEvents();
@@ -1257,8 +1261,14 @@ int main(int argc, char **argv)
                 QLabel *statusLabel = dlg->findChild<QLabel *>(QStringLiteral("lanWebStatus"));
                 QPushButton *copyBtn = dlg->findChild<QPushButton *>(QStringLiteral("lanWebCopy"));
                 const bool tabsOk = tabs && tabs->count() == 2 &&
-                                    tabs->tabText(0) == QStringLiteral("电脑互传") &&
-                                    tabs->tabText(1) == QStringLiteral("跨设备上传");
+                                    tabs->tabText(0) == QStringLiteral("双端互传") &&
+                                    tabs->tabText(1) == QStringLiteral("扫码传图");
+                // 页内不得再出现与页签重复的「扫码传图」标题（开关标签「允许扫码传图」不算）
+                bool dupTitle = false;
+                if (tabs)
+                    for (QLabel *l : tabs->widget(1)->findChildren<QLabel *>())
+                        if (l->text().trimmed() == QStringLiteral("扫码传图"))
+                            dupTitle = true;
                 const bool defaultOff =
                     webToggle && !webToggle->isChecked() && statusLabel &&
                     statusLabel->text().contains(QStringLiteral("服务已关闭")) && qrLabel &&
@@ -1293,7 +1303,8 @@ int main(int argc, char **argv)
                 const bool webOff = !LanShareService::instance()->webUploadEnabled() &&
                                     !LanShareService::instance()->rawWebUpload()->running() &&
                                     qrLabel && qrLabel->pixmap(Qt::ReturnByValue).isNull();
-                const bool webOk = tabsOk && defaultOff && webOn && urlShareStillOk && webOff;
+                const bool webOk =
+                    tabsOk && !dupTitle && defaultOff && webOn && urlShareStillOk && webOff;
                 out << (webOk ? "web upload panel ok" : "WEB UPLOAD PANEL FAILED")
                     << " tabs=" << tabsOk << " off=" << defaultOff << " on=" << webOn
                     << " running=" << urlShareStillOk << " stopped=" << webOff << "\n";

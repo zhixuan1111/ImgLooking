@@ -2,6 +2,7 @@
 
 #include "core/lanshare/protocol.h"
 
+#include <QDateTime>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -17,7 +18,7 @@ namespace
 constexpr int kConnectMs = 3 * 1000;
 constexpr int kHandshakeMs = 35 * 1000; // 接收端 UI 决策最长 30 秒，要比它长
 constexpr int kIdleMs = 30 * 1000;
-constexpr qint64 kChunk = 1024 * 1024;
+constexpr qint64 kChunk = 2 * 1024 * 1024;
 } // namespace
 
 LanSender::LanSender(QObject *parent) : QObject(parent)
@@ -29,6 +30,8 @@ LanSender::LanSender(QObject *parent) : QObject(parent)
     connect(m_sock, &QTcpSocket::connected, this,
             [this]()
             {
+                // Qt5 Windows 在 connectToHost 之前设置 socket 选项会被忽略，必须建连后再调
+                tuneTcpSocket(m_sock);
                 // 组 hello：只统计打得开的文件
                 QJsonArray arr;
                 for (const Job &j : m_jobs)
@@ -52,10 +55,24 @@ LanSender::LanSender(QObject *parent) : QObject(parent)
                 if (m_st == WriteBody || m_st == WaitAck)
                 {
                     m_sent += n;
-                    emit progress(m_sent, m_total);
+                    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+                    // 每个 TCP 分段都发 progress 会让 UI 每秒重绘数百次并反过来拖慢吞吐；
+                    // 80ms 或 256KB 节流一次，文件收尾时无条件补发
+                    if (now - m_lastProgressMs >= 80 ||
+                        m_sent - m_lastProgressBytes >= 256 * 1024 ||
+                        (m_st == WaitAck && m_sock->bytesToWrite() == 0))
+                    {
+                        m_lastProgressMs = now;
+                        m_lastProgressBytes = m_sent;
+                        emit progress(m_sent, m_total);
+                    }
                     // 有字节进展就给看门狗续命：看门狗只管"没有进展"，
                     // 不能按传输总时长算，否则慢网络传大文件会在半路被误杀
-                    m_watch->start(kIdleMs);
+                    if (now - m_lastWatchMs >= 100)
+                    {
+                        m_lastWatchMs = now;
+                        m_watch->start(kIdleMs);
+                    }
                 }
                 if (m_st == WriteBody)
                     writeNextChunk();
@@ -178,6 +195,9 @@ void LanSender::sendTo(const QString &host, int port, const QStringList &paths)
     }
 
     m_sent = 0;
+    m_lastProgressMs = 0;
+    m_lastProgressBytes = 0;
+    m_lastWatchMs = 0;
     m_confirmed = 0;
     m_index = -1;
     m_fileRemaining = 0;

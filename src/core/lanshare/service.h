@@ -39,7 +39,7 @@ public:
     bool receiveEnabled() const;
     void setReceiveEnabled(bool on); // 会同步开关广播
 
-    // 跨设备上传（9000 端口网页，默认关闭、按需监听）
+    // 扫码传图（9000 端口网页，默认关闭、按需监听）
     bool webUploadEnabled() const;
     void setWebUploadEnabled(bool on);
     int webUploadPort() const;

@@ -1,5 +1,6 @@
 #include "core/lanshare/receiver.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -42,14 +43,17 @@ struct LanReceiver::Conn : QObject
     int received = 0;  // 已成功落盘数
     QStringList saved; // 已落盘的完整路径
     QString dir;
-    QTimer *watch = nullptr; // 决策 10s / 传输闲置 30s
+    QTimer *watch = nullptr; // 决策 35s / 传输闲置 30s
+    qint64 lastProgressMs = 0;
+    qint64 lastProgressBytes = 0;
+    qint64 lastWatchMs = 0;
 };
 
 namespace
 {
 constexpr int kDecisionMs = 35 * 1000; // 等 UI 决策上限（UI 倒计时 30 秒 + 余量）
 constexpr int kIdleMs = 30 * 1000;     // 传输中无字节进展的上限
-constexpr qint64 kChunk = 1024 * 1024;
+constexpr qint64 kChunk = 2 * 1024 * 1024;
 } // namespace
 
 LanReceiver::LanReceiver(QObject *parent) : QObject(parent)
@@ -62,6 +66,7 @@ LanReceiver::LanReceiver(QObject *parent) : QObject(parent)
                 {
                     auto *c = new Conn(this); // 随接收器销毁
                     c->sock = s;
+                    tuneTcpSocket(s);
                     c->token = QUuid::createUuid().toString(QUuid::WithoutBraces);
                     c->dir = m_dir;
                     c->watch = new QTimer(c);
@@ -271,6 +276,9 @@ bool LanReceiver::stepFrame(Conn *c, const QJsonObject &frame)
         c->index = i;
         c->fileTotal = size;
         c->remaining = size;
+        c->lastProgressMs = 0;
+        c->lastProgressBytes = 0;
+        c->lastWatchMs = 0;
         const QString finalPath = conflictFreePath(c->dir, sanitizeFileName(c->files.at(i).name));
         c->file.setFileName(finalPath + QStringLiteral(".part"));
         if (!c->file.open(QIODevice::WriteOnly))
@@ -335,8 +343,21 @@ void LanReceiver::drainBody(Conn *c)
             return;
         }
         c->remaining -= chunk.size();
-        c->watch->start(kIdleMs);
-        emit fileProgress(c->token, c->index, c->fileTotal - c->remaining, c->fileTotal);
+        const qint64 done = c->fileTotal - c->remaining;
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        // 每个 TCP 分段都重启定时器 + 发进度信号会拖垮吞吐：节流到 100ms / 256KB
+        if (now - c->lastWatchMs >= 100)
+        {
+            c->lastWatchMs = now;
+            c->watch->start(kIdleMs);
+        }
+        if (c->remaining == 0 || now - c->lastProgressMs >= 80 ||
+            done - c->lastProgressBytes >= 256 * 1024)
+        {
+            c->lastProgressMs = now;
+            c->lastProgressBytes = done;
+            emit fileProgress(c->token, c->index, done, c->fileTotal);
+        }
     }
     if (c->remaining > 0)
         return; // 数据没到齐，等下次 readyRead

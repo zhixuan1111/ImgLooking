@@ -5,6 +5,7 @@
 #include <QVector>
 
 class QByteArray;
+class QTcpSocket;
 
 namespace lanshare
 {
@@ -43,5 +44,9 @@ struct IncomingFile
 // 容错解析 hello 帧里的 files 数组；任一条目缺 name/size、size 非法或条目数超限
 // 都返回 false（调用方应整批拒绝）
 bool parseFileList(const QJsonObject &hello, QVector<IncomingFile> *out);
+
+// 局域网传输套接字调优：关闭 Nagle（避免小控制帧 40ms 延迟确认），
+// 扩大收发缓冲以适配 Wi-Fi 高延迟带宽积；在建连后立刻调用。
+void tuneTcpSocket(QTcpSocket *sock);
 
 } // namespace lanshare

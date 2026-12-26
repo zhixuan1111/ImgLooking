@@ -1,4 +1,4 @@
-// 跨设备上传回环测试：真实 HTTP socket（prepare → 确认 → multipart 上传）与 QR 编码器自检。
+// 扫码传图回环测试：真实 HTTP socket（prepare → 确认 → multipart 上传）与 QR 编码器自检。
 // 运行：webupload_test.exe（全部通过输出 ALL PASS，退出码 0）
 
 #include "core/lanshare/protocol.h"
@@ -139,6 +139,38 @@ static bool maskAt(int mask, int row, int col)
     }
 }
 
+// 按 ISO/IEC 18004 同时读取两份格式信息；扫码器要求两份一致才能解码
+static bool formatCopiesMatch(const QVector<QVector<bool>> &m, int version)
+{
+    const int s = 17 + 4 * version;
+    const int q = 4;
+    quint16 c1 = 0;
+    quint16 c2 = 0;
+    for (int i = 0; i < 15; ++i)
+    {
+        int r1 = -1, c_1 = -1, r2 = -1, c_2 = -1;
+        if (i <= 5)
+            r1 = i, c_1 = 8;
+        else if (i == 6)
+            r1 = 7, c_1 = 8;
+        else if (i == 7)
+            r1 = 8, c_1 = 8;
+        else if (i == 8)
+            r1 = 8, c_1 = 7;
+        else
+            r1 = 8, c_1 = 14 - i;
+        if (i <= 7)
+            r2 = 8, c_2 = s - 1 - i;
+        else
+            r2 = s - 15 + i, c_2 = 8;
+        if (m.at(q + r1).at(q + c_1))
+            c1 |= quint16(1 << i);
+        if (m.at(q + r2).at(q + c_2))
+            c2 |= quint16(1 << i);
+    }
+    return c1 == c2 && ((c1 ^ 0x5412) >> 10) <= 7; // 纠错等级 M（00）+ 合法掩码 0..7
+}
+
 // 从矩阵反读最终码字（逆转掩码与 Zigzag 放置），用于校验放置顺序与交织/RS 纠错码
 static QByteArray readCodewords(const QVector<QVector<bool>> &m, int version)
 {
@@ -183,12 +215,12 @@ static QByteArray readCodewords(const QVector<QVector<bool>> &m, int version)
     for (int i = 9; i < 15; ++i)
         mark(8, 14 - i);
     for (int i = 0; i < 8; ++i)
-        mark(s - 1 - i, 8);
+        mark(8, s - 1 - i);
     for (int i = 8; i < 15; ++i)
-        mark(8, s - 15 + i);
+        mark(s - 15 + i, 8);
     mark(s - 8, 8);
 
-    // 从格式信息反推掩码编号
+    // 从第一份格式信息反推掩码编号
     const auto fmtBit = [&](int i) -> bool
     {
         if (i <= 5)
@@ -316,11 +348,19 @@ int main(int argc, char **argv)
         const auto m = qrcode::encode(url);
         CHECK(m.size() == 37, "QR version 3 with 4-module quiet zone (29+8=37)");
         CHECK(!m.isEmpty() && !m.first().at(0) && !m.last().last(), "QR quiet zone is light");
+        CHECK(formatCopiesMatch(m, 3), "QR both format info copies identical (EC M)");
+        QByteArray matrixBits;
+        for (int r = 4; r < 33; ++r)
+            for (int c = 4; c < 33; ++c)
+                matrixBits.append(m.at(r).at(c) ? char('1') : char('0'));
+        CHECK(QCryptographicHash::hash(matrixBits, QCryptographicHash::Sha256).toHex() ==
+                  QByteArray("c46b6e459f0164deddb0472869679896930e43ad54876ab45f3976a2abaff1c4"),
+              "QR matrix matches ISO 18004 reference encoder");
         const auto img = qrcode::makeImage(url, 168);
         CHECK(img.width() == 168 && img.height() == 168 && !img.isNull(), "QR image 168x168");
         // 反读码字，确认模式/长度/内容 + RS 纠错码都正确
         const QByteArray cw = readCodewords(m, 3);
-        CHECK(cw.size() == 71, "QR version 3 = 70 codewords + 7 remainder bits");
+        CHECK(cw.size() == 70, "QR version 3 = 70 codewords (+7 remainder bits)");
         const int len = (quint8(cw.at(0)) >> 4) & 0x0F;
         const int count = ((quint8(cw.at(0)) & 0x0F) << 4) | (quint8(cw.at(1)) >> 4);
         CHECK(len == 4 && count == url.size(), "QR byte mode + length");
@@ -339,6 +379,9 @@ int main(int argc, char **argv)
         CHECK(rsCheck(cw.left(70), 44, 26), "QR Reed-Solomon parity valid");
         CHECK(qrcode::encode(QByteArray(107, 'x')).isEmpty(), "QR over capacity rejected");
         CHECK(qrcode::encode(QByteArray(106, 'x')).size() == 49, "QR version 6 capacity 106");
+        CHECK(formatCopiesMatch(qrcode::encode("A"), 1), "QR V1 format copies match");
+        CHECK(formatCopiesMatch(qrcode::encode(QByteArray(106, 'x')), 6),
+              "QR V6 format copies match");
     }
 
     // ---------- 2. HTTP 两阶段上传 ----------
@@ -366,7 +409,7 @@ int main(int argc, char **argv)
                      { finishedCount = count; });
 
     const HttpResp index = httpReq(port, "GET", "/");
-    CHECK(index.status == 200 && index.body.contains("跨设备上传") &&
+    CHECK(index.status == 200 && index.body.contains("扫码传图") &&
               index.body.contains("TEST-PC") && !index.body.contains("__COMPUTER__") &&
               !index.body.contains("http://cdn"),
           "GET / returns inline responsive page without external links");

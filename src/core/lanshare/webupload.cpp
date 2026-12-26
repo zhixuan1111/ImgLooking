@@ -132,6 +132,9 @@ struct WebUploadServer::Conn : QObject
     qint64 fileWritten = 0;
     int fileIndex = -1;
     QTimer *watch = nullptr;
+    qint64 lastProgressMs = 0;
+    qint64 lastProgressBytes = 0;
+    qint64 lastWatchMs = 0;
 };
 
 WebUploadServer::WebUploadServer(QObject *parent) : QObject(parent)
@@ -291,6 +294,7 @@ void WebUploadServer::onNewConnection()
     {
         auto *c = new Conn(this);
         c->sock = s;
+        lanshare::tuneTcpSocket(s);
         c->watch = new QTimer(c);
         c->watch->setSingleShot(true);
         c->watch->setInterval(kIdleMs);
@@ -310,7 +314,12 @@ void WebUploadServer::onNewConnection()
         connect(s, &QTcpSocket::readyRead, c,
                 [this, c]()
                 {
-                    c->watch->start(kIdleMs);
+                    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+                    if (now - c->lastWatchMs >= 100)
+                    {
+                        c->lastWatchMs = now;
+                        c->watch->start(kIdleMs);
+                    }
                     c->in.append(c->sock->readAll());
                     handleRequest(c);
                 });
@@ -716,6 +725,8 @@ void WebUploadServer::streamMultipart(Conn *c)
             }
             c->fileIndex = t->received;
             c->fileWritten = 0;
+            c->lastProgressMs = 0;
+            c->lastProgressBytes = 0;
             c->mp = Conn::MpBody;
         }
 
@@ -753,7 +764,14 @@ void WebUploadServer::streamMultipart(Conn *c)
                     fail(QStringLiteral("文件大小与清单不符"));
                     return;
                 }
-                emit receiveProgress(t->id, c->fileIndex, t->uploadedBytes, t->total);
+                const qint64 now = QDateTime::currentMSecsSinceEpoch();
+                if (now - c->lastProgressMs >= 80 ||
+                    t->uploadedBytes - c->lastProgressBytes >= 256 * 1024)
+                {
+                    c->lastProgressMs = now;
+                    c->lastProgressBytes = t->uploadedBytes;
+                    emit receiveProgress(t->id, c->fileIndex, t->uploadedBytes, t->total);
+                }
             }
             if (!last)
                 return;
@@ -773,6 +791,8 @@ void WebUploadServer::streamMultipart(Conn *c)
             }
             ++t->received;
             t->saved.append(finalPath);
+            c->lastProgressMs = QDateTime::currentMSecsSinceEpoch();
+            c->lastProgressBytes = t->uploadedBytes;
             emit receiveProgress(t->id, c->fileIndex, t->uploadedBytes, t->total);
             // 非最终边界后已跳过 CRLF，直接解析下一部分头；最终边界留给 MpBoundary 收尾
             c->mp = c->in.startsWith("--") ? Conn::MpBoundary : Conn::MpHeader;
@@ -789,7 +809,7 @@ QByteArray WebUploadServer::indexHtml() const
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ImgLooking 跨设备上传</title>
+<title>ImgLooking 扫码传图</title>
 <style>
 :root{--primary:#7c72e0;--primary-hover:#6e64dc;--bg:#f6f5f2;--card:#fff;--text:#26252b;--muted:#76757f;--line:#e7e5e0;--soft:#f0eefb}
 *{box-sizing:border-box}
@@ -822,7 +842,7 @@ h1{margin:0 0 4px;font-size:22px;font-weight:600;word-break:break-all}
 </head>
 <body>
 <main class="card">
-  <div class="badge">ImgLooking · 跨设备上传</div>
+  <div class="badge">ImgLooking · 扫码传图</div>
   <h1>传图到 __COMPUTER__</h1>
   <p class="sub">选择图片后，需在电脑端点「接收」才会开始传输</p>
   <input id="picker" type="file" multiple accept="image/*" hidden>
@@ -901,7 +921,7 @@ h1{margin:0 0 4px;font-size:22px;font-weight:600;word-break:break-all}
       if(xhr.status!==200){fail('电脑已关闭上传');return}
       var st='';
       try{st=JSON.parse(xhr.responseText).status}catch(e){fail('电脑返回异常');return}
-      if(st==='pending'){pollTimer=setTimeout(poll,300)}
+      if(st==='pending'){pollTimer=setTimeout(poll,150)}
       else if(st==='accepted'){sendBytes()}
       else if(st==='rejected'){fail('电脑端已拒绝本次上传，可重新选择发送')}
       else{fail('等待确认超时，请重新发送')}

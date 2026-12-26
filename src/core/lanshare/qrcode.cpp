@@ -190,6 +190,7 @@ void writeFormat(QVector<QVector<int>> &mat, int mask)
     const int s = mat.size();
     const quint16 bits = formatBits(mask);
     const auto bitAt = [&](int i) { return ((bits >> i) & 1) != 0; };
+    // 第一份：左上定位图形周围（ISO/IEC 18004 图 25）
     for (int i = 0; i <= 5; ++i)
         mat[i][8] = bitAt(i) ? 1 : 0;
     mat[7][8] = bitAt(6) ? 1 : 0;
@@ -198,10 +199,11 @@ void writeFormat(QVector<QVector<int>> &mat, int mask)
     for (int i = 9; i < 15; ++i)
         mat[8][14 - i] = bitAt(i) ? 1 : 0;
 
+    // 第二份：右上（行 8）+ 左下（列 8），bit 0..7 在前、8..14 在后
     for (int i = 0; i < 8; ++i)
-        mat[s - 1 - i][8] = bitAt(i) ? 1 : 0;
+        mat[8][s - 1 - i] = bitAt(i) ? 1 : 0;
     for (int i = 8; i < 15; ++i)
-        mat[8][s - 15 + i] = bitAt(i) ? 1 : 0;
+        mat[s - 15 + i][8] = bitAt(i) ? 1 : 0;
     mat[s - 8][8] = 1; // 固定暗模块
 }
 
@@ -356,9 +358,9 @@ QVector<QVector<bool>> encode(const QByteArray &text)
     for (int i = 9; i < 15; ++i)
         setFunc(8, 14 - i, false);
     for (int i = 0; i < 8; ++i)
-        setFunc(s - 1 - i, 8, false);
+        setFunc(8, s - 1 - i, false);
     for (int i = 8; i < 15; ++i)
-        setFunc(8, s - 15 + i, false);
+        setFunc(s - 15 + i, 8, false);
     setFunc(4 * version + 9, 8, true); // 固定暗模块
 
     // 按锯齿形把最终码字填进非功能格

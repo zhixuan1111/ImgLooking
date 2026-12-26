@@ -135,7 +135,7 @@ LanTransferDialog::LanTransferDialog(QWidget *parent) : FramelessDialog(parent)
     auto *pcRoot = new QVBoxLayout(pcTab);
     pcRoot->setContentsMargins(14, 12, 14, 12);
     pcRoot->setSpacing(10);
-    m_tabs->addTab(pcTab, QStringLiteral("电脑互传"));
+    m_tabs->addTab(pcTab, QStringLiteral("双端互传"));
 
     // —— 顶部：允许接收（胶囊开关）+ 保存位置（胶囊）+ 本机信息 ——
     auto *top = new QHBoxLayout;
@@ -359,7 +359,8 @@ LanTransferDialog::LanTransferDialog(QWidget *parent) : FramelessDialog(parent)
     for (QPushButton *b : {m_sendCurrent, m_sendAll, m_sendFiles})
         b->setCursor(Qt::PointingHandCursor);
     m_sendAll->setEnabled(false); // 只有 >1 张时才有意义（由 setOpenImageCount 决定）
-    auto *bottomHint = new QLabel(QStringLiteral("双击设备 = 发送当前图片"), this);
+    auto *bottomHint =
+        new QLabel(QStringLiteral("需两台电脑都安装 ImgLooking · 双击设备发送"), this);
     bottomHint->setProperty("role", "hint");
     setSaveDirLabel(LanShareService::instance()->saveDir());
     bottom->addWidget(m_sendCurrent);
@@ -393,23 +394,19 @@ LanTransferDialog::LanTransferDialog(QWidget *parent) : FramelessDialog(parent)
                 sendToCurrentDevice();
             });
 
-    // —— 跨设备上传页：二维码 + 网址 + 开关 ——
+    // —— 扫码传图页：开关 + 服务状态 / 二维码 + 网址 ——
     auto *webTab = new QWidget(m_tabs);
     auto *webRoot = new QVBoxLayout(webTab);
     webRoot->setContentsMargins(14, 12, 14, 12);
     webRoot->setSpacing(10);
-    m_tabs->addTab(webTab, QStringLiteral("跨设备上传"));
+    m_tabs->addTab(webTab, QStringLiteral("扫码传图"));
 
     auto *webHead = new QHBoxLayout;
     webHead->setSpacing(8);
-    auto *webTitle = new QLabel(QStringLiteral("跨设备上传"), webTab);
-    QFont webFont = webTitle->font();
-    webFont.setWeight(QFont::Medium);
-    webTitle->setFont(webFont);
     m_webToggle = new ToggleSwitch(webTab);
     m_webToggle->setObjectName(QStringLiteral("lanWebToggle"));
     m_webToggle->setToolTip(
-        QStringLiteral("打开后会在 9000 端口托管上传网页；关闭即停止监听，不影响电脑互传"));
+        QStringLiteral("打开后会在 9000 端口托管上传网页；关闭即停止监听，不影响双端互传"));
     m_webToggle->setChecked(LanShareService::instance()->webUploadEnabled());
     connect(m_webToggle, &QAbstractButton::toggled, this,
             [this](bool on)
@@ -417,14 +414,17 @@ LanTransferDialog::LanTransferDialog(QWidget *parent) : FramelessDialog(parent)
                 LanShareService::instance()->setWebUploadEnabled(on);
                 updateWebPage();
             });
-    m_webToggleLabel = new QLabel(QStringLiteral("允许跨设备上传"), webTab);
+    m_webToggleLabel = new QLabel(QStringLiteral("允许扫码传图"), webTab);
     m_webToggleLabel->setObjectName(QStringLiteral("lanWebToggleLabel"));
     m_webToggleLabel->setCursor(Qt::PointingHandCursor);
     m_webToggleLabel->installEventFilter(this);
-    webHead->addWidget(webTitle);
-    webHead->addStretch();
+    m_webStatusLabel = new QLabel(webTab);
+    m_webStatusLabel->setObjectName(QStringLiteral("lanWebStatus"));
+    m_webStatusLabel->setProperty("role", "hint");
     webHead->addWidget(m_webToggle);
     webHead->addWidget(m_webToggleLabel);
+    webHead->addStretch();
+    webHead->addWidget(m_webStatusLabel);
     webRoot->addLayout(webHead);
 
     auto *webCard = new QFrame(webTab);
@@ -482,11 +482,6 @@ LanTransferDialog::LanTransferDialog(QWidget *parent) : FramelessDialog(parent)
     infoCol->addStretch(1);
     cardRoot->addLayout(infoCol, 1);
     webRoot->addWidget(webCard);
-
-    m_webStatusLabel = new QLabel(webTab);
-    m_webStatusLabel->setObjectName(QStringLiteral("lanWebStatus"));
-    m_webStatusLabel->setProperty("role", "hint");
-    webRoot->addWidget(m_webStatusLabel);
     webRoot->addStretch(1);
     updateWebPage();
 
@@ -747,7 +742,8 @@ void LanTransferDialog::sendToCurrentDevice()
     auto *it = m_devices->currentItem();
     if (!it)
     {
-        emit notice(QStringLiteral("附近没有设备：请让对方打开面板并打开「允许接收」"), 6000);
+        emit notice(
+            QStringLiteral("附近没有设备：请确认对方也安装了 ImgLooking 并打开「允许接收」"), 6000);
         return;
     }
     if (m_pending.isEmpty())
@@ -805,7 +801,7 @@ void LanTransferDialog::showRequest(const QString &token, const QString &peer,
     m_reqCountdown->setText(QStringLiteral("%1 秒后自动拒绝").arg(int((m_left + 999) / 1000)));
     m_countdown->start();
     updateProgressUi(0, total);
-    m_tabs->setCurrentIndex(0); // 请求到达时切回电脑互传页，确保确认卡片可见
+    m_tabs->setCurrentIndex(0); // 请求到达时切回双端互传页，确保确认卡片可见
     m_stack->setCurrentIndex(1);
     QApplication::alert(this); // 任务栏闪烁，不抢焦点
 }
@@ -926,7 +922,7 @@ void LanTransferDialog::updateWebPage()
         m_lastWebUrl = url;
         m_webUrlLabel->setText(url);
         m_qrLabel->setText(QString());
-        const QImage qr = qrcode::makeImage(url.toUtf8(), 160);
+        const QImage qr = qrcode::makeImage(url.toUtf8(), 168);
         if (!qr.isNull())
             m_qrLabel->setPixmap(QPixmap::fromImage(qr));
         m_webCopyBtn->setEnabled(true);
