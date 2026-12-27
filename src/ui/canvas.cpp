@@ -86,8 +86,10 @@ QColor Canvas::colorAt(const QPoint &pos) const
     return m_image.pixelColor(pos);
 }
 
-void Canvas::setImage(const QImage &image)
+void Canvas::setImage(const QImage &image, bool keepZoom)
 {
+    const bool keep = keepZoom && !m_image.isNull() && !m_fitMode;
+    const double prevScale = m_scale;
     m_image = image;
     if (m_movie)
     {
@@ -95,14 +97,27 @@ void Canvas::setImage(const QImage &image)
         m_movie->deleteLater();
         m_movie = nullptr;
     }
-    m_fitMode = true;
-    fit();
+    if (keep)
+    {
+        // 沿用上一张的缩放比例，新图居中摆放
+        m_scale = qBound(kMinScale, prevScale, kMaxScale);
+        centerOrigin();
+        m_fitMode = false;
+        emit zoomChanged(m_scale);
+    }
+    else
+    {
+        m_fitMode = true;
+        fit();
+    }
     update();
     emit imageChanged();
 }
 
-void Canvas::setMovie(QMovie *movie)
+void Canvas::setMovie(QMovie *movie, bool keepZoom)
 {
+    const bool keep = keepZoom && !m_image.isNull() && !m_fitMode;
+    const double prevScale = m_scale;
     if (m_movie)
     {
         m_movie->stop();
@@ -118,8 +133,18 @@ void Canvas::setMovie(QMovie *movie)
     connect(m_movie, &QMovie::frameChanged, this, &Canvas::onMovieFrame);
     m_movie->start();
     m_image = m_movie->currentImage();
-    m_fitMode = true;
-    fit();
+    if (keep)
+    {
+        m_scale = qBound(kMinScale, prevScale, kMaxScale);
+        centerOrigin();
+        m_fitMode = false;
+        emit zoomChanged(m_scale);
+    }
+    else
+    {
+        m_fitMode = true;
+        fit();
+    }
     update();
     emit imageChanged();
 }

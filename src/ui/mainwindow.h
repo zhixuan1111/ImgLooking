@@ -252,7 +252,9 @@ private:
     QLabel *m_fileLabel = nullptr;
     QLabel *m_zoomLabel = nullptr;
     QLabel *m_pixelLabel = nullptr;
-    QLabel *m_relLabel = nullptr; // 相对坐标显示（图像宽高归一化为 1）
+    QLabel *m_relLabel = nullptr;   // 相对坐标显示（图像宽高归一化为 1）
+    QLabel *m_indexLabel = nullptr; // 会话列表序号「12 / 348」
+    void updateIndexLabel();
 
     // 无边框窗口的自绘控制
     QMenuBar *m_menuBar = nullptr;

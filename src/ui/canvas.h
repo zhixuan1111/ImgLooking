@@ -34,8 +34,10 @@ public:
         return m_fitMode;
     }
 
-    void setImage(const QImage &image);
-    void setMovie(QMovie *movie);
+    // keepZoom：切换图片时沿用当前缩放比例（仅上一张处于手动缩放时生效；
+    // 自适应模式没有"上一张的比例"概念，新图仍按自适应摆放）
+    void setImage(const QImage &image, bool keepZoom = false);
+    void setMovie(QMovie *movie, bool keepZoom = false);
     void clear();
 
     void fit();

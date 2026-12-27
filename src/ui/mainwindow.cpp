@@ -932,6 +932,17 @@ void MainWindow::createStatusBar()
     m_pixelLabel->setToolTip(QStringLiteral("Y/U/V 按 BT.601 Limited（16-235 / 16-240）换算"));
     statusBar()->addPermanentWidget(m_pixelLabel);
 
+    // 会话内序号：当前这张在已打开图片列表里的位置（12 / 348）
+    m_indexLabel = new QLabel(this);
+    m_indexLabel->setObjectName(QStringLiteral("statusIndex"));
+    m_indexLabel->setProperty("dim", true);
+    m_indexLabel->setMinimumWidth(76);
+    m_indexLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_indexLabel->setStyleSheet(QStringLiteral("padding-right:10px;"));
+    m_indexLabel->setToolTip(QStringLiteral("当前图片在本次会话图片列表中的位置"));
+    m_indexLabel->hide();
+    statusBar()->addPermanentWidget(m_indexLabel);
+
     m_zoomLabel = new QLabel(QStringLiteral("100%"), this);
     m_zoomLabel->setMinimumWidth(58);
     m_zoomLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -2230,18 +2241,18 @@ void MainWindow::applyLoaded(const LoadedImage &loaded)
         m_movie->setCacheMode(QMovie::CacheAll);
         if (m_movie->isValid())
         {
-            m_canvas->setMovie(m_movie);
+            m_canvas->setMovie(m_movie, true); // 切图保留缩放
         }
         else
         {
             delete m_movie;
             m_movie = nullptr;
-            m_canvas->setImage(m_loaded.image);
+            m_canvas->setImage(m_loaded.image, true);
         }
     }
     else
     {
-        m_canvas->setImage(m_loaded.image);
+        m_canvas->setImage(m_loaded.image, true);
     }
 
     if (m_loaded.isYuv)
@@ -3523,8 +3534,21 @@ void MainWindow::showStatus(const QString &text, int timeoutMs)
         QTimer::singleShot(timeoutMs, this, [this]() { updateTitle(); });
 }
 
+void MainWindow::updateIndexLabel()
+{
+    const int idx = m_files.indexOf(m_currentPath);
+    if (idx < 0 || m_files.size() < 1)
+    {
+        m_indexLabel->hide();
+        return;
+    }
+    m_indexLabel->setText(QStringLiteral("%1 / %2").arg(idx + 1).arg(m_files.size()));
+    m_indexLabel->show();
+}
+
 void MainWindow::updateTitle()
 {
+    updateIndexLabel();
     if (m_currentPath.isEmpty())
     {
         setWindowTitle(QStringLiteral("ImgLooking"));
@@ -3576,6 +3600,7 @@ void MainWindow::refreshActions()
     const int idx = m_files.indexOf(m_currentPath);
     m_actPrev->setEnabled(idx > 0);
     m_actNext->setEnabled(idx >= 0 && idx < m_files.size() - 1);
+    updateIndexLabel(); // 列表增删后序号同步刷新
     m_actPlay->setEnabled(m_movie != nullptr);
     // 移除只对粘贴临时图生效；定位对任何已打开文件都可用
     m_actRemove->setEnabled(has && clipboard::isTempPath(m_currentPath));

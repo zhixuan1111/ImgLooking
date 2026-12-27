@@ -3,6 +3,7 @@
 #include <QContextMenuEvent>
 #include "ui/dialogs/lantransferdialog.h"
 #include <QDir>
+#include <QTemporaryDir>
 #include <QFile>
 #include <QMouseEvent>
 #include <QTimer>
@@ -304,6 +305,87 @@ int main(int argc, char **argv)
         w.grab().save(QDir(outDir).filePath(QStringLiteral("ui_picker.png")));
         out << "picker saved\n";
         canvas->setPickerEnabled(false);
+    }
+
+    // 切换图片保留缩放 + 状态栏会话序号「12 / 348」
+    {
+        auto *cv = w.findChild<Canvas *>();
+        bool zoomOk = false;
+        bool indexOk = false;
+        QTemporaryDir tmp;
+        if (cv && !w.isLoading() && tmp.isValid())
+        {
+            const QString p1 = QDir(tmp.path()).filePath(QStringLiteral("a_one.png"));
+            const QString p2 = QDir(tmp.path()).filePath(QStringLiteral("b_two.png"));
+            QImage img1(320, 240, QImage::Format_RGB32);
+            img1.fill(Qt::darkCyan);
+            img1.save(p1);
+            QImage img2(64, 48, QImage::Format_RGB32);
+            img2.fill(Qt::magenta);
+            img2.save(p2);
+
+            // ① 缩放保留：手动放大到 250%（脱离自适应），切换后比例应保持
+            cv->setScale(2.5, QPointF(cv->width() / 2.0, cv->height() / 2.0));
+            app.processEvents();
+            const double zoomBefore = cv->scale();
+            w.openPath(p1); // 目录里只有这一张，会话列表就是 [a_one]
+            QElapsedTimer lw;
+            lw.start();
+            while (w.isLoading() && lw.elapsed() < 20000)
+            {
+                app.processEvents();
+                QThread::msleep(1);
+            }
+            for (int i = 0; i < 20; ++i)
+                app.processEvents();
+            zoomOk = qFuzzyCompare(cv->scale(), zoomBefore) && !cv->isFitMode();
+
+            // ② 状态栏序号：再开同目录第二张 → 「2 / 2」，上一张 → 「1 / 2」
+            auto *idxLabel = w.findChild<QLabel *>(QStringLiteral("statusIndex"));
+            w.openPath(p2);
+            QElapsedTimer lw2;
+            lw2.start();
+            while (w.isLoading() && lw2.elapsed() < 20000)
+            {
+                app.processEvents();
+                QThread::msleep(1);
+            }
+            for (int i = 0; i < 20; ++i)
+                app.processEvents();
+            if (idxLabel)
+            {
+                indexOk = idxLabel->isVisible() && idxLabel->text() == QStringLiteral("2 / 2");
+                for (QMenu *m : w.menuBar()->findChildren<QMenu *>())
+                {
+                    bool done = false;
+                    for (QAction *ia : m->actions())
+                    {
+                        if (ia->text() == QStringLiteral("上一张") && ia->isEnabled())
+                        {
+                            ia->trigger();
+                            QElapsedTimer lw3;
+                            lw3.start();
+                            while (w.isLoading() && lw3.elapsed() < 20000)
+                            {
+                                app.processEvents();
+                                QThread::msleep(1);
+                            }
+                            for (int i = 0; i < 20; ++i)
+                                app.processEvents();
+                            indexOk = indexOk && idxLabel->text() == QStringLiteral("1 / 2");
+                            done = true;
+                            break;
+                        }
+                    }
+                    if (done)
+                        break;
+                }
+            }
+        }
+        out << (zoomOk ? "zoom keep ok" : "ZOOM KEEP FAILED")
+            << " scale=" << (cv ? QString::number(cv->scale()) : QStringLiteral("-")) << "\n";
+        out << (indexOk ? "index label ok" : "INDEX LABEL FAILED") << "\n";
+        out.flush();
     }
 
     if (auto *tabs = w.findChild<QTabWidget *>())
