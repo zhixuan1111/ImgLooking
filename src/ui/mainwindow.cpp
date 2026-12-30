@@ -1686,10 +1686,17 @@ void MainWindow::dockAiPanel()
 
 void MainWindow::keyPressEvent(QKeyEvent *event)
 {
-    // Esc 先收结果卡；再交给主窗口（全屏退出等）
-    if (event->key() == Qt::Key_Escape && m_aiCard && m_aiCard->isOpen())
+    // Esc 先收结果卡；再与右上角「叉号」一致（按「行为」设置收进托盘或退出）
+    if (event->key() == Qt::Key_Escape)
     {
-        m_aiCard->dismiss();
+        if (m_aiCard && m_aiCard->isOpen())
+        {
+            m_aiCard->dismiss();
+        }
+        else
+        {
+            close(); // 与 m_btnClose->clicked → QWidget::close 走同一条 closeEvent
+        }
         event->accept();
         return;
     }
@@ -3060,7 +3067,7 @@ void MainWindow::makeWindowButtons()
     m_btnMax = mk(QStringLiteral("winBtn"), QStringLiteral("win_max"),
                   QStringLiteral("最大化 / 还原（双击顶栏）"));
     m_btnClose =
-        mk(QStringLiteral("winClose"), QStringLiteral("win_close"), QStringLiteral("关闭"));
+        mk(QStringLiteral("winClose"), QStringLiteral("win_close"), QStringLiteral("关闭（Esc）"));
     h->addWidget(m_btnPin);
     h->addWidget(m_btnMin);
     h->addWidget(m_btnMax);
@@ -3730,7 +3737,8 @@ void MainWindow::showShortcuts()
             "<tr><td><b>Ctrl+Shift+F</b></td><td>显示 / 隐藏缩略图条</td></tr>"
             "<tr><td><b>Ctrl+Shift+P</b></td><td>窗口置顶</td></tr>"
             "<tr><td><b>Ctrl+S</b></td><td>保存为</td></tr>"
-            "<tr><td><b>Ctrl+Q</b></td><td>彻底退出（点窗口的叉只是收进系统托盘）</td></tr>"
+            "<tr><td><b>Ctrl+Q</b></td><td>彻底退出（点窗口的叉或按 Esc 只是收进系统托盘）</td></tr>"
+            "<tr><td><b>Esc</b></td><td>同右上角叉号；AI 结果卡打开时先收起卡片</td></tr>"
             "<tr><td><b>F11</b></td><td>全屏</td></tr>"
             "<tr><td><b>滚轮 / 双击</b></td><td>以光标为锚点缩放 / 切换适应与 1:1</td></tr>"
             "</table>"));

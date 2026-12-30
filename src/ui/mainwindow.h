@@ -69,7 +69,7 @@ protected:
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dropEvent(QDropEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
-    void keyPressEvent(QKeyEvent *event) override; // Esc 先收 AI 结果卡
+    void keyPressEvent(QKeyEvent *event) override; // Esc 先收 AI 结果卡，否则等同右上角叉号
     bool eventFilter(QObject *watched, QEvent *event) override;
     void changeEvent(QEvent *event) override;
     // 无边框窗口：接管 WM_NCHITTEST（四边与四角交还系统以便拖拽缩放）；

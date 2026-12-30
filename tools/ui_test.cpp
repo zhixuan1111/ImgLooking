@@ -1235,6 +1235,21 @@ int main(int argc, char **argv)
             app.processEvents();
         const bool hidden = !w.isVisible() && tray && tray->isVisible();
 
+        // Esc 与右上角叉号绑定：同样收进托盘（托盘仍在）
+        w.show();
+        for (int i = 0; i < 5; ++i)
+            app.processEvents();
+        QKeyEvent escKey(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+        QApplication::sendEvent(&w, &escKey);
+        for (int i = 0; i < 5; ++i)
+            app.processEvents();
+        const bool escHidden = !w.isVisible() && tray && tray->isVisible();
+        out << (escHidden ? "esc close ok" : "ESC CLOSE FAILED") << "\n";
+        out.flush();
+        w.show();
+        for (int i = 0; i < 5; ++i)
+            app.processEvents();
+
         bool restored = false;
         bool hasShowItem = false;
         bool hasSettingsItem = false;
